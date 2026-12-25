@@ -508,6 +508,8 @@ components:
                     type: number
                 sentPct:
                     type: number
+                sentShort:
+                    type: boolean
             required:
                 - frameSize
                 - offeredPct
@@ -516,6 +518,7 @@ components:
                 - lossPct
                 - sentPct
                 - hostLossPct
+                - sentShort
             type: object
         FrameLossResults:
             items:
@@ -659,18 +662,30 @@ components:
                     type: number
                 frameSize:
                     type: integer
+                hostMaxNs:
+                    type: number
+                hostMeanNs:
+                    type: number
                 latency:
                     $ref: '#/components/schemas/LatencyStats'
                 loadPct:
                     type: number
                 offeredRatePct:
                     type: number
+                sentPct:
+                    type: number
+                sentShort:
+                    type: boolean
             required:
                 - frameSize
                 - avgFrameSize
                 - loadPct
                 - offeredRatePct
+                - sentPct
+                - sentShort
                 - latency
+                - hostMeanNs
+                - hostMaxNs
             type: object
         LatencyResults:
             items:
@@ -1532,6 +1547,8 @@ components:
                     type: number
                 overloadSec:
                     type: integer
+                paused:
+                    type: boolean
                 recoveryMaxMs:
                     type: number
                 recoveryMinMs:
@@ -1567,6 +1584,7 @@ components:
                 - framesReceived
                 - hostDrops
                 - generatorLimited
+                - paused
                 - method
             type: object
         ReflectorFiltersInput:

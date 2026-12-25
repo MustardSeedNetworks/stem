@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 539c62dfd2d79a14fd2d2802c4ebef8e002b96232905711840bab3790bd30d42 -->
+     English SHA-256: 965403bdabf31ef8cb83c296f36782d3e0137a7a61753ffe64de9174095e82b6 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -77,9 +77,17 @@ inglés, `TEST_METHODS.md`, es el original.
 - **A busy computer.** Y.1564, MEF, TSN y la comprobación de throughput de la ruta
   no dan por fallido un servicio por algo que pudo causar el propio equipo que
   ejecuta Stem. Tienen en cuenta que lleguen las tramas que envió antes de tiempo,
-  las respuestas que descartó su propio socket y el tiempo que las respuestas
-  esperaron a ser leídas. Un incumplimiento dentro de ese margen queda sin
-  veredicto. Uno mayor es un fallo.
+  las respuestas que descartó su propio socket y el tiempo que las tramas estuvieron en
+  su tarjeta de red y las respuestas esperaron a ser leídas. Un incumplimiento dentro de
+  ese margen queda sin veredicto. Uno mayor es un fallo.
+- **A pause.** Las tramas que tocaba enviar mientras el equipo que ejecuta Stem estaba
+  parado, y que no caben después en la línea, no se envían. No cuentan como enviadas ni
+  como perdidas. Si son más del 0,02 %, lo máximo que pueden diferir dos relojes
+  Ethernet, el resultado lo dice. Un ensayo de throughput con una pausa así se repite
+  una vez.
+- **Long tests at line rate.** Un dispositivo o un extremo remoto cuyo reloj es más lento
+  que el de este equipo acumula su propia cola al 100 %, y Stem no puede verla: use el
+  99,98 % o menos.
 
 ## RFC 2544
 
@@ -92,9 +100,10 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Formula:** tramas enviadas ÷ tiempo de envío, en el mejor ensayo. La pérdida es
   (enviadas − devueltas) ÷ enviadas.
 - **Verdict:** se aprueba cuando se encontró una tasa, y falla cuando no se encontró
-  ninguna. Queda sin veredicto cuando el equipo no podía enviar más rápido, o cuando
-  pudo causar por sí mismo la pérdida a la tasa siguiente, incluidas las
-  repeticiones: la tasa es entonces una cota inferior.
+  ninguna. Queda sin veredicto cuando el equipo no podía enviar más rápido, cuando se
+  detuvo en el mejor ensayo y también en su repetición, o cuando pudo causar por sí
+  mismo la pérdida a la tasa siguiente, incluidas las repeticiones: la tasa es entonces
+  una cota inferior.
 - **Not:** una comparación con la tasa que el dispositivo debería alcanzar.
 - **Standard:** RFC 2544, sección 26.1, que no admite ninguna pérdida.
 
@@ -102,7 +111,8 @@ inglés, `TEST_METHODS.md`, es el original.
 
 - **Sends:** un flujo a la tasa de throughput, que mide primero.
 - **Measures:** el retardo de ida y vuelta: mínimo, media, máximo, desviación media
-  y percentiles.
+  y percentiles, y cuánto de la media y del máximo pudo añadir el propio equipo que
+  ejecuta Stem.
 - **Formula:** hora de regreso − hora de envío, para cada trama. La desviación media
   es la distancia media a la media.
 - **Verdict:** ninguno. RFC 2544 no fija ningún límite.
@@ -129,7 +139,8 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Formula:** la media, entre los ensayos, de una búsqueda que termina dentro del
   1 %.
 - **Verdict:** ninguno. RFC 2544 no fija ningún límite. Queda sin veredicto cuando el
-  equipo no pudo enviar a la tasa de línea.
+  equipo no pudo enviar a la tasa de línea. Una ráfaga en la que se detuvo se envía de
+  nuevo, hasta tres veces.
 - **Not:** el tamaño de los búferes del dispositivo, que también depende de la rapidez
   con que reenvía.
 - **Standard:** RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor
@@ -142,10 +153,12 @@ inglés, `TEST_METHODS.md`, es el original.
 - **Measures:** cuánto tiempo sigue el dispositivo perdiendo tramas después de que
   baja la tasa.
 - **Formula:** hora de envío de la última trama perdida − el instante en que bajó la
-  tasa, promediado entre los ensayos. Su precisión es de una separación entre tramas,
-  que el resultado indica, por lo que una recuperación más corta aparece como
-  aproximadamente 0.
-- **Verdict:** ninguno. RFC 2544 no fija ningún límite.
+  tasa, promediado entre los ensayos. Su precisión es de una separación entre tramas
+  más el tiempo que las tramas estuvieron en la tarjeta de red, que el resultado indica,
+  por lo que una recuperación más corta aparece como aproximadamente 0.
+- **Verdict:** ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem se
+  detuvo mientras el dispositivo se recuperaba, el resultado lo dice y no da ningún
+  tiempo.
 - **Not:** significativa para un dispositivo que reenvía a la tasa de línea: un solo
   puerto no puede sobrecargarlo, y el resultado lo dice.
 - **Standard:** RFC 2544, sección 26.5.

@@ -55,6 +55,29 @@ describe('TestResults — real locale copy', () => {
   });
 
   it.each([
+    ['en', 'up to 1.501 ms to a mean delay and up to 2.100 ms to a maximum.'],
+    ['es', 'hasta 1,501 ms a un retardo medio y hasta 2,100 ms a un máximo.'],
+  ])('says in %s what this computer can have added to a delay', async (lang, share) => {
+    await i18n.changeLanguage(lang);
+    const step = { testType: 'rfc2544_latency', module: 'benchmark', status: 'completed' };
+    const data = [
+      { loadPct: 50, hostMeanNs: 1_501_000, hostMaxNs: 1_600_000 },
+      { loadPct: 100, hostMeanNs: 9_000, hostMaxNs: 2_100_000 },
+    ];
+    render(
+      <TestResults
+        testStatus="completed"
+        result={{ ...step, data, steps: [{ ...step, result: { ...step, data } }] }}
+      />,
+    );
+
+    const notes = screen.getAllByTestId('host-delay-note');
+    expect(notes).toHaveLength(2);
+    for (const note of notes) expect(note).toHaveTextContent(share);
+    expect(screen.getByTestId('run-plan-result-0')).toContainElement(notes[1] ?? null);
+  });
+
+  it.each([
     ['en', '100 Mbps, entered by the operator; the port reports 1000 Mbps', "The far end's link"],
     [
       'es',

@@ -109,6 +109,8 @@ void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 void          pacing_set_busy_wait(pacing_ctx_t *ctx, bool enable);
 bool          pacing_due(const pacing_ctx_t *ctx);
 uint64_t      pacing_host_frames(const pacing_ctx_t *ctx);
+uint64_t      pacing_frames_given_up(const pacing_ctx_t *ctx);
+void          pacing_standing_wait(const pacing_ctx_t *ctx, standing_wait_t *wait);
 double        pacing_rate_pct(const pacing_ctx_t *ctx);
 uint32_t      pacing_wait(pacing_ctx_t *ctx, uint32_t max, uint64_t *now_ns);
 bool          pacing_look_due(const pacing_ctx_t *ctx);
@@ -354,6 +356,14 @@ uint32_t claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing
         pacing_note_waiting(pacer, ctx->platform->tx_waiting(wctx));
     }
     return pacing_wait(pacer, TX_BURST_MAX, tx_ns);
+}
+
+/* What this computer can have added to the delays of a stream. */
+host_delay_t stream_host_delay(const poll_gaps_t *gaps, const struct pacing_ctx *pacer)
+{
+    standing_wait_t card;
+    pacing_standing_wait(pacer, &card);
+    return host_delay(gaps, &card);
 }
 
 /* Send the frames of the slots claimed; returns how many went out, or an error. */
@@ -1302,7 +1312,8 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
     result->host_frames      = report_kernel_drops(ctx, wctx) + pacing_host_frames(pacer);
     result->offered_rate_pct = pacing_rate_pct(pacer);
-    result->host_delay       = host_delay(&rx.gaps);
+    result->host_delay       = stream_host_delay(&rx.gaps, pacer);
+    result->frames_not_sent  = pacing_frames_given_up(pacer);
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1552,7 +1563,8 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
     result->host_frames      = report_kernel_drops(ctx, wctx) + pacing_host_frames(pacer);
     result->offered_rate_pct = pacing_rate_pct(pacer);
-    result->host_delay       = host_delay(&rx.gaps);
+    result->host_delay       = stream_host_delay(&rx.gaps, pacer);
+    result->frames_not_sent  = pacing_frames_given_up(pacer);
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1740,7 +1752,10 @@ int run_outage_stream(rfc2544_ctx_t *ctx, uint32_t frame_size, const stream_plan
         if (tx_ns - sent_at > out->longest_send_gap_ns) {
             out->longest_send_gap_ns = tx_ns - sent_at;
         }
-        sent_at    = tx_ns;
+        sent_at = tx_ns;
+        if (out->changed_ns != 0 && out->gave_up_ns == 0 && pacing_frames_given_up(s.pacer) > 0) {
+            out->gave_up_ns = tx_ns;
+        }
         first_sent = out->changed_ns == 0 ? out->frames_sent : first_sent;
         do {
             out->frames_returned += numbered_stream_receive(ctx, &s, &out->outage);
@@ -1764,6 +1779,9 @@ int run_outage_stream(rfc2544_ctx_t *ctx, uint32_t frame_size, const stream_plan
     }
     out->host_drops = kernel_drops(ctx, wctx);
     outage_finish(&out->outage, out->frames_sent);
+    standing_wait_t card;
+    pacing_standing_wait(s.pacer, &card);
+    out->card_wait_ns = card.most_ns;
     numbered_stream_close(&s);
     return 0;
 }
@@ -1817,7 +1835,9 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
         (double)frames * (double)NS_PER_SEC / (double)calc_max_pps(ctx->line_rate, frame_size);
     out->line_share_pct = took_ns > line_ns ? 100.0 * line_ns / took_ns : 100.0;
     out->spaced_out =
-        took_ns > line_ns / (1.0 - RFC2544_GENERATOR_TOLERANCE) + BURST_TIMING_SLACK_NS;
+        took_ns > line_ns / (1.0 - RFC2544_GENERATOR_TOLERANCE) + BURST_TIMING_SLACK_NS ||
+        /* The device empties its buffers in a pause, and takes that much more of a burst. */
+        (double)pacing_frames_given_up(s.pacer) > (double)frames * BURST_SEARCH_SHARE;
     numbered_stream_close(&s);
     return 0;
 }
@@ -1983,6 +2003,7 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
     double best_achieved_pps  = 0.0;
     double best_achieved_mbps = 0.0;
     bool   generator_limited  = false;
+    bool   best_short         = false; /* The best trial left out some of its rate */
     /* Whether the lowest rate that lost frames did so by this computer's doing. */
     bool     high_unsettled = false;
     uint32_t repeats        = 0;
@@ -2021,6 +2042,15 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
                         trial.loss_pct, current_rate);
             continue;
         }
+        if (trial_paused(&trial, ctx->config.acceptable_loss) && repeats_here == 0 &&
+            repeats < SPOILED_REPEATS_PER_SEARCH) {
+            repeats_here++;
+            repeats++;
+            rfc2544_log(LOG_WARN,
+                        "%" PRIu64 " frames were not sent at %.2f%%; running the trial again",
+                        trial.frames_not_sent, current_rate);
+            continue;
+        }
         repeats_here = 0;
         if (trial.loss_pct > ctx->config.acceptable_loss) {
             high           = current_rate;
@@ -2050,7 +2080,9 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
             break;
         }
 
-        /* Success - try higher rate */
+        /* Success - try higher rate. A trial that was short twice is no fault of the
+         * device, but the rate it stands for was not all sent. */
+        best_short         = trial_short(&trial);
         best_offered       = trial.offered_rate_pct;
         low                = current_rate;
         best_achieved_pps  = trial.achieved_pps;
@@ -2065,7 +2097,7 @@ static int throughput_search(rfc2544_ctx_t *ctx, const imix_config_t *mix,
     }
 
     /* A search that this computer stopped, either way, found a lower bound. */
-    generator_limited = generator_limited || high_unsettled;
+    generator_limited = generator_limited || high_unsettled || best_short;
 
     /* Store result. The reported rate is the best trial's own achieved figure;
      * deriving it from the offered rate reported that load as measured. */
@@ -2144,7 +2176,13 @@ static int latency_trial(rfc2544_ctx_t *ctx, const imix_config_t *mix, double lo
 
     result->frame_size       = mix->entry_count == 1 ? mix->entries[0].frame_size : 0;
     result->offered_rate_pct = trial.offered_rate_pct;
-    result->latency          = trial.latency;
+    result->sent_short       = trial_short(&trial);
+    /* Of what was due, not of the clock's time: a trial ends between two frames. */
+    result->sent_rate_pct = trial.offered_rate_pct * (double)trial.packets_sent /
+                            fmax(1, (double)(trial.packets_sent + trial.frames_not_sent));
+    result->host_mean_ns = trial.host_delay.mean_ms * 1e6;
+    result->host_max_ns  = trial.host_delay.most_ms * 1e6;
+    result->latency      = trial.latency;
 
     rfc2544_log(LOG_INFO, "Latency result: min=%.1f us, avg=%.1f us, max=%.1f us",
                 result->latency.min_ns / 1000.0, result->latency.avg_ns / 1000.0,
@@ -2160,7 +2198,7 @@ int rfc2544_latency_test(rfc2544_ctx_t *ctx, uint32_t frame_size, double load_pc
         return -EINVAL;
     }
 
-    rfc2544_log(LOG_INFO, "Latency test: frame_size=%u, load=%.1f%%", frame_size, load_pct);
+    rfc2544_log(LOG_INFO, "Latency test: frame_size=%u, load=%.2f%%", frame_size, load_pct);
 
     const imix_config_t fixed = {.entry_count = 1, .entries = {{frame_size, 1}}};
     return latency_trial(ctx, &fixed, load_pct, result);
@@ -2173,7 +2211,7 @@ int rfc2544_imix_latency_test(rfc2544_ctx_t *ctx, const imix_config_t *mix, doub
         return -EINVAL;
     }
 
-    rfc2544_log(LOG_INFO, "Latency test: IMIX of %u sizes, load=%.1f%%", mix->entry_count,
+    rfc2544_log(LOG_INFO, "Latency test: IMIX of %u sizes, load=%.2f%%", mix->entry_count,
                 load_pct);
 
     return latency_trial(ctx, mix, load_pct, result);
@@ -2241,7 +2279,7 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
 
     while ((double)count < levels && !ctx->cancel_requested) {
         const double rate = start - step * (double)count;
-        rfc2544_log(LOG_DEBUG, "Testing at %.1f%% load", rate);
+        rfc2544_log(LOG_DEBUG, "Testing at %.2f%% load", rate);
 
         /* Run trial at this rate */
         trial_result_t trial;
@@ -2258,6 +2296,7 @@ int rfc2544_frame_loss_test(rfc2544_ctx_t *ctx, uint32_t frame_size, frame_loss_
         results[count].frames_recv      = trial.packets_recv;
         results[count].loss_pct         = trial.loss_pct;
         results[count].sent_rate_pct    = max_pps > 0 ? 100.0 * trial.achieved_pps / max_pps : 0.0;
+        results[count].sent_short       = trial_short(&trial);
         results[count].host_loss_pct =
             fmin(trial.loss_pct, host_loss_pct(trial.host_frames, trial.packets_sent));
 
@@ -2315,7 +2354,7 @@ void rfc2544_print_results(const rfc2544_ctx_t *ctx)
         printf("-----------------------------------------------------------------\n");
         for (uint32_t i = 0; i < ctx->latency_count; i++) {
             const latency_result_t *r = &ctx->latency_results[i];
-            printf("%-10u %9.1f%% %12.1f %12.1f %12.1f\n", r->frame_size, r->offered_rate_pct,
+            printf("%-10u %9.2f%% %12.1f %12.1f %12.1f\n", r->frame_size, r->offered_rate_pct,
                    r->latency.min_ns / 1000.0, r->latency.avg_ns / 1000.0,
                    r->latency.max_ns / 1000.0);
         }
@@ -2331,7 +2370,7 @@ void rfc2544_print_results(const rfc2544_ctx_t *ctx)
         printf("-----------------------------------------------------------------\n");
         for (uint32_t i = 0; i < ctx->loss_count; i++) {
             const frame_loss_point_t *r = &ctx->loss_results[i];
-            printf("%11.1f%% %15llu %15llu %11.4f%%\n", r->offered_rate_pct,
+            printf("%11.2f%% %15llu %15llu %11.4f%%\n", r->offered_rate_pct,
                    (unsigned long long)r->frames_sent, (unsigned long long)r->frames_recv,
                    r->loss_pct);
         }

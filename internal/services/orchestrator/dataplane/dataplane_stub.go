@@ -82,13 +82,18 @@ type FrameLossPoint struct {
 	LossPct        float64
 	SentRatePct    float64 // what was sent, as a percentage of line rate
 	HostLossPct    float64 // the part of LossPct this computer could have caused
+	SentShort      bool    // this computer did not send all of the offered load
 }
 
 // LatencyResult holds RFC 2544 latency test results.
 type LatencyResult struct {
 	FrameSize      uint32
 	OfferedRatePct float64
+	SentRatePct    float64
+	SentShort      bool // this computer did not send all of the offered load
 	Latency        LatencyStats
+	HostMeanNs     float64 // what this computer can have added to the average
+	HostMaxNs      float64 // and to the maximum
 }
 
 // Y1564SLA holds Y.1564 Service Level Agreement parameters.
@@ -486,7 +491,13 @@ type LatencyResultCLI struct {
 	LoadPct float64 `json:"loadPct"`
 	// OfferedRatePct is the rate actually offered, as a percentage of line rate.
 	OfferedRatePct float64      `json:"offeredRatePct"`
+	SentPct        float64      `json:"sentPct"`   // what was sent, as a percentage of line rate
+	SentShort      bool         `json:"sentShort"` // this computer did not send all of the offered load
 	Latency        LatencyStats `json:"latency"`
+	// HostMeanNs and HostMaxNs are what this computer can have added to the mean and to
+	// the maximum itself, by frames that stood at its card and replies it read late.
+	HostMeanNs float64 `json:"hostMeanNs"`
+	HostMaxNs  float64 `json:"hostMaxNs"`
 }
 
 // FrameLossResultCLI holds frame loss test results for CLI output.
@@ -498,6 +509,7 @@ type FrameLossResultCLI struct {
 	LossPct     float64 `json:"lossPct"`
 	SentPct     float64 `json:"sentPct"`     // what was sent, as a percentage of line rate
 	HostLossPct float64 `json:"hostLossPct"` // the part of LossPct this computer could have caused
+	SentShort   bool    `json:"sentShort"`   // this computer did not send all of the offered load
 }
 
 // BackToBackResultCLI is the longest burst that came back whole (RFC 2544
@@ -532,8 +544,8 @@ type RecoveryResultCLI struct {
 	RecoveryTimeMs  float64 `json:"recoveryTimeMs"`
 	RecoveryMinMs   float64 `json:"recoveryMinMs"`
 	RecoveryMaxMs   float64 `json:"recoveryMaxMs"`
-	// ResolutionMs is the longest time between two sends at the reduced rate: a
-	// recovery may have taken up to this much longer than it reads.
+	// ResolutionMs is the longest time between two sends at the reduced rate, with the
+	// longest that frames stood at this computer's card: a recovery may have taken up to this much longer than it reads.
 	ResolutionMs     float64 `json:"resolutionMs"`
 	Trials           uint32  `json:"trials"`
 	Unrecovered      uint32  `json:"unrecovered"` // trials still losing frames when they ended
@@ -541,7 +553,10 @@ type RecoveryResultCLI struct {
 	FramesReceived   uint64  `json:"framesReceived"`
 	HostDrops        uint64  `json:"hostDrops"`
 	GeneratorLimited bool    `json:"generatorLimited"`
-	Method           string  `json:"method"`
+	// Paused says that this computer stood still while the device recovered, so there is
+	// no time to give.
+	Paused bool   `json:"paused"`
+	Method string `json:"method"`
 }
 
 // ResetResultCLI is the time between the last frame forwarded before a reset

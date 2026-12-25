@@ -146,9 +146,32 @@ func TestAMissThisComputerExplainsIsInconclusive(t *testing.T) {
 	}
 }
 
+// A delay test has no pass or fail either, but may have run at less than its load.
+func TestADelaySaysWhenLessWasSent(t *testing.T) {
+	for name, tc := range map[string]struct {
+		rows   LatencyResults
+		reason string
+	}{
+		"all sent": {LatencyResults{{HostMeanNs: 250e3, HostMaxNs: 1e6}}, noCriteria},
+		"sent less": {
+			LatencyResults{{SentShort: true}, {}},
+			"at 1 of the 2 loads this computer sent less than it should, so the delay shown there is at the lower rate it sent",
+		},
+	} {
+		got := tc.rows.Judge()
+		if got.Verdict != modtypes.VerdictInconclusive || !strings.HasPrefix(got.Reason.String(), tc.reason) {
+			t.Errorf("%s: judged %q %q, want %q", name, got.Verdict, got.Reason, tc.reason)
+		}
+	}
+}
+
 // The loss curve has no pass or fail, but a row this computer spoiled is not the
 // device's.
 func TestALossCurveSaysWhatThisComputerSpoiled(t *testing.T) {
+	short := func(row FrameLossResultCLI) FrameLossResultCLI {
+		row.SentShort = true
+		return row
+	}
 	row := func(offered, sent, loss, host float64) FrameLossResultCLI {
 		return FrameLossResultCLI{
 			FramesTx:    10,
@@ -163,15 +186,19 @@ func TestALossCurveSaysWhatThisComputerSpoiled(t *testing.T) {
 		rows   FrameLossResults
 		reason string
 	}{
-		"clean":     {FrameLossResults{row(100, 99, 40, 0), row(50, 50, 0, 0)}, noCriteria},
-		"spoiled":   {FrameLossResults{row(100, 99, 40, 3), row(50, 50, 0, 0)}, "at 1 of the 2 rates this computer could have"},
-		"sent less": {FrameLossResults{row(100, 40, 0, 0), row(50, 40, 0, 0)}, "at 2 of the 2 rates this computer sent less"},
+		"clean":   {FrameLossResults{row(100, 99, 40, 0), row(50, 50, 0, 0)}, noCriteria},
+		"spoiled": {FrameLossResults{row(100, 99, 40, 3), row(50, 50, 0, 0)}, "at 1 of the 2 rates this computer could have"},
+		// The engine says which rates were short: 99.98 % for a full line is not.
+		"full line": {FrameLossResults{row(100, 99.98, 0, 0)}, noCriteria},
+		"sent less": {
+			FrameLossResults{short(row(100, 99.97, 0, 0)), row(50, 50, 0, 0)}, "at 1 of the 2 rates this computer sent less",
+		},
 	} {
 		got := tc.rows.Judge()
 		if got.Verdict != modtypes.VerdictInconclusive || !strings.Contains(got.Reason.String(), tc.reason) {
 			t.Errorf("%s: judged %q %q, want %q", name, got.Verdict, got.Reason, tc.reason)
 		}
-		if name != "clean" && !strings.HasSuffix(got.Reason.String(), busyAdvice) {
+		if tc.reason != noCriteria && !strings.HasSuffix(got.Reason.String(), busyAdvice) {
 			t.Errorf("%s: %q does not say what to do", name, got.Reason)
 		}
 	}

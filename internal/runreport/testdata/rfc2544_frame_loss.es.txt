@@ -41,9 +41,11 @@ Escalón de carga: Valor predeterminado de Stem
 Tamaño de trama | Carga, % de la línea | Enviado de verdad, % | Tramas enviadas | Tramas devueltas | Pérdida, % | Atribuible a este equipo, %
 1518 bytes | 100,00 | 99,99 | 4.875.000 | 4.826.000 | 1,0052 | 0,4000
 1518 bytes | 90,00 | 90,00 | 4.387.500 | 4.387.499 | 0,0001 | 0
-1518 bytes | 80,00 | 80,00 | 3.900.000 | 3.900.000 | 0 | 0
+1518 bytes | 80,00 | 79,95 | 3.897.562 | 3.897.562 | 0 | 0
 
 Este equipo pudo causar por sí mismo la pérdida de la última columna, por lo que el dispositivo puede perder menos de lo que se muestra.
+
+Con algunas cargas, este equipo envió menos de lo previsto. Los datos de esas cargas corresponden a lo enviado.
 
 ## Lo que estas pruebas no demuestran
 Tasa de pérdida de tramas RFC 2544: No es una búsqueda de la tasa a la que empieza la pérdida; eso es el throughput.
@@ -55,7 +57,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 6d89c8d05ed50ac5e47fc8bf938c3a8bc586178895e1aad4b869b25777cf05c3
+Registro de la ejecución (SHA-256): e28a5c6c916733931c5f9c70a66ffd4ec5fff89bc356f7a3522ba9e75ebba5de
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

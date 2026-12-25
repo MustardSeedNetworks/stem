@@ -39,6 +39,21 @@ uint32_t claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, void *pacer, 
     return 0;
 }
 
+/* As in rfc2544_internal.h */
+typedef struct {
+    double stall_ms;
+    double most_ms;
+    double mean_ms;
+    double least_ms;
+} host_delay_t;
+
+host_delay_t stream_host_delay(const void *gaps, const void *pacer)
+{
+    (void)gaps;
+    (void)pacer;
+    return (host_delay_t){0};
+}
+
 int send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, void *pacer, void *pkts,
                uint32_t count)
 {

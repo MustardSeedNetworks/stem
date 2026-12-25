@@ -31,7 +31,7 @@ No se comprobó la velocidad del enlace en el extremo remoto.
 ## Tramas back-to-back RFC 2544
 [inconclusive] SIN VEREDICTO | Medido, sin criterios de aceptación con los que evaluarlo.
 Método: Ráfagas a la tasa de línea con las separaciones mínimas, de hasta dos segundos de tasa de línea, con un descanso después de cada una para que el dispositivo pueda vaciar sus búferes.
-Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Queda sin veredicto cuando el equipo no pudo enviar a la tasa de línea.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Queda sin veredicto cuando el equipo no pudo enviar a la tasa de línea. Una ráfaga en la que se detuvo se envía de nuevo, hasta tres veces.
 Norma: RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor predeterminado es 3.
 Ensayos: 3
 

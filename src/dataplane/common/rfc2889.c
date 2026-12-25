@@ -10,6 +10,7 @@
  */
 
 #include <errno.h>
+#include <inttypes.h>
 #include <string.h>
 
 #include "rfc2544.h"
@@ -62,22 +63,27 @@ static int forwarding_trial(rfc2544_ctx_t *ctx, const rfc2889_config_t *config, 
     return 0;
 }
 
-/* A forwarding trial, run again while this computer could have caused its loss. */
+/* A forwarding trial, run again while this computer could have caused its loss, and once
+ * when it left out some of the rate. */
 static int settled_trial(rfc2544_ctx_t *ctx, const rfc2889_config_t *config, double rate_pct,
                          uint32_t *repeats, trial_result_t *trial, rfc2889_fwd_result_t *result)
 {
     for (uint32_t here = 0;; here++) {
         const int ret = forwarding_trial(ctx, config, rate_pct, trial, result);
-        if (ret < 0 || ctx->cancel_requested ||
-            !trial_spoiled(trial, config->acceptable_loss_pct) ||
-            here == SPOILED_REPEATS_PER_RATE || *repeats == SPOILED_REPEATS_PER_SEARCH) {
+        if (ret < 0 || ctx->cancel_requested || *repeats == SPOILED_REPEATS_PER_SEARCH) {
+            return ret;
+        }
+        const bool left_out = here == 0 && trial_paused(trial, config->acceptable_loss_pct);
+        const bool spoiled =
+            trial_spoiled(trial, config->acceptable_loss_pct) && here < SPOILED_REPEATS_PER_RATE;
+        if (!left_out && !spoiled) {
             return ret;
         }
         (*repeats)++;
         rfc2544_log(LOG_WARN,
-                    "%.4f%% lost at %.2f%%, which this computer could have caused itself; "
-                    "running the trial again",
-                    trial->loss_pct, rate_pct);
+                    "%.4f%% lost and %" PRIu64 " frames not sent at %.2f%%, which this computer "
+                    "could have caused itself; running the trial again",
+                    trial->loss_pct, trial->frames_not_sent, rate_pct);
     }
 }
 
@@ -122,6 +128,7 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
     double       high    = 100.0;
     /* Whether the lowest rate that lost frames did so by this computer's doing. */
     bool     high_unsettled = false;
+    bool     best_short     = false; /* The best trial left out some of its rate */
     uint32_t repeats        = 0;
 
     /* Throughput (section 5.1.4.1): the highest load without loss. */
@@ -147,6 +154,7 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
         low                      = rate_pct;
         result->offered_rate_pct = trial.offered_rate_pct;
         result->throughput_fps   = trial.achieved_pps;
+        best_short               = trial_short(&trial);
         if (trial.achieved_pps < max_pps * rate_pct / 100.0 * (1.0 - RFC2544_GENERATOR_TOLERANCE)) {
             result->generator_limited = true;
             rfc2544_log(LOG_WARN, "Generator limited at %.2f%%: sent %.0f fps; stopping the search",
@@ -156,7 +164,7 @@ int rfc2889_forwarding_test(rfc2544_ctx_t *ctx, const rfc2889_config_t *config,
     }
 
     /* A search that this computer stopped, either way, found a lower bound. */
-    result->generator_limited = result->generator_limited || high_unsettled;
+    result->generator_limited = result->generator_limited || high_unsettled || best_short;
 
     if (max_pps > 0) {
         result->throughput_pct = result->throughput_fps / max_pps * 100.0;

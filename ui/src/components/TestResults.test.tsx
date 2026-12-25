@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TestResult } from '../types/api';
-import { hostLimitedStallMs, TestResults } from './TestResults';
+import { hostDelayMs, hostLimitedStallMs, TestResults } from './TestResults';
 
 /**
  * TestResults — the panel that has to say why a run produced nothing (#1081).
@@ -293,6 +293,15 @@ describe('TestResults', () => {
       );
 
       expect(screen.queryByTestId('host-limited-warning')).toBeNull();
+    });
+
+    it.each([
+      ['a loss curve', [{ offeredPct: 100, hostLossPct: 0 }]],
+      ['a run stored before the fields', [{ loadPct: 100, latency: {} }]],
+      ['no loads', []],
+      ['another result', { hostMeanNs: 1, hostMaxNs: 1 }],
+    ])('gives no share of a delay for %s', (_name, data) => {
+      expect(hostDelayMs(data)).toBeNull();
     });
   });
 });

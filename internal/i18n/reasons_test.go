@@ -23,6 +23,7 @@ func everyReason() []i18n.Why {
 		i18n.DroppedHere(12),
 		i18n.LostHere(1, 10),
 		i18n.SentLess(2, 10),
+		i18n.TimedAtLess(2, 10),
 		i18n.AtLeast(812743.6),
 		i18n.ServiceSentBelow(93.5, 100, false, 0),
 		i18n.ServiceSentBelow(93.5, 100, true, 0),
@@ -59,7 +60,7 @@ func everyReason() []i18n.Why {
 	for _, plain := range []i18n.PlainReason{
 		i18n.NoCriteria, i18n.ServiceMissed, i18n.LimitNotJudged, i18n.NoVerdict, i18n.NoTrials, i18n.StepNotSent,
 		i18n.NothingReturned, i18n.BroadcastUnheard, i18n.NoPassingRate, i18n.LossTooHigh, i18n.HostLostAll,
-		i18n.HostBehind, i18n.HostTooSlow, i18n.NoOverload, i18n.NoReset, i18n.NotResumed, i18n.NoTagCompared,
+		i18n.HostBehind, i18n.HostTooSlow, i18n.RecoveryPaused, i18n.NoOverload, i18n.NoReset, i18n.NotResumed, i18n.NoTagCompared,
 		i18n.NoDSCPCompared, i18n.TCPNoData, i18n.TCPNoLimits, i18n.RunCancelled, i18n.RunRoleChanged,
 		i18n.RunStemStopped, i18n.RunProbeGivenUp, i18n.RunTokenRevoked, i18n.RunTokenExpired,
 		i18n.CampaignCancelled, i18n.CampaignTestStopped, i18n.CampaignRevoked, i18n.CampaignExpired,
@@ -132,12 +133,12 @@ func TestAReasonIsWordedInTheLanguage(t *testing.T) {
 	}{
 		"rounded": {
 			i18n.LoadSentBelow(43.268, 49.9), language.AmericanEnglish,
-			"this computer sent 43.3% of line rate of the 50% target; the path met its limits at that load, " +
+			"this computer sent 43.27% of line rate of the 49.9% target; the path met its limits at that load, " +
 				"but was not tested at its target",
 		},
 		"Spanish writes a comma": {
 			i18n.LoadSentBelow(43.268, 50), language.Spanish,
-			"este equipo envió el 43,3 % de la tasa de línea, no el 50 % fijado como objetivo; la ruta cumplió sus " +
+			"este equipo envió el 43,27 % de la tasa de línea, no el 50 % fijado como objetivo; la ruta cumplió sus " +
 				"límites con esa carga, pero no se probó con la carga objetivo",
 		},
 		"a count above a million": {
@@ -146,8 +147,8 @@ func TestAReasonIsWordedInTheLanguage(t *testing.T) {
 		},
 		"a time under a microsecond": {
 			i18n.RecoveredIn(0.0000672043), language.AmericanEnglish,
-			"no frame was lost after the rate dropped, so the device recovered within 0.0000672 ms, the longest time " +
-				"between two frames",
+			"no frame was lost after the rate dropped, so the device recovered within 0.0000672 ms; this computer " +
+				"could not time it more closely",
 		},
 		"at a frame size": {
 			at, language.Spanish, "tamaño de trama 1518: la prueba no recibió ninguna trama de vuelta del par",

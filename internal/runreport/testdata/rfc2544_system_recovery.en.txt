@@ -31,7 +31,7 @@ The far end's link speed was not checked.
 ## RFC 2544 system recovery
 [inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
 Method: One unbroken stream: 110 % of the measured throughput, or line rate if that is lower, for 60 seconds, then half of that rate.
-Pass or fail: None. RFC 2544 sets no limit.
+Pass or fail: None. RFC 2544 sets no limit. If the computer running Stem paused while the device recovered, the result says so and gives no time.
 Standard: RFC 2544 section 26.5.
 Trials: 3
 
@@ -51,7 +51,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 20f2eedceb6431af174e134e253388acf617e05726aeb0a3df4e6242002ae666
+Run record (SHA-256): 19690304bc0242776a56b2d91539df5714a20553a8f673f1615898604a2c3caa
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

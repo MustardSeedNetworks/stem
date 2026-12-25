@@ -20,6 +20,7 @@
 
 #include "platform_config.h"
 #include "rfc2544.h"
+#include "rfc2544_internal.h"
 
 /*
  * A generator the host held up owes the frames it did not send. Sent at once
@@ -91,7 +92,12 @@ struct pacing_ctx {
     uint64_t window_from_ns; /* 0 before the first look */
     double   least_wait_ns;  /* In this window */
     uint64_t looked_ns;      /* Last */
-    uint64_t line_busy_ns;   /* The line cannot have carried what was sent before this */
+    /* Of the least waits of the windows since the last reset */
+    double   standing_most_ns;
+    double   standing_least_ns;
+    double   standing_ns2;    /* Each times the length of its window */
+    double   standing_for_ns; /* The windows' length */
+    uint64_t line_busy_ns;    /* The line cannot have carried what was sent before this */
     uint32_t report_checks;
     bool     card_reports;
 
@@ -299,6 +305,36 @@ bool pacing_learns_card(const pacing_ctx_t *ctx)
     return ctx && ctx->report_checks < REPORT_CHECKS;
 }
 
+/* Add a window to what stood at the card. */
+static void add_window(pacing_ctx_t *ctx)
+{
+    const double length_ns = (double)(ctx->looked_ns - ctx->window_from_ns);
+    ctx->standing_least_ns = ctx->standing_for_ns > 0
+                                 ? fmin(ctx->standing_least_ns, ctx->least_wait_ns)
+                                 : ctx->least_wait_ns;
+    ctx->standing_most_ns  = fmax(ctx->standing_most_ns, ctx->least_wait_ns);
+    ctx->standing_ns2 += ctx->least_wait_ns * length_ns;
+    ctx->standing_for_ns += length_ns;
+}
+
+/** How long frames have stood at the card since the last reset. */
+void pacing_standing_wait(const pacing_ctx_t *ctx, standing_wait_t *wait)
+{
+    *wait = (standing_wait_t){0};
+    if (!ctx) {
+        return;
+    }
+    pacing_ctx_t all = *ctx;
+    if (all.window_from_ns != 0 && all.looked_ns > all.window_from_ns) {
+        add_window(&all);
+    }
+    if (all.standing_for_ns > 0) {
+        *wait = (standing_wait_t){.most_ns  = all.standing_most_ns,
+                                  .mean_ns  = all.standing_ns2 / all.standing_for_ns,
+                                  .least_ns = all.standing_least_ns};
+    }
+}
+
 /**
  * Note how much waits at the card, before the next claim. If a queue stands there, the
  * pacer sends nothing for as long as the line needs to empty it.
@@ -326,6 +362,7 @@ void pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes)
         fmax(QUEUE_WINDOW_NS, QUEUE_WINDOW_FRAMES * interval_ns)) {
         return;
     }
+    add_window(ctx);
     if (ctx->least_wait_ns > fmax(QUEUE_MOST_NS, QUEUE_MOST_FRAMES * ctx->frame_line_ns)) {
         give_up(ctx, ctx->least_wait_ns);
         ctx->catch_up_ns = 0;
@@ -563,18 +600,23 @@ void pacing_reset(pacing_ctx_t *ctx)
         return;
     }
 
-    ctx->start_ns      = get_time_ns();
-    ctx->next_tx_ns    = ctx->start_ns;
-    ctx->catch_up_ns   = 0;
-    ctx->last_claim_ns = ctx->start_ns;
-    ctx->made_up_ns    = 0;
-    ctx->given_up_ns   = 0;
-    ctx->refused       = 0;
-    ctx->frac_owed     = 0;
-    ctx->packets_sent  = 0;
-    ctx->bytes_sent    = 0;
-    ctx->pacing_delays = 0;
-    ctx->overruns      = 0;
+    ctx->start_ns          = get_time_ns();
+    ctx->next_tx_ns        = ctx->start_ns;
+    ctx->catch_up_ns       = 0;
+    ctx->last_claim_ns     = ctx->start_ns;
+    ctx->made_up_ns        = 0;
+    ctx->given_up_ns       = 0;
+    ctx->refused           = 0;
+    ctx->window_from_ns    = 0;
+    ctx->standing_most_ns  = 0;
+    ctx->standing_least_ns = 0;
+    ctx->standing_ns2      = 0;
+    ctx->standing_for_ns   = 0;
+    ctx->frac_owed         = 0;
+    ctx->packets_sent      = 0;
+    ctx->bytes_sent        = 0;
+    ctx->pacing_delays     = 0;
+    ctx->overruns          = 0;
 }
 
 /**

@@ -31,7 +31,7 @@ The far end's link speed was not checked.
 ## RFC 2544 throughput
 [inconclusive] INCONCLUSIVE | The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
 Method: One stream per trial, at rates chosen by a binary search from line rate down. A frame size, or an IMIX: one stream of interleaved sizes.
-Pass or fail: Passes when a rate was found, fails when none was. Inconclusive when the computer could send no faster, or could itself have caused the loss at the next rate, repeats included: the rate is then a lower bound.
+Pass or fail: Passes when a rate was found, fails when none was. Inconclusive when the computer could send no faster, paused in the best trial and in its repeat, or could itself have caused the loss at the next rate, repeats included: the rate is then a lower bound.
 Standard: RFC 2544 section 26.1, which allows no loss.
 Time per trial: 60 s
 Warm-up: 2 s

@@ -517,7 +517,7 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
     result->offered_mbps      = calc_rate_mbps(bytes_tx, elapsed);
     result->received_mbps     = calc_rate_mbps(bytes_rx, elapsed);
     result->generator_limited = information_rate_short(frames_tx, mean_size, rate_mbps, elapsed);
-    result->host_delay        = host_delay(&gaps);
+    result->host_delay        = stream_host_delay(&gaps, pacer);
     result->host_frames       = kernel_drops + pacing_host_frames(pacer);
 
     if (frames_tx > 0) {

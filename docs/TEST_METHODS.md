@@ -70,8 +70,15 @@ test type has no section, or when a section's verdict does not match the code
 - **A busy computer.** Y.1564, MEF, TSN and the path throughput check do not fail
   a service for what the computer running Stem could have caused itself. They
   allow for the frames it sent ahead of time to catch up, the replies its own
-  socket dropped, and the time replies waited to be read. A miss within that is
-  inconclusive. A larger one is a fail.
+  socket dropped, and the time frames stood at its network card and replies waited to
+  be read. A miss within that is inconclusive. A larger one is a fail.
+- **A pause.** Frames that fall due while the computer running Stem stands still, and
+  that the line has no room to make up, are not sent. They count neither as sent nor as
+  lost. More than 0.02 % of them, the most by which two Ethernet clocks may differ, is
+  said in the result. A throughput trial with such a pause runs once more.
+- **Long tests at line rate.** A device or far end whose clock is slower than this
+  computer's builds up a queue of its own at 100 %, and Stem cannot see it: use 99.98 %
+  or less.
 
 ## RFC 2544
 
@@ -83,8 +90,9 @@ test type has no section, or when a section's verdict does not match the code
 - **Formula:** frames sent ÷ sending time, in the best trial. Loss is (sent −
   returned) ÷ sent.
 - **Verdict:** passes when a rate was found, fails when none was. Inconclusive
-  when the computer could send no faster, or could itself have caused the loss
-  at the next rate, repeats included: the rate is then a lower bound.
+  when the computer could send no faster, paused in the best trial and in its repeat,
+  or could itself have caused the loss at the next rate, repeats included: the rate is
+  then a lower bound.
 - **Not:** a comparison with the rate the device should reach.
 - **Standard:** RFC 2544 section 26.1, which allows no loss.
 
@@ -92,7 +100,8 @@ test type has no section, or when a section's verdict does not match the code
 
 - **Sends:** one stream at the throughput, which it measures first.
 - **Measures:** round-trip delay: minimum, mean, maximum, mean deviation and
-  percentiles.
+  percentiles, and how much of the mean and the maximum the computer running Stem can
+  have added itself.
 - **Formula:** return time − send time, for every frame. The mean deviation is
   the mean distance from the mean.
 - **Verdict:** none. RFC 2544 sets no limit.
@@ -116,7 +125,7 @@ test type has no section, or when a section's verdict does not match the code
 - **Measures:** the longest burst that comes back whole.
 - **Formula:** the mean over the trials of a search that ends within 1 %.
 - **Verdict:** none. RFC 2544 sets no limit. Inconclusive when the computer could
-  not send at line rate.
+  not send at line rate. A burst it paused in is sent again, up to three times.
 - **Not:** the device's buffer size, which also depends on how fast it forwards.
 - **Standard:** RFC 2544 section 26.4, which recommends 50 trials; the default
   is 3.
@@ -127,9 +136,11 @@ test type has no section, or when a section's verdict does not match the code
   if that is lower, for 60 seconds, then half of that rate.
 - **Measures:** how long the device goes on losing frames after the rate drops.
 - **Formula:** send time of the last frame lost − the instant the rate dropped,
-  averaged over the trials. It is good to one gap between frames, which
-  the result gives, so a shorter recovery reads as about 0.
-- **Verdict:** none. RFC 2544 sets no limit.
+  averaged over the trials. It is good to one gap between frames and the
+  time frames stood at the network card, which the result gives, so a shorter recovery
+  reads as about 0.
+- **Verdict:** none. RFC 2544 sets no limit. If the computer running Stem paused while
+  the device recovered, the result says so and gives no time.
 - **Not:** meaningful for a device that forwards line rate: one port cannot
   overload it, and the result says so.
 - **Standard:** RFC 2544 section 26.5.

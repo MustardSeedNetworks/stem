@@ -34,6 +34,8 @@ func (r *RecoveryResultCLI) Judge() modtypes.Judgement {
 		return j
 	}
 	switch {
+	case r.Paused:
+		return modtypes.Inconclusive(i18n.RecoveryPaused.Why())
 	case r.Unrecovered > 0:
 		return modtypes.Inconclusive(i18n.StillLosing(r.Unrecovered, r.Trials, r.WatchSec))
 	case r.OverloadRatePct <= r.ThroughputPct:

@@ -71,6 +71,39 @@ function HostLimitedWarning({
 /** Why the run failed, as the daemon's stats give it. */
 export type RunError = Pick<Stats, 'errorMessage' | 'errorHint' | 'failure'>;
 
+/**
+ * What this computer can itself have added to the delays of an RFC 2544 latency
+ * result, the largest of its loads in ms, or null for any other result.
+ */
+export function hostDelayMs(data: unknown): { mean: number; max: number } | null {
+  if (!Array.isArray(data)) return null;
+  let share: { mean: number; max: number } | null = null;
+  for (const m of data) {
+    if (isRecord(m) && typeof m.hostMeanNs === 'number' && typeof m.hostMaxNs === 'number') {
+      share = {
+        mean: Math.max(share?.mean ?? 0, m.hostMeanNs / 1e6),
+        max: Math.max(share?.max ?? 0, m.hostMaxNs / 1e6),
+      };
+    }
+  }
+  return share;
+}
+
+function HostDelayNote({ data }: { data: unknown }): ReactElement | null {
+  const { t, i18n } = useTranslation('common');
+  const share = hostDelayMs(data);
+  if (share === null) return null;
+  const ms = new Intl.NumberFormat(i18n.language, {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  });
+  return (
+    <p className="mt-1 text-sm text-text-muted" data-testid="host-delay-note">
+      {t('results.hostDelay', { mean: ms.format(share.mean), max: ms.format(share.max) })}
+    </p>
+  );
+}
+
 export interface TestResultsProps {
   testStatus: Stats['testStatus'];
   result: TestResult | null;
@@ -154,6 +187,7 @@ export function TestResults({
       ) : null}
 
       <HostLimitedWarning data={result.data} className="mt-3" />
+      <HostDelayNote data={result.data} />
 
       {error.message ? (
         <ActionErrorNotice
@@ -187,6 +221,7 @@ export function TestResults({
               <TagNote tag={step.result?.vlan} />
               <DscpResultNote dscp={step.result?.dscp} />
               <HostLimitedWarning data={step.result?.data} className="mt-2" />
+              <HostDelayNote data={step.result?.data} />
               {step.result?.data ? (
                 <pre className="mt-2 max-w-full overflow-auto text-xs text-text-muted">
                   {JSON.stringify(step.result.data, null, 2)}

@@ -23,9 +23,6 @@ var ErrCancelled = errors.New("the test was cancelled")
 const (
 	PathCheckMinThroughputPct = 90.0
 	PathCheckMinDeliveryPct   = 95.0
-	// GeneratorTolerance is how far short of its rate a trial may be sent and still
-	// count as sent at that rate.
-	GeneratorTolerance = 0.10
 	// catchUpMs is the longest stop that the pacer makes up in full: CATCH_UP_MAX_NS in pacing.c.
 	catchUpMs = 10.0
 )
@@ -100,8 +97,18 @@ func (r *ThroughputResultCLI) Judge() modtypes.Judgement {
 	}
 }
 
-// Judge is inconclusive: RFC 2544 latency has no threshold.
-func (LatencyResults) Judge() modtypes.Judgement {
+// Judge is inconclusive: RFC 2544 latency has no threshold. It says when this computer
+// sent less than the load.
+func (r LatencyResults) Judge() modtypes.Judgement {
+	short := 0
+	for _, row := range r {
+		if row.SentShort {
+			short++
+		}
+	}
+	if short > 0 {
+		return modtypes.Inconclusive(i18n.TimedAtLess(short, len(r)))
+	}
 	return modtypes.Inconclusive(i18n.NoCriteria.Why())
 }
 
@@ -110,7 +117,7 @@ func (LatencyResults) Judge() modtypes.Judgement {
 func (r FrameLossResults) Judge() modtypes.Judgement {
 	short, spoiled := 0, 0
 	for _, row := range r {
-		if row.SentPct > 0 && row.SentPct < row.OfferedPct*(1-GeneratorTolerance) {
+		if row.SentShort {
 			short++
 		}
 		if row.HostLossPct > 0 {

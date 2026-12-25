@@ -31,7 +31,7 @@ The far end's link speed was not checked.
 ## RFC 2544 back-to-back frames
 [inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
 Method: Bursts at line rate with the smallest gaps, up to two seconds of line rate, with a rest after each so the device can empty its buffers.
-Pass or fail: None. RFC 2544 sets no limit. Inconclusive when the computer could not send at line rate.
+Pass or fail: None. RFC 2544 sets no limit. Inconclusive when the computer could not send at line rate. A burst it paused in is sent again, up to three times.
 Standard: RFC 2544 section 26.4, which recommends 50 trials; the default is 3.
 Trials: 3
 

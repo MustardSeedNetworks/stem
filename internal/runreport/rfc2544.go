@@ -69,7 +69,8 @@ func showThroughput(p *page, rows []row) error {
 func showLatency(p *page, rows []row) error {
 	var table []report.Row
 	var untimed uint64
-	var high float64
+	var high, hostMean, hostMax float64
+	short := false
 	for _, r := range rows {
 		levels, err := decode[dp.LatencyResults](r.data)
 		if err != nil {
@@ -90,6 +91,8 @@ func showLatency(p *page, rows []row) error {
 			table = append(table, report.Row{Cells: cells})
 			untimed += m.Latency.Untimed
 			high = max(high, m.Latency.PercentileErrorPct)
+			hostMean, hostMax = max(hostMean, m.HostMeanNs), max(hostMax, m.HostMaxNs)
+			short = short || m.SentShort
 			if m.Latency.Count > 0 && len(rows) == 1 && len(levels) == 1 {
 				p.section.figure = p.say("figure.meanDelay", "value",
 					p.unit(p.figure(m.Latency.AvgNs/nsPerUs, delayDecimals, up), "us"))
@@ -98,6 +101,12 @@ func showLatency(p *page, rows []row) error {
 	}
 	p.table(p.say("table.delayUs"), table,
 		"frame", "loadPct", "timed", "min", "mean", "max", "meanDeviation", "p99", "p999")
+	if hostMax > 0 {
+		p.note(p.say("note.hostDelay",
+			"mean", p.unit(p.figure(hostMean/nsPerUs, delayDecimals, up), "us"),
+			"max", p.unit(p.figure(hostMax/nsPerUs, delayDecimals, up), "us")))
+	}
+	p.shortNote(short)
 	p.percentileNote(high)
 	p.untimedNote(untimed)
 	return nil
@@ -109,6 +118,12 @@ func (p *page) percentileNote(high float64) {
 	}
 }
 
+func (p *page) shortNote(short bool) {
+	if short {
+		p.note(p.say("note.sentShort"))
+	}
+}
+
 func (p *page) untimedNote(untimed uint64) {
 	if untimed > 0 {
 		p.note(p.say("note.untimed", "count", p.count(untimed)))
@@ -117,7 +132,7 @@ func (p *page) untimedNote(untimed uint64) {
 
 func showFrameLoss(p *page, rows []row) error {
 	var table []report.Row
-	hostLoss := false
+	hostLoss, short := false, false
 	for _, r := range rows {
 		loads, err := decode[dp.FrameLossResults](r.data)
 		if err != nil {
@@ -131,12 +146,14 @@ func showFrameLoss(p *page, rows []row) error {
 				p.figure(m.HostLossPct, lossDecimals, down),
 			}})
 			hostLoss = hostLoss || m.HostLossPct > 0
+			short = short || m.SentShort
 		}
 	}
 	p.table("", table, "frame", "loadLinePct", "sentLinePct", "sent", "back", "lossPct", "hostLossPct")
 	if hostLoss {
 		p.note(p.say("note.hostLoss"))
 	}
+	p.shortNote(short)
 	return nil
 }
 
@@ -167,6 +184,7 @@ func showBackToBack(p *page, rows []row) error {
 
 func showRecovery(p *page, rows []row) error {
 	var table []report.Row
+	paused := false
 	for _, r := range rows {
 		m, err := decode[*dp.RecoveryResultCLI](r.data)
 		if err != nil {
@@ -176,7 +194,8 @@ func showRecovery(p *page, rows []row) error {
 		// The device's own recovery was seen only if it was overloaded, by a
 		// stream this computer could send and whose answers it read.
 		overloaded := m.ThroughputPct > 0 && m.OverloadRatePct > m.ThroughputPct
-		if overloaded && !m.GeneratorLimited && m.FramesReceived > 0 && m.HostDrops == 0 {
+		paused = paused || m.Paused
+		if overloaded && !m.GeneratorLimited && !m.Paused && m.FramesReceived > 0 && m.HostDrops == 0 {
 			unfinished := m.Unrecovered > 0
 			mean, longest = p.recovery(m.RecoveryTimeMs, m, unfinished), p.recovery(m.RecoveryMaxMs, m, unfinished)
 			shortest = p.recovery(m.RecoveryMinMs, m, m.Unrecovered == m.Trials)
@@ -215,6 +234,9 @@ func showRecovery(p *page, rows []row) error {
 		"resolutionMs",
 	)
 	p.note(p.say("note.recovery"))
+	if paused {
+		p.note(p.say("note.paused"))
+	}
 	return nil
 }
 

@@ -92,6 +92,7 @@
       "stopped": "Stopped by the operator. No result was captured before it ended.",
       "error": "An error occurred during the test."
     },
+    "hostDelay": "This computer itself can have added up to {{mean}} ms to a mean delay and up to {{max}} ms to a maximum.",
     "hostLimited": "The test host stalled for up to {{ms}} ms, enough on its own to fail the delay limits. Rerun on an idle host to measure the path.",
     "moduleName": "Module: {{module}}"
   },
