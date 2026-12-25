@@ -51,7 +51,7 @@ func displayTrial(status api.LicenseStatus) {
 		return
 	}
 	_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Mode")
-	_, _ = fmt.Fprintf(os.Stdout, "Days Left: %s\n", daysLeft(status.DaysRemaining))
+	_, _ = fmt.Fprintf(os.Stdout, "Days remaining: %s\n", daysLeft(status.DaysRemaining))
 	_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (full access during trial)\n", license.Tier(status.Tier))
 	if status.DaysRemaining <= trialWarningDays {
 		_, _ = fmt.Fprintln(os.Stdout, "\nWarning: Trial ending soon!")
