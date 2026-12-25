@@ -429,7 +429,7 @@ the binary.
 | `STEM_ENABLE_HIBP` | Set to `1` to check new passwords against the Have I Been Pwned breach corpus at setup and recovery. Sends the first five characters of the password's SHA-1 to `api.pwnedpasswords.com`; the password never leaves the host. Off by default, so an air-gapped install never calls out. An unreachable service never blocks a password change | unset (offline) |
 | `STEM_LOG_LEVEL` | Log level (debug, info, warn, error) | `info` |
 | `STEM_LOG_FORMAT` | Log format (json, text) | `json` |
-| `STEM_DATA_DIR` | Data directory path, for a daemon you run by hand and for the Windows service. The packaged Linux and macOS service does not start with another directory than its own; see [Data on another disk](#data-on-another-disk) | the working directory |
+| `STEM_DATA_DIR` | Data directory path, for a daemon you run by hand and for the Windows service. On Windows, a daemon you run by hand does not start on the installed service's directories: give it `STEM_DATA_DIR` and `STEM_TLS_CERTS_DIR` of its own. The packaged Linux and macOS service does not start with another directory than its own; see [Data on another disk](#data-on-another-disk) | the working directory |
 | `STEM_TRUSTED_PROXIES` | Comma-separated addresses or CIDRs whose `X-Forwarded-For` may key rate limits and failed-login counters | unset (loopback only) |
 | `STEM_PUBLIC_ORIGIN` | The HTTPS origin operators browse to, such as `https://stem.example.com:8444`: the host its certificate names. Passkeys work only from it. It must be a canonical HTTPS origin whose host is a DNS name, not an IP address; Stem refuses to start otherwise | `https://localhost:<bound port>` |
 

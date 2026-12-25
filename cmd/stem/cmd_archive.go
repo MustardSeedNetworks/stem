@@ -24,7 +24,7 @@ func defaultArchiveName(prefix string, now time.Time) string {
 // it, whatever the directory grants, and it must not exist: overwriting an
 // earlier archive on a typo would destroy the only copy.
 func createArchive(path string) (*os.File, error) {
-	file, err := securedir.CreateFile(path)
+	file, err := securedir.CreateFile(path, serviceDirs().all())
 	if err != nil {
 		return nil, fmt.Errorf("create %s: %w", path, err)
 	}

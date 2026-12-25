@@ -1495,6 +1495,60 @@ jobs:
             }
           } while ($true)
 
+      # Run by hand on the service's directories, stem web would leave files there
+      # that the service refuses. setup reset, which the MSI runs, repairs what an
+      # earlier release left, and keeps the certificate that browsers trust.
+      - name: Stem run by hand leaves the service's directories alone
+        shell: pwsh
+        run: |
+          $stem = 'C:\Program Files\Stem\stem.exe'
+          $dir = Join-Path $env:ProgramData 'stem'
+          $own = Join-Path $env:RUNNER_TEMP 'stem-own'
+          $said = Join-Path $env:RUNNER_TEMP 'by-hand.txt'
+          $certs = Join-Path $dir 'certs'
+          $url = 'https://localhost:8444/__version'
+          New-Item -ItemType Directory $own | Out-Null
+          function Get-DataTree {
+            (Get-ChildItem -LiteralPath $dir -Recurse -Force | Sort-Object FullName | ForEach-Object {
+              "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks) $((Get-Acl -LiteralPath $_.FullName).Sddl)"
+            }) -join "`n"
+          }
+          function Test-Refused($case, $from, $settings) {
+            $run = Start-Process $stem web -PassThru -NoNewWindow -WorkingDirectory $from -Environment $settings -RedirectStandardError $said
+            $null = $run.Handle # or the exit code is lost
+            if (-not $run.WaitForExit(30000)) { $run.Kill(); throw "${case}: stem web runs beside the service" }
+            $text = Get-Content -Raw $said
+            if ($run.ExitCode -eq 0 -or $text -notlike '*belongs to the installed service Stem*Start-Service Stem*') {
+              throw "${case}: exit $($run.ExitCode), $text"
+            }
+          }
+
+          $served = (Invoke-RestMethod -Uri $url).tlsFingerprint
+          Test-Refused 'running service' $dir @{}
+          & $stem service stop
+          if ((Get-Service -Name Stem).Status -ne 'Stopped') { throw "service did not stop" }
+          $before = Get-DataTree
+          Test-Refused 'started in the data directory' $dir @{}
+          Test-Refused 'given the data directory' $own @{ STEM_DATA_DIR = $dir }
+          Test-Refused 'the certificate directory is the service''s' $own @{ STEM_DATA_DIR = $own }
+          if ((Get-DataTree) -cne $before) { throw "a refused start changed $dir" }
+          if (Get-ChildItem $own -Force) { throw "a refused start left files in $own" }
+
+          # What an earlier release left when it was run by hand.
+          $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+          foreach ($path in $certs, (Join-Path $certs 'server.crt')) {
+            icacls.exe $path /grant "*$($me):F" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "icacls exited $LASTEXITCODE on $path" }
+          }
+          & $stem service start
+          if ($LASTEXITCODE -eq 0) { throw "the service starts on a certificate that somebody else can change, so the step proves nothing" }
+          & $stem setup reset
+          if ($LASTEXITCODE -ne 0) { throw "stem setup reset exited $LASTEXITCODE" }
+          & $stem service start
+          if ($LASTEXITCODE -ne 0) { throw "the service did not start after setup reset" }
+          $now = (Invoke-RestMethod -Uri $url -MaximumRetryCount 30 -RetryIntervalSec 1).tlsFingerprint
+          if (-not $served -or $now -ne $served) { throw "the certificate changed from $served to $now" }
+
       # Only the service may read its TLS key, so an administrator's backup and
       # restore need the backup privileges, and a restored key that anyone else
       # could read would cost the certificate browsers trust (#2503). The second

@@ -3,17 +3,21 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/hostservice"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -110,7 +114,43 @@ func checkServiceDataDir(args []string) error {
 	if err != nil {
 		return err
 	}
-	return packagedService().CheckDataDir(dir)
+	if err = packagedService().CheckDataDir(dir); err != nil {
+		return err
+	}
+	if slices.ContainsFunc(args, isHelpFlag) {
+		return nil
+	}
+	return checkStartedByHand(dir)
+}
+
+// checkStartedByHand refuses the installed Windows service's directories to a
+// `stem web` that is not that service: it would leave files there that the service
+// then refuses. It comes before anything in them is opened or made, the log included.
+func checkStartedByHand(dataDir string) error {
+	used := []string{dataDir, os.Getenv("STEM_LOG_FILE")}
+	if os.Getenv("STEM_TLS_CERT") == "" || os.Getenv("STEM_TLS_KEY") == "" {
+		used = append(used, api.CertLocator().Resolve().Dir)
+	}
+	return packagedService().CheckByHand(hostservice.ByHand{
+		Service: serviceDirs().all(), Used: used,
+		Own: `$env:STEM_DATA_DIR = "C:\folder"; $env:STEM_TLS_CERTS_DIR = "C:\folder\certs"; stem web`,
+	})
+}
+
+func isHelpFlag(arg string) bool { return arg == "-h" || arg == "-help" || arg == "--help" }
+
+// installedDirs are the directories the installed Windows service uses.
+type installedDirs struct{ data, certs string }
+
+func (d installedDirs) all() []string { return []string{d.data, d.certs} }
+
+// serviceDirs are the ones the service's own settings name, or its package's. Those
+// settings are for administrators to read; to anybody else it seems to have none.
+func serviceDirs() installedDirs {
+	env, _ := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
+	data := cmp.Or(winservice.Setting(env, "STEM_DATA_DIR"), daemonconn.PackagedDataDir())
+	certs := cmp.Or(winservice.Setting(env, "STEM_TLS_CERTS_DIR"), filepath.Join(data, "certs"))
+	return installedDirs{data: data, certs: certs}
 }
 
 func packagedService() hostservice.Service {
