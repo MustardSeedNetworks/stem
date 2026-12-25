@@ -35,9 +35,6 @@ const (
 
 	// maxStartAhead is how far away a start time can be.
 	maxStartAhead = 365 * 24 * time.Hour
-
-	// The scheduler cannot tell these apart: all it sees is that the time has
-	// passed without a look at it.
 )
 
 var errTooManyScheduled = apierr.New(apierr.Conflict,

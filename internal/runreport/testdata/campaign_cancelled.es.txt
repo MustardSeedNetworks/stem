@@ -1,5 +1,5 @@
 # Informe de prueba de red de varios dispositivos
-[inconclusive] CANCELADO | Motivo registrado por Stem, en inglés: The campaign was cancelled.
+[inconclusive] CANCELADO | La campaña se canceló.
 Se probaron y se aprobaron 1 de 3 dispositivos.
 
 ## Resumen
@@ -73,7 +73,7 @@ Las tasas son tasas de información: bits de trama, sin preámbulo ni separació
 Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es demasiado alto en un 0,78 % como máximo.
 
 ## Dispositivo 2
-[inconclusive] INTERRUMPIDO | Motivo registrado por Stem, en inglés: The campaign was cancelled.
+[inconclusive] INTERRUMPIDO | La campaña se canceló.
 Nombre: Bergen
 Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 1
@@ -81,7 +81,7 @@ Inicio: 2026-12-22 22:08:00 UTC-07:00
 Fin: 2026-12-22 22:30:00 UTC-07:00
 
 ## Dispositivo 3
-[inconclusive] NO EJECUTADO | Motivo registrado por Stem, en inglés: The campaign was cancelled.
+[inconclusive] NO EJECUTADO | La campaña se canceló.
 Nombre: Tromsø
 Dirección y puerto UDP: 192.0.2.20:3842
 Sondeos antes de la prueba: 0
@@ -96,7 +96,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la campaña
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la campaña (SHA-256): b578f63da86f2bf9a632d0b081430e9d708de212734c862633c58bbf76fd6985
+Registro de la campaña (SHA-256): f9d1f0a51de903b3552258de2ef903051d8fd3fcd0bcbebba070b7b643a0f2f6
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
