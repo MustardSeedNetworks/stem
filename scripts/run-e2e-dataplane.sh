@@ -11,7 +11,8 @@
 #
 #   ./scripts/run-e2e-dataplane.sh [playwright options]
 #
-# It runs every spec that needs the bench; -g narrows it.
+# It runs every spec that needs the bench, and license-end.spec.ts, whose daemon
+# is built here; -g narrows it.
 #
 # E2E_SKIP_BUILD=1 reuses the current bin/stem.
 set -eu
@@ -70,6 +71,8 @@ cd "$repo_dir"
 if [ "${E2E_SKIP_BUILD:-0}" != 1 ]; then
   make --no-print-directory build
 fi
+# This job has Go, which the suite's container does not.
+"$repo_dir/scripts/build-license-e2e.sh"
 
 sudo ip netns add "$netns"
 sudo ip link add "$near" type veth peer name "$far" netns "$netns"
@@ -151,5 +154,5 @@ STEM_E2E_RUN_PLAN_PEER2=$far_ip2 \
 STEM_E2E_PAIRING_CODE=$pairing_code \
   npx playwright test --workers=1 "$@" \
   e2e/api-guide.spec.ts e2e/api-tokens.spec.ts e2e/campaigns.spec.ts e2e/devices.spec.ts \
-  e2e/history-run.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts e2e/run-plan.spec.ts \
+  e2e/history-run.spec.ts e2e/license-end.spec.ts e2e/module-runs.spec.ts e2e/reflector-run.spec.ts e2e/run-plan.spec.ts \
   e2e/run-report.spec.ts e2e/run-verdict.spec.ts

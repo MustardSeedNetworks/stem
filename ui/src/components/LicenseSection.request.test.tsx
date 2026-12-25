@@ -17,10 +17,19 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LicenseProvider } from '../contexts/LicenseContext';
 import i18n from '../i18n';
 import { invalidateCsrfToken } from '../lib/csrf';
 import { useAuthStore } from '../stores/auth-store';
 import { LicenseSection } from './LicenseSection';
+
+function renderSection(): void {
+  render(
+    <LicenseProvider>
+      <LicenseSection />
+    </LicenseProvider>,
+  );
+}
 
 const CSRF_ENDPOINT = '/api/v1/auth/csrf-token';
 const CSRF_TOKEN = 'test-csrf-token';
@@ -46,6 +55,7 @@ const UNLICENSED = {
   daysRemaining: 0,
   features: [],
   deviceHash: 'abc123',
+  trialAvailable: true,
   message: 'No license. Start a trial or enter a license key.',
 };
 
@@ -107,7 +117,7 @@ afterEach(() => {
 
 describe('LicenseSection — requests the daemon actually serves', () => {
   it('reads status from the versioned route', async () => {
-    render(<LicenseSection />);
+    renderSection();
 
     await waitFor(() => {
       expect(callTo(STATUS_ENDPOINT)).toBeDefined();
@@ -115,7 +125,7 @@ describe('LicenseSection — requests the daemon actually serves', () => {
   });
 
   it('activates with the versioned route, the CSRF header and {licenseKey}', async () => {
-    render(<LicenseSection />);
+    renderSection();
     await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
 
     await typeKeyAndActivate();
@@ -131,7 +141,7 @@ describe('LicenseSection — requests the daemon actually serves', () => {
 
   it('starts a trial with the versioned route and the CSRF header', async () => {
     respondWith(jsonResponse({ success: true, message: 'Trial started', isTrialMode: true }));
-    render(<LicenseSection />);
+    renderSection();
     const trial = await screen.findByRole('button', { name: /Start 14-Day Trial/ });
 
     await userEvent.click(trial);
@@ -151,7 +161,7 @@ describe('LicenseSection — requests the daemon actually serves', () => {
         400,
       ),
     );
-    render(<LicenseSection />);
+    renderSection();
     await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
 
     await typeKeyAndActivate();
@@ -174,7 +184,7 @@ describe('LicenseSection — requests the daemon actually serves', () => {
         400,
       ),
     );
-    render(<LicenseSection />);
+    renderSection();
     await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
 
     await typeKeyAndActivate();
@@ -198,7 +208,7 @@ describe('LicenseSection — requests the daemon actually serves', () => {
         400,
       ),
     );
-    render(<LicenseSection />);
+    renderSection();
     await screen.findByPlaceholderText('MSN1.<payload>.<signature>');
     await typeKeyAndActivate();
     expect(await screen.findByTestId('action-error')).toBeInTheDocument();
@@ -219,7 +229,7 @@ describe('LicenseSection — requests the daemon actually serves', () => {
         409,
       ),
     );
-    render(<LicenseSection />);
+    renderSection();
     const trial = await screen.findByRole('button', { name: /14-day/i });
 
     await userEvent.click(trial);
@@ -241,7 +251,7 @@ describe('LicenseSection — requests the daemon actually serves', () => {
             500,
           ),
     );
-    render(<LicenseSection />);
+    renderSection();
 
     expect(await screen.findByTestId('license-load-error')).toHaveTextContent(
       'The license store is unreadable.',
@@ -249,10 +259,12 @@ describe('LicenseSection — requests the daemon actually serves', () => {
   });
 
   it('does not read an HTML page as license information', async () => {
+    // The shared status logs the same bad answer; the suite fails on console output.
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fetchMock.mockImplementation(
       async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } }),
     );
-    render(<LicenseSection />);
+    renderSection();
 
     expect(await screen.findByTestId('license-load-error')).toHaveTextContent(
       'not with license information',

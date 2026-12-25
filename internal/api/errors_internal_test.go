@@ -205,7 +205,11 @@ func TestActivationRefusedCarriesTheTypedReason(t *testing.T) {
 		Hint:    fndlicense.ReasonWrongProduct.Hint(),
 	}
 	rec := httptest.NewRecorder()
-	writeError(rec, httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", nil), activationRefused(rejected))
+	writeError(
+		rec,
+		httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", nil),
+		(&Server{}).activationRefused(rejected),
+	)
 
 	body := requireActionable(t, rec, http.StatusBadRequest, apierr.InvalidInput)
 	if body.Message != rejected.Message || body.Hint != rejected.Hint || body.Field != "licenseKey" {

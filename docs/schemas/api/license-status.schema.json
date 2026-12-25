@@ -20,6 +20,18 @@
         "daysRemaining": {
           "type": "integer"
         },
+        "term": {
+          "type": "string",
+          "enum": [
+            "active",
+            "ending",
+            "last_days",
+            "expired"
+          ]
+        },
+        "trialAvailable": {
+          "type": "boolean"
+        },
         "features": {
           "items": {
             "type": "string"
@@ -54,6 +66,7 @@
         "tier",
         "tierName",
         "daysRemaining",
+        "trialAvailable",
         "features",
         "deviceHash"
       ]

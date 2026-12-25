@@ -26,14 +26,15 @@ function payload(features: string[]): LicenseStatus {
     tierName: features.length > 0 ? 'Professional' : 'Reflector',
     daysRemaining: 0,
     features,
+    trialAvailable: false,
     deviceHash: 'abc123',
   };
 }
 
-function answerWith(features: string[]): void {
+function answerWith(features: string[], more: Partial<LicenseStatus> = {}): void {
   mockFetch.mockResolvedValue({
     ok: true,
-    json: () => Promise.resolve(payload(features)),
+    json: () => Promise.resolve({ ...payload(features), ...more }),
   } as unknown as Response);
 }
 
@@ -104,6 +105,19 @@ describe('ModuleGate', () => {
 
     await waitFor(() => expect(screen.getByText('frame size')).toBeVisible());
     expect(screen.queryByTestId('module-gate')).toBeNull();
+  });
+
+  it.each([
+    ['a trial or a key', { trialAvailable: true }, 'Start a 14-day trial with'],
+    ['a key once the trial is used', {}, 'Activate a Professional key in Settings > License'],
+    ['renewal after an expired key', { term: 'expired' as const }, 'To renew, contact'],
+  ])('offers %s', async (_name, more, offer) => {
+    answerWith(['reflector'], more);
+    renderGate();
+
+    const pitch = await screen.findByTestId('module-gate-pitch');
+    expect(pitch).toHaveTextContent(offer);
+    expect(/trial/i.test(pitch.textContent ?? '')).toBe('trialAvailable' in more);
   });
 
   it('renders the pitch in Spanish', async () => {

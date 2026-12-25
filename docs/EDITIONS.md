@@ -120,6 +120,13 @@ daemon verdict as the operator sees it — not a second check:
 | Present, will not decrypt or parse (`malformed`) | Free only | refused for a Pro type | runs |
 | Read, past its end date | Free only | refused for a Pro type | runs |
 
+A paid license that ends is announced on every page, by `stem license` and by
+`GET /api/v1/license` (`term`, `expiresAt`, `daysRemaining`) from 30 days before
+its end. After it, all three say when it expired, that saved results and the
+reflector still work, and how to renew. A PDF report of a saved
+result needs a license. The trial is offered only to a host that has no key or
+trial saved (`trialAvailable`).
+
 Starting a trial is now only ever an explicit `stem license --trial`; no test
 run and no reflector start does it as a side effect.
 

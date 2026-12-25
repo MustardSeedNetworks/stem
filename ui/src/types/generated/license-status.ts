@@ -14,6 +14,8 @@ export interface LicenseStatus {
   tier: number;
   tierName: string;
   daysRemaining: number;
+  term?: 'active' | 'ending' | 'last_days' | 'expired';
+  trialAvailable: boolean;
   features: string[];
   deviceHash: string;
   platform?: string;

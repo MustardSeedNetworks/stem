@@ -3,9 +3,11 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
@@ -20,53 +22,95 @@ import (
 // manager — two renderers would be two descriptions of one licence.
 func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 	if mgr == nil {
-		return LicenseStatus{Message: "License manager not initialized"}
+		return LicenseStatus{Message: "License manager not initialized", Features: license.FreeFeatures()}
 	}
 
 	state := mgr.GetState()
 	fp := mgr.GetFingerprint()
 
-	switch {
-	case state == nil:
-		return LicenseStatus{
-			DeviceHash: fp.Hash(),
-			Platform:   fp.Platform,
-			Message:    "No license. Start a trial or enter a license key.",
-		}
-	case state.IsTrialMode:
-		return LicenseStatus{
-			Activated:     true,
-			IsTrialMode:   true,
-			Tier:          int(license.TierProfessional),
-			TierName:      "Trial",
-			DaysRemaining: mgr.TrialDaysRemaining(),
-			Features:      state.Features,
-			DeviceHash:    fp.Hash(),
-			Platform:      fp.Platform,
-			Message:       fmt.Sprintf("Trial mode: %d days remaining", mgr.TrialDaysRemaining()),
-		}
-	default:
-		activated := mgr.IsActivated()
-		message, hint := "The saved license is not in force.", activateHint
-		if reject, ok := errors.AsType[*fndlicense.RejectError](mgr.LoadError()); ok {
-			message, hint = reject.Message, reject.Hint()
-		}
-		if activated {
-			message, hint = fmt.Sprintf("Licensed: %s", license.Tier(state.Tier)), ""
-		}
-		return LicenseStatus{
-			Activated:  activated,
-			Tier:       state.Tier,
-			TierName:   license.Tier(state.Tier).String(),
-			Features:   state.Features,
-			DeviceHash: fp.Hash(),
-			Platform:   fp.Platform,
-			LicenseKey: maskedKey(state.LicenseKey),
-			ExpiresAt:  state.ExpiresAt,
-			Message:    message,
-			Hint:       hint,
-		}
+	status := LicenseStatus{
+		TrialAvailable: mgr.TrialAvailable(),
+		Features:       license.FreeFeatures(),
+		DeviceHash:     fp.Hash(),
+		Platform:       fp.Platform,
 	}
+	if state == nil {
+		status.Message = "No license. Enter a license key."
+		switch loadErr := mgr.LoadError(); {
+		case loadErr != nil:
+			status.Message, status.Hint = unusableFile(loadErr)
+		case status.TrialAvailable:
+			status.Message = "No license. Start a trial or enter a license key."
+		}
+		return status
+	}
+
+	if state.IsTrialMode {
+		return trialStatus(mgr, state, status)
+	}
+
+	status.Tier = state.Tier
+	status.TierName = license.Tier(state.Tier).String()
+	status.LicenseKey = maskedKey(state.LicenseKey)
+	status.ExpiresAt = state.ExpiresAt
+	// One reading of the clock decides both what the license says and grants.
+	term := mgr.Term()
+	status.Activated = term.State != fndlicense.TermNone && term.State != fndlicense.TermExpired
+	if status.Activated {
+		status.Features = state.Features
+	}
+	status.DaysRemaining = term.DaysRemaining
+	if term.State != fndlicense.TermNone {
+		status.Term = string(term.State)
+	}
+	reject, rejected := errors.AsType[*fndlicense.RejectError](mgr.LoadError())
+	switch {
+	case term.State == fndlicense.TermExpired:
+		status.Message, status.Hint = expiredMessage(term), renewHint
+	case status.Activated && term.Message != "":
+		status.Message, status.Hint = term.Message, renewHint
+	case status.Activated:
+		status.Message = "Licensed: " + status.TierName
+	case rejected:
+		status.Message, status.Hint = reject.Message, cmp.Or(reject.Hint(), activateHint)
+	default:
+		status.Message, status.Hint = "The saved license is not in force.", activateHint
+	}
+	return status
+}
+
+// trialStatus fills in status for a trial, which grants Pro to its last hour.
+func trialStatus(mgr *license.Manager, state *fndlicense.ActivationState, status LicenseStatus) LicenseStatus {
+	status.Activated = mgr.IsActivated()
+	status.IsTrialMode = true
+	status.Tier = int(license.TierProfessional)
+	status.TierName = "Trial"
+	status.DaysRemaining = mgr.TrialDaysRemaining()
+	switch {
+	case !status.Activated:
+		status.Message, status.Hint = "The trial has ended.", activateHint
+		return status
+	case status.DaysRemaining == 0:
+		status.Message = "Trial mode: less than a day remaining"
+	default:
+		status.Message = fmt.Sprintf("Trial mode: %d days remaining", status.DaysRemaining)
+	}
+	status.Features = state.Features
+	return status
+}
+
+// expiredMessage says when a license ended and what still works without it.
+func expiredMessage(term fndlicense.Term) string {
+	return "The license expired on " + term.ExpiresAt.UTC().Format(time.DateOnly) +
+		" (UTC). Saved results and the reflector still work, but a PDF report of a saved result needs a license."
+}
+
+// unusableFile says why the license file on disk is not used, and what to do.
+func unusableFile(loadErr error) (string, string) {
+	if reject, ok := errors.AsType[*fndlicense.RejectError](loadErr); ok {
+		return reject.Message, cmp.Or(reject.Hint(), activateHint)
+	}
+	return "The saved license file cannot be read.", activateHint
 }
 
 // shownKeyEnd is how much of the licence key stays readable: enough to tell
@@ -101,6 +145,10 @@ func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 // reason has no better advice.
 const activateHint = "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
 
+// renewHint is the same for a host whose license ends soon or has expired.
+const renewHint = "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License, " +
+	"or run `stem license --activate <KEY>`."
+
 // errLicensingUnavailable answers a licence request on a daemon whose licence
 // manager could not be built: the host's device fingerprint could not be read
 // at start-up, so there is nothing to bind a key to.
@@ -110,11 +158,11 @@ var errLicensingUnavailable = apierr.New(apierr.Unavailable,
 
 // activationRefused is a refused activation or trial as the operator sees
 // it: a rejected key carries its typed reason's message and next step.
-func activationRefused(result *fndlicense.ActivationResult) error {
+func (s *Server) activationRefused(result *fndlicense.ActivationResult) error {
 	if result.Reason != "" {
 		return apierr.New(apierr.InvalidInput, result.Message, result.Hint).WithField("licenseKey")
 	}
-	return apierr.New(apierr.Precondition, result.Message, activateHint)
+	return apierr.New(apierr.Precondition, result.Message, s.proHint())
 }
 
 // deactivateLicense removes the activation the daemon is holding.
@@ -153,7 +201,7 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 
 	result := s.licenseManager.Activate(req.LicenseKey)
 	if !result.Success {
-		writeError(w, r, activationRefused(result))
+		writeError(w, r, s.activationRefused(result))
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)
@@ -180,7 +228,7 @@ func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		result := s.licenseManager.StartTrial()
 		if !result.Success {
-			writeError(w, r, activationRefused(result))
+			writeError(w, r, s.activationRefused(result))
 			return
 		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)

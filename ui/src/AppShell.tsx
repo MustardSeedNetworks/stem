@@ -26,6 +26,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { PageErrorBoundary } from './components/ErrorBoundary';
+import { LicenseNotice } from './components/LicenseNotice';
 import { useRoleSwitch } from './components/RoleSwitch';
 import { TestResults } from './components/TestResults';
 import { TestRunControls } from './components/TestRunControls';
@@ -141,6 +142,7 @@ export function AppShell({
       >
         {roleSwitch.overlay}
         <DaemonUnreachableBanner status={connection} />
+        <LicenseNotice />
         <Suspense fallback={<PageLoader label={t('status.loading')} />}>
           <Routes>
             <Route path="/" element={<Navigate to={landingPath(role)} replace={true} />} />

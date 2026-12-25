@@ -8,7 +8,9 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
@@ -31,6 +33,29 @@ type licenseCmdFlags struct {
 	deactivate bool
 }
 
+// displayTrial renders a trial, which lasts to its end: on its last day no whole
+// day is left and Pro still works.
+func displayTrial(status api.LicenseStatus) {
+	if !status.Activated {
+		_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Expired")
+		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s\n", license.TierReflector)
+		_, _ = fmt.Fprintln(os.Stdout, "\nActivate a Pro key with:")
+		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
+		return
+	}
+	left := "less than a day"
+	if status.DaysRemaining > 0 {
+		left = strconv.Itoa(status.DaysRemaining)
+	}
+	_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Mode")
+	_, _ = fmt.Fprintf(os.Stdout, "Days Left: %s\n", left)
+	_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (full access during trial)\n", license.Tier(status.Tier))
+	if status.DaysRemaining <= trialWarningDays {
+		_, _ = fmt.Fprintln(os.Stdout, "\nWarning: Trial ending soon!")
+		_, _ = fmt.Fprintf(os.Stdout, "Activate a license to continue using %s\n", ProductName)
+	}
+}
+
 // displayLicenseStatus renders the entitlement state. It takes the wire type
 // rather than a manager so the daemon's answer and a daemon-less host's own
 // answer are rendered by one piece of code (#1335).
@@ -39,38 +64,42 @@ func displayLicenseStatus(status api.LicenseStatus) {
 	_, _ = fmt.Fprintln(os.Stdout, strings.Repeat("=", licenseBannerWidth))
 
 	switch {
-	case status.IsTrialMode && status.DaysRemaining > 0:
-		_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Mode")
-		_, _ = fmt.Fprintf(os.Stdout, "Days Left: %d\n", status.DaysRemaining)
-		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (full access during trial)\n", license.Tier(status.Tier))
-		if status.DaysRemaining <= trialWarningDays {
-			_, _ = fmt.Fprintln(os.Stdout, "\nWarning: Trial ending soon!")
-			_, _ = fmt.Fprintf(os.Stdout, "Activate a license to continue using %s\n", ProductName)
-		}
 	case status.IsTrialMode:
-		_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Expired")
-		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s\n", license.Tier(status.Tier))
-		_, _ = fmt.Fprintln(os.Stdout, "\nActivate a Pro key with:")
-		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
+		displayTrial(status)
 	case status.Activated:
 		_, _ = fmt.Fprintln(os.Stdout, "Status:    Licensed")
 		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s\n", status.TierName)
 		_, _ = fmt.Fprintf(os.Stdout, "Key:       %s\n", status.LicenseKey)
-		_, _ = fmt.Fprintf(os.Stdout, "Expires:   %s\n", status.ExpiresAt.Format("2006-01-02"))
+		expires := "never"
+		if !status.ExpiresAt.IsZero() {
+			expires = status.ExpiresAt.UTC().Format(time.DateOnly) + " (UTC)"
+		}
+		_, _ = fmt.Fprintf(os.Stdout, "Expires:   %s\n", expires)
+		if status.Hint != "" {
+			_, _ = fmt.Fprintf(os.Stdout, "\nWarning: %s\n%s\n", status.Message, status.Hint)
+		}
 	case status.LicenseKey != "":
-		// An activation is on disk but is no longer in force. Naming the key
-		// and the date is what the operator renews against; offering a trial
-		// here would be advice the daemon refuses on an expired paid key.
-		_, _ = fmt.Fprintln(os.Stdout, "Status:    Expired")
-		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s\n", status.TierName)
+		// A key is saved but not in force. Naming it is what the operator
+		// renews or replaces against.
+		state := "Not In Force"
+		if status.Term == string(fndlicense.TermExpired) {
+			state = "Expired"
+		}
+		_, _ = fmt.Fprintf(os.Stdout, "Status:    %s\n", state)
+		_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (the %s license is not in force)\n",
+			license.TierReflector, status.TierName)
 		_, _ = fmt.Fprintf(os.Stdout, "Key:       %s\n", status.LicenseKey)
-		_, _ = fmt.Fprintf(os.Stdout, "Expires:   %s\n", status.ExpiresAt.Format("2006-01-02"))
-		_, _ = fmt.Fprintln(os.Stdout, "\nActivate a current key with:")
-		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
+		_, _ = fmt.Fprintf(os.Stdout, "\n%s\n%s\n", status.Message, status.Hint)
+	case status.Hint != "":
+		// The license file is there, but this host cannot use it.
+		_, _ = fmt.Fprintln(os.Stdout, "Status:    Not In Force")
+		_, _ = fmt.Fprintf(os.Stdout, "\n%s\n%s\n", status.Message, status.Hint)
 	default:
 		_, _ = fmt.Fprintln(os.Stdout, "Status:    Not Activated")
-		_, _ = fmt.Fprintln(os.Stdout, "\nTo start a 14-day trial:")
-		_, _ = fmt.Fprintln(os.Stdout, "  stem license --trial")
+		if status.TrialAvailable {
+			_, _ = fmt.Fprintln(os.Stdout, "\nTo start a 14-day trial:")
+			_, _ = fmt.Fprintln(os.Stdout, "  stem license --trial")
+		}
 		_, _ = fmt.Fprintln(os.Stdout, "\nTo activate with a license key:")
 		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
 	}

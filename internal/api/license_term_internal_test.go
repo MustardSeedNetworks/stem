@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"crypto/ed25519"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
+
+	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
+)
+
+const day = 24 * time.Hour
+
+// paidTerm is one paid license at one moment.
+type paidTerm struct {
+	name string
+	// lasts is the license's length, zero without an end; then passes.
+	lasts, passes time.Duration
+	term          string
+	days          int
+	message, hint string
+}
+
+// TestAPaidLicenseTerm follows licenses to their end: the warnings from 30 and
+// 7 days, and Free with the way to renew once it has passed.
+func TestAPaidLicenseTerm(t *testing.T) {
+	const renew = "To renew, contact Mustard Seed Networks"
+	for _, tc := range []paidTerm{
+		{"no end", 0, 400 * day, "active", 0, "Licensed: Professional", ""},
+		{"31 days left", 31 * day, 0, "active", 31, "Licensed: Professional", ""},
+		{"30 days left", 31 * day, day, "ending", 30, "in 30 days", renew},
+		{"7 days left", 31 * day, 24 * day, "last_days", 7, "in 7 days", renew},
+		{"expired", 31 * day, 32 * day, "expired", 0, "The license expired on 2000-02-01 (UTC).", renew},
+	} {
+		t.Run(tc.name, func(t *testing.T) { synctest.Test(t, tc.check) })
+	}
+}
+
+func (tc paidTerm) check(t *testing.T) {
+	var end time.Time
+	if tc.lasts != 0 {
+		end = time.Now().Add(tc.lasts)
+	}
+	mgr := licensetest.PaidManager(t, end)
+	time.Sleep(tc.passes)
+
+	got := LicenseStatusOf(mgr)
+	if got.Term != tc.term || got.DaysRemaining != tc.days || !got.ExpiresAt.Equal(end) {
+		t.Errorf("term %q, %d days, ends %s; want %q, %d, %s",
+			got.Term, got.DaysRemaining, got.ExpiresAt, tc.term, tc.days, end)
+	}
+	if !strings.Contains(got.Message, tc.message) || !strings.HasPrefix(got.Hint, tc.hint) ||
+		(tc.hint == "") != (got.Hint == "") {
+		t.Errorf("message %q, hint %q; want %q and %q", got.Message, got.Hint, tc.message, tc.hint)
+	}
+	want := license.ProFeatures()
+	if tc.term == "expired" {
+		want = license.FreeFeatures()
+	}
+	if got.Activated != (tc.term != "expired") || !slices.Equal(got.Features, want) {
+		t.Errorf("activated %v with %v, want %v", got.Activated, got.Features, want)
+	}
+	if got.TrialAvailable {
+		t.Error("a trial is offered to a host with a license key")
+	}
+}
+
+// TestARefusedTestFitsTheInstall: only a host that can still have the trial is
+// offered it.
+func TestARefusedTestFitsTheInstall(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fresh, err := license.LoadFromDir(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tried, err := license.LoadFromDir(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res := tried.StartTrial(); !res.Success {
+			t.Fatal(res.Message)
+		}
+		expired := licensetest.PaidManager(t, time.Now().Add(day))
+		time.Sleep((license.TrialDays + 1) * day)
+
+		for name, tc := range map[string]struct {
+			mgr       *license.Manager
+			why, hint string
+		}{
+			"fresh":       {fresh, "this install does not have one", "Start a 14-day Pro trial"},
+			"trial ended": {tried, "this install does not have one", "Activate a Pro key"},
+			"expired":     {expired, "this install's license expired on 2000-01-02 (UTC)", "To renew, contact"},
+		} {
+			refused := (&Server{licenseManager: tc.mgr}).needsPro("The rfc2544 test")
+			if !strings.Contains(refused.Message, tc.why) || !strings.HasPrefix(refused.Hint, tc.hint) {
+				t.Errorf("%s: %q, %q; want %q and %q", name, refused.Message, refused.Hint, tc.why, tc.hint)
+			}
+		}
+		if got := LicenseStatusOf(tried); got.Activated || !slices.Equal(got.Features, license.FreeFeatures()) {
+			t.Errorf("an ended trial: activated %v with %v", got.Activated, got.Features)
+		}
+	})
+}
+
+// TestTheTrialLastsToItsEnd: under a day before the end the count is 0, and Pro
+// still works.
+func TestTheTrialLastsToItsEnd(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		mgr, err := license.LoadFromDir(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res := mgr.StartTrial(); !res.Success {
+			t.Fatal(res.Message)
+		}
+		time.Sleep(license.TrialDays*day - time.Hour)
+
+		got := LicenseStatusOf(mgr)
+		if !got.Activated || got.DaysRemaining != 0 || !slices.Equal(got.Features, license.ProFeatures()) {
+			t.Errorf("activated %v, %d days, %v; want Pro with 0 days", got.Activated, got.DaysRemaining, got.Features)
+		}
+		if got.Message != "Trial mode: less than a day remaining" || got.Hint != "" {
+			t.Errorf("message %q, hint %q", got.Message, got.Hint)
+		}
+	})
+}
+
+// TestAStoredKeyThatIsNotInForce: the key stays on disk and grants nothing, so the
+// page needs a reason and a next step beside it.
+func TestAStoredKeyThatIsNotInForce(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	trust, err := auth.Trust(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := fndlicense.NewManagerWithDir(
+		fndlicense.NewVerifier(pub, license.Policy()), license.Policy(), dir, trust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := licensetest.Key(priv, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := other.Activate(key); !res.Success {
+		t.Fatal(res.Message)
+	}
+
+	mgr, err := license.LoadFromDir(dir) // which does not trust who signed the key
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state := mgr.GetState(); state == nil || mgr.Term().State != fndlicense.TermNone {
+		t.Fatalf("state %v, term %q: this needs a stored key without a term", state != nil, mgr.Term().State)
+	}
+	got := LicenseStatusOf(mgr)
+	if got.Activated || got.Term != "" || got.LicenseKey == "" || got.TrialAvailable {
+		t.Errorf("activated %v, term %q, key shown %v, trial offered %v",
+			got.Activated, got.Term, got.LicenseKey != "", got.TrialAvailable)
+	}
+	if got.Message == "" || got.Hint == "" {
+		t.Errorf("message %q, hint %q: want a reason and a next step", got.Message, got.Hint)
+	}
+}
+
+// TestAHostWithoutAUsableLicense: Free, and the reason when there is a file.
+func TestAHostWithoutAUsableLicense(t *testing.T) {
+	for name, tc := range map[string]struct {
+		file          func(path string) error
+		message, hint string
+	}{
+		"no file": {func(string) error { return nil }, "No license. Start a trial", ""},
+		"activated on another computer": {
+			func(path string) error { return os.WriteFile(path, make([]byte, 64), 0o600) },
+			"it was activated on a different machine", "Activate your license key again on this device.",
+		},
+		"unreadable": {
+			func(path string) error { return os.Mkdir(path, 0o700) },
+			"The saved license file cannot be read.", activateHint,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := tc.file(filepath.Join(dir, license.FileName)); err != nil {
+				t.Fatal(err)
+			}
+			mgr, err := license.LoadFromDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := LicenseStatusOf(mgr)
+			if !strings.Contains(got.Message, tc.message) || got.Hint != tc.hint {
+				t.Errorf("message %q, hint %q; want %q and %q", got.Message, got.Hint, tc.message, tc.hint)
+			}
+			if got.Activated || !slices.Equal(got.Features, license.FreeFeatures()) {
+				t.Errorf("activated %v with %v, want Free", got.Activated, got.Features)
+			}
+			if got.TrialAvailable != (name == "no file") {
+				t.Errorf("trial offered: %v", got.TrialAvailable)
+			}
+		})
+	}
+	if got := LicenseStatusOf(nil); !slices.Equal(got.Features, license.FreeFeatures()) {
+		t.Errorf("without a manager: %v", got.Features)
+	}
+}

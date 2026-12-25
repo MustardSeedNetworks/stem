@@ -367,6 +367,7 @@
     "gated": {
       "title": "{{module}} is a Professional module",
       "actions": "Start a 14-day trial with <code>stem license --trial</code>, or activate a Professional key with <code2>stem license --activate &lt;KEY&gt;</code2>.",
+      "keyAction": "Activate a Professional key in Settings > License, or with <code>stem license --activate &lt;KEY&gt;</code>.",
       "modules": {
         "benchmark": {
           "name": "Throughput (RFC 2544)",
@@ -389,6 +390,13 @@
           "pitch": "RFC 2889 throughput and forwarding rate between two switch ports; UDP path checks; and round-trip latency against TSN limits."
         }
       }
+    },
+    "notice": {
+      "close": "Close until you open Stem again",
+      "ending_one": "Your license ends on {{date}}, in less than a day. After that only the reflector works; your saved results stay, but a PDF report of them needs a license.",
+      "ending_other": "Your license ends on {{date}}, in {{count}} days. After that only the reflector works; your saved results stay, but a PDF report of them needs a license.",
+      "expired": "Your license expired on {{date}}, so only the reflector works now. Your saved results stay, but a PDF report of them needs a license.",
+      "renew": "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License."
     }
   },
   "commandPalette": {

@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
@@ -19,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
 
 // fakeLicenseDaemon records what the CLI asked the daemon for. The daemon
@@ -294,31 +297,47 @@ func TestLicenseDescriptorUnreadableIsAnError(t *testing.T) {
 	}
 }
 
-// TestDisplayLicenseStatusForAnExpiredKey: an activation that has lapsed must
-// still name the key and the date the operator renews against. Reporting it
-// as "Not Activated" would hide the key and offer a trial the daemon refuses
-// on an expired paid activation (roots D-FDN-2).
-func TestDisplayLicenseStatusForAnExpiredKey(t *testing.T) {
-	expired := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)
+// TestDisplayLicenseStatusOfAPaidKey: the end of a paid license, before and
+// after it, with how to renew and no trial, which an expired key rules out.
+func TestDisplayLicenseStatusOfAPaidKey(t *testing.T) {
+	const day = 24 * time.Hour
+	for _, tc := range []struct {
+		name          string
+		lasts, passes time.Duration
+		want          []string
+		lacks         string
+	}{
+		{"no end", 0, 0, []string{"Status:    Licensed", "Expires:   never"}, "Warning"},
+		{"31 days left", 31 * day, 0, []string{"Status:    Licensed", "Expires:   2000-02-01 (UTC)"}, "Warning"},
+		{"30 days left", 30 * day, 0, []string{"Warning: The license ends on 2000-01-31, in 30 days.", "To renew, contact"}, "--trial"},
+		{"7 days left", 7 * day, 0, []string{"Warning: The license ends on 2000-01-08, in 7 days.", "To renew, contact"}, "--trial"},
+		{"expired", day, 2 * day, []string{
+			"Status:    Expired", "Tier:      Reflector (the Professional license is not in force)",
+			"expired on 2000-01-02 (UTC). Saved results and the reflector still work, but a PDF report",
+			"To renew, contact", "stem license --activate", "  - reflector",
+		}, "rfc2544"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var end time.Time
+				if tc.lasts != 0 {
+					end = time.Now().Add(tc.lasts)
+				}
+				mgr := licensetest.PaidManager(t, end)
+				time.Sleep(tc.passes)
+				status := api.LicenseStatusOf(mgr)
 
-	out := captureStdout(t, func() {
-		displayLicenseStatus(api.LicenseStatus{
-			Activated:  false,
-			Tier:       int(license.TierProfessional),
-			TierName:   license.TierProfessional.String(),
-			LicenseKey: "MSN1-XXXX-1234",
-			ExpiresAt:  expired,
-			DeviceHash: "device",
-			Message:    "License expired or invalid",
+				out := captureStdout(t, func() { displayLicenseStatus(status) })
+				lacks := func(text string) bool { return !strings.Contains(out, text) }
+				if missing := slices.DeleteFunc(append(tc.want, status.LicenseKey), func(text string) bool {
+					return !lacks(text)
+				}); len(missing) > 0 {
+					t.Errorf("status lacks %q:\n%s", missing, out)
+				}
+				if !lacks(tc.lacks) || !lacks("--trial") {
+					t.Errorf("status has %q or a trial:\n%s", tc.lacks, out)
+				}
+			})
 		})
-	})
-
-	for _, want := range []string{"Status:    Expired", "MSN1-XXXX-1234", "2026-01-31", "--activate"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("expired-licence status is missing %q:\n%s", want, out)
-		}
-	}
-	if strings.Contains(out, "--trial") {
-		t.Errorf("an expired paid activation must not be told to start a trial:\n%s", out)
 	}
 }

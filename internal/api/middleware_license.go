@@ -10,11 +10,12 @@ package api
 // catalog in internal/license.
 
 import (
-	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -44,9 +45,7 @@ func (s *Server) testNeedsPro(feature string) error {
 		"feature", feature,
 		"tier", license.EffectiveTier(s.licenseManager).String(),
 	)
-	return apierr.New(apierr.Precondition,
-		fmt.Sprintf("The %s test needs a Pro license, and this install does not have one.", feature),
-		s.proHint()).WithField("tests")
+	return s.needsPro("The " + feature + " test").WithField("tests")
 }
 
 // sendRouteFeatureGate refuses a request for a paid part of the API itself,
@@ -67,23 +66,29 @@ func (s *Server) sendRouteFeatureGate(w http.ResponseWriter, r *http.Request, fe
 	case license.FeatureReports:
 		what = "Making a PDF report"
 	}
-	writeError(w, r, apierr.New(apierr.Precondition,
-		what+" needs a Pro license, and this install does not have one.", s.proHint()))
+	writeError(w, r, s.needsPro(what))
+}
+
+// needsPro is the refusal of what for want of a Pro license.
+func (s *Server) needsPro(what string) *apierr.Error {
+	why := "this install does not have one"
+	if s.licenseManager != nil {
+		if term := s.licenseManager.Term(); term.State == fndlicense.TermExpired {
+			why = "this install's license expired on " + term.ExpiresAt.UTC().Format(time.DateOnly) + " (UTC)"
+		}
+	}
+	return apierr.New(apierr.Precondition, what+" needs a Pro license, and "+why+".", s.proHint())
 }
 
 // proHint is the way to a Pro licence from here.
 func (s *Server) proHint() string {
-	if trialAvailable(s.licenseManager) {
+	switch {
+	case s.licenseManager == nil:
+	case s.licenseManager.TrialAvailable():
 		return "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, " +
 			"or activate a Pro key with `stem license --activate <KEY>`."
+	case s.licenseManager.Term().State == fndlicense.TermExpired:
+		return renewHint
 	}
 	return activateHint
-}
-
-func trialAvailable(manager *license.Manager) bool {
-	if manager == nil {
-		return false
-	}
-	state := manager.GetState()
-	return state == nil || state.TrialStartedAt.IsZero()
 }
