@@ -460,7 +460,7 @@ the running daemon the same way.`,
 			{
 				Desc:    "Show version",
 				Command: "stem version",
-				Output:  "The Stem v0.32.58\nCommit: 64e328e\nBuilt:  2026-11-21T09:00:00Z",
+				Output:  "Stem v0.32.58\nCommit: 64e328e\nBuilt:  2026-11-21T09:00:00Z",
 			},
 			{
 				Desc:    "Machine-readable build metadata",

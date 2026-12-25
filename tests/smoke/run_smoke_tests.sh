@@ -253,7 +253,7 @@ test_version_and_branding() {
     local version_output
     version_output=$("${STEM_BIN}" version 2>&1)
 
-    assert_contains "$version_output" "The Stem" "Branding shows 'The Stem'"
+    assert_contains "$version_output" "Stem" "Branding shows 'Stem'"
     assert_contains "$version_output" "2025" "Copyright year is 2025"
     assert_contains "$version_output" "Mustard Seed" "Company name present"
     assert_contains "$version_output" "Commit" "Commit info present"

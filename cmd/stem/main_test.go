@@ -79,8 +79,8 @@ func TestVersion(t *testing.T) {
 }
 
 func TestProductName(t *testing.T) {
-	if ProductName != "The Stem" {
-		t.Errorf("Expected ProductName 'The Stem', got '%s'", ProductName)
+	if ProductName != "Stem" {
+		t.Errorf("Expected ProductName 'Stem', got '%s'", ProductName)
 	}
 }
 
@@ -342,6 +342,12 @@ func TestListTestsCmdListsEveryRegisteredType(t *testing.T) {
 	}
 	if !strings.Contains(out, "Total: "+strconv.Itoa(total)+" test types") {
 		t.Errorf("list-tests did not report %d test types:\n%s", total, out)
+	}
+	if heading, _, _ := strings.Cut(out, "\n"); heading != "Stem - Available Test Types by Module" {
+		t.Errorf("list-tests heading = %q", heading)
+	}
+	if code := regexp.MustCompile(`#[0-9a-fA-F]{6}`).FindString(out); code != "" {
+		t.Errorf("list-tests prints the colour code %s", code)
 	}
 }
 

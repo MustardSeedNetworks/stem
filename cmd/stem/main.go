@@ -31,7 +31,7 @@ import (
 
 // CLI constants.
 const (
-	ProductName    = "The Stem"
+	ProductName    = "Stem"
 	Company        = "Mustard Seed Networks"
 	DefaultProfile = "all"
 )
@@ -219,9 +219,9 @@ func dispatchOperations(cmd string, args []string) bool {
 	return true
 }
 
-// versionCmd prints the build this binary was made from. The plain output's
-// first line is what update's health check parses, so it does not change;
-// --json is the /__version document, so a deployment check reads the binary
+// versionCmd prints the build this binary was made from. The first line of the
+// plain output ends in the version, which releases before 0.53.0 check after
+// an update; --json is the /__version document, so a deployment check reads the binary
 // on disk and the running daemon the same way.
 func versionCmd(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("version", flag.ContinueOnError)
