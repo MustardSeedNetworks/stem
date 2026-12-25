@@ -306,3 +306,28 @@ func TestACampaignWaitsForACableBetweenTwoDevices(t *testing.T) {
 		})
 	}
 }
+
+// A device is probed before its tests, and the cable may be out by then.
+func TestACampaignWaitsForACableAfterTheProbe(t *testing.T) {
+	s := newTestServer(t)
+	synctest.Test(t, func(t *testing.T) {
+		pullCable(s, time.Hour)
+		run := &campaignRun{
+			s:       s,
+			request: TestStartRequest{Interface: "eth0"},
+			link:    linkspeed.Speed{Mbps: 1000},
+			c: campaign.Campaign{
+				Devices: []campaign.DeviceResult{{State: campaign.Tested, Attempts: 1}, {Attempts: 1}},
+			},
+		}
+		start := time.Now()
+		ended, early := errors.AsType[*earlyEndError](run.test(t.Context(), &run.c.Devices[1]))
+		if took := time.Since(start); !early || took != 10*time.Second ||
+			!strings.Contains(ended.end.Reason, "no link after 10 s") {
+			t.Errorf("ended %v after %v", ended, took)
+		}
+		if got := run.c.Devices[1].State; got == campaign.Failed {
+			t.Error("the device is called failed, for want of this computer's link")
+		}
+	})
+}

@@ -378,10 +378,11 @@ var errPlannedDevice = apierr.New(apierr.Conflict,
 	"Check it on the Devices page, then plan the campaign again.")
 
 func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error {
-	if ctx.Err() != nil {
-		return context.Cause(ctx)
+	// Again: the probe took its time, and a cable is moved once the device before is done.
+	if why := r.over(ctx); why != nil {
+		return why
 	}
-	saved, err := r.device(d) // Again: the probe took its time.
+	saved, err := r.device(d)
 	if err != nil {
 		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{Cause: causeOf(err)})
 		return nil
