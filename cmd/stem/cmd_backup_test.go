@@ -105,6 +105,26 @@ func TestBackupCmdWritesAnOwnerOnlyArchive(t *testing.T) {
 	}
 }
 
+func TestBackupCmdNamesACertificateItDoesNotTake(t *testing.T) {
+	stateDir(t)
+	elsewhere := t.TempDir()
+	for dir, want := range map[string]bool{
+		elsewhere: true,
+		"":        false,
+		filepath.Join(os.Getenv(dataDirEnv), "certs"): false,
+	} {
+		t.Setenv(certsDirEnv, dir)
+		var stdout bytes.Buffer
+		archive := filepath.Join(t.TempDir(), "stem.tar.gz")
+		if err := backupCmd([]string{"-o", archive}, &stdout, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(stdout.String(), "certificate and key in "+elsewhere); got != want {
+			t.Errorf("%s=%q: printed %q", certsDirEnv, dir, &stdout)
+		}
+	}
+}
+
 func TestBackupCmdNeverOverwrites(t *testing.T) {
 	stateDir(t)
 	archive := filepath.Join(t.TempDir(), "stem.tar.gz")

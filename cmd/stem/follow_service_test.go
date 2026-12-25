@@ -17,7 +17,7 @@ import (
 func TestFollowServiceEveryCommandIsDecided(t *testing.T) {
 	alone := []string{
 		subReflect, "web", "help", "tutorial", "glossary", "list-tests", "version",
-		updateCommandName, reportCommandName,
+		updateCommandName, reportCommandName, interfaceCommandName,
 	}
 	commands := regexp.MustCompile(`(?m)^    ([a-z][a-z-]*) {2,}`).FindAllStringSubmatch(usageText, -1)
 	if len(commands) < 15 {
@@ -31,6 +31,9 @@ func TestFollowServiceEveryCommandIsDecided(t *testing.T) {
 		if worksOnTheService([]string{name, "--help"}) {
 			t.Errorf("%s --help asks for the service's settings", name)
 		}
+	}
+	if !worksOnTheService([]string{interfaceCommandName, speedAction, "Ethernet", "1000"}) {
+		t.Error("interface speed asks a daemon that it does not look for where the service is")
 	}
 	if worksOnTheService([]string{serviceCommandName, "run"}) || worksOnTheService(nil) {
 		t.Error("the service itself, or no command, follows the service")

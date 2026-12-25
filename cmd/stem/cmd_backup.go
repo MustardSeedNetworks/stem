@@ -8,7 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -76,7 +79,23 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 	}
 	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n"+
 		"API tokens, and campaigns that have yet to start, are not in it.\n", dataDir, archive)
+	if dir := certsElsewhere(dataDir); dir != "" {
+		_, _ = fmt.Fprintf(stdout, "The TLS certificate and key in %s are not in it. Copy that folder yourself.\n", dir)
+	}
 	return nil
+}
+
+// certsElsewhere is the certificate directory that STEM_TLS_CERTS_DIR names when it is
+// not the one in dataDir, which the archive takes.
+func certsElsewhere(dataDir string) string {
+	dir := os.Getenv(certsDirEnv)
+	if dir == "" {
+		return ""
+	}
+	if same, err := securedir.SameFile(dir, filepath.Join(dataDir, "certs")); err == nil && same {
+		return ""
+	}
+	return dir
 }
 
 // restoreCmd replaces the daemon's state with an archive written by backup.
