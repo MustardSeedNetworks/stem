@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: AF_XDP
+Ruta de paquetes: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -35,6 +35,7 @@ Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites
 Norma: Las métricas de MEF 48.1, sección 10.1.3.
 CIR: 100 Mbit/s
 Duración: 900 s
+Ruta de paquetes: XDP (nativo, copia cero)
 
 ### Frente a los límites
 Límite | Permitido | Peor valor medido | Resultado
@@ -58,7 +59,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 5bfe9afa9bc53c776057d274936715a4125f69fa54e10c31e49d27804b87ea36
+Registro de la ejecución (SHA-256): 7b7d58828a5061856860c9d8d1d108f5ad7ac0cadd64aacec79bd7530c88a1df
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

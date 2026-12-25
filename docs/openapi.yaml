@@ -2292,6 +2292,8 @@ components:
                     type: string
                 packetPath:
                     $ref: '#/components/schemas/PacketPath'
+                packetPathsDiffer:
+                    type: boolean
                 startedAt:
                     format: date-time
                     type: string

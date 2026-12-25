@@ -34,6 +34,7 @@ Method: Bursts at line rate with the smallest gaps, up to two seconds of line ra
 Pass or fail: None. RFC 2544 sets no limit. A burst the computer paused in is sent again, up to three times. If every try had a pause, one that lost frames counts as too long, and one that came back whole proves nothing: the test goes on with a shorter burst, and the result is a lower bound. Inconclusive without a figure when not even a short burst went out without a pause.
 Standard: RFC 2544 section 26.4, which recommends 50 trials; the default is 3.
 Trials: 3
+Packet path: XDP (native, zero-copy)
 
 
 Frame size | Mean burst, frames | Shortest | Longest | Trials | Frames sent | Frames back
@@ -49,7 +50,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): d7ee0d4c0e72e832789c23066cf71c9bfae506b30088d8dae35bf599dc9c424e
+Run record (SHA-256): 40e1011266c5b85c76ec382a33586126e3cab23dbb50507da4a4a975f6722635
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

@@ -6,7 +6,13 @@
 import { authFetch } from '../stores/auth-store';
 import type { TestResult } from '../types/api';
 import type { StoredRun } from '../types/generated/stored-run';
-import type { DSCPResult, Failure, TagResult, Why } from '../types/generated/test-result';
+import type {
+  DSCPResult,
+  Failure,
+  PacketPath,
+  TagResult,
+  Why,
+} from '../types/generated/test-result';
 import { throwIfFailed } from './apiError';
 import { whyOf } from './failureText';
 import type { Verdict } from './verdict';
@@ -36,6 +42,8 @@ export interface HistoricalStep {
   why?: Why;
   /** Nobody asked the reflector how fast its link is. */
   farEndUnchecked?: boolean;
+  /** The way its frames took through this computer, when that is known. */
+  packetPath?: PacketPath;
   /** What became of the frames' VLAN tag, if they had one. */
   vlan?: TagResult;
   /** What became of their DSCP value, if one was chosen. */
@@ -49,6 +57,8 @@ export interface HistoricalResult extends Omit<StoredRun, 'verdict'> {
   verdict?: Verdict;
   metrics?: Metrics;
   steps?: HistoricalStep[];
+  /** Its tests did not all take the same packet path. */
+  packetPathsDiffer?: boolean;
   /** Why it was ended early, by its code. */
   why?: Why;
 }
@@ -101,6 +111,7 @@ function stepsOf(result: TestResult): HistoricalStep[] | undefined {
     failure: step.failure,
     why: whyOf(step),
     farEndUnchecked: step.result?.farEndUnchecked,
+    packetPath: step.result?.packetPath,
     vlan: step.result?.vlan,
     dscp: step.result?.dscp,
     criteria: step.result?.criteria,
@@ -114,6 +125,7 @@ function toHistorical({ result, verdict, ...run }: RunRecord): HistoricalResult 
     verdict: verdict as Verdict | undefined,
     metrics: metricsOf(result?.data),
     steps: result ? stepsOf(result) : undefined,
+    packetPathsDiffer: result?.packetPathsDiffer,
     why: result?.why,
   };
 }

@@ -23,7 +23,7 @@ Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
-Packet path: AF_XDP
+Packet path: XDP (native, zero-copy)
 Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
@@ -37,6 +37,7 @@ Pass or fail: Passes when every step is within your FLR, MFD and FDR limits.
 Standard: The metrics of MEF 48.1 section 10.1.3.
 CIR: 100 Mbit/s
 Time per step: 60 s
+Packet path: XDP (native, zero-copy)
 
 ### Against the limits
 Limit | Allowed | Worst measured | Result
@@ -60,6 +61,7 @@ Pass or fail: Passes when the run is within your FLR, MFD and FDR limits.
 Standard: The metrics of MEF 48.1 section 10.1.3.
 CIR: 100 Mbit/s
 Duration: 900 s
+Packet path: XDP (native, zero-copy)
 No result for: 1518 bytes
 
 ## What these tests do not show
@@ -73,7 +75,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 74347c221257ecd512d4d8e586d09e3e9a6dc392bb29ddbd4b6da755e850bc19
+Run record (SHA-256): 86ee028143cda3c8851ae1a4288930b613c2a13e3a445a6ca34406752f4a5d0f
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

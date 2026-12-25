@@ -41,8 +41,8 @@ Inicio: 2026-12-22 22:01:00 UTC-07:00
 Fin: 2026-12-22 22:05:00 UTC-07:00
 ID de la ejecución: run-1
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: AF_XDP
-Registro de la ejecución (SHA-256): 847e491428bd4b6a8ba6a9b9e466c564d4da6e7c3d67c29d433b8c5f5da07315
+Ruta de paquetes: XDP (nativo, copia cero)
+Registro de la ejecución (SHA-256): 08c5116b306d3a73ec6d43e3e46387ee1922b24c7c05e2dd71f14fd83ef8121f
 
 No se comprobó la velocidad del enlace en el extremo remoto.
 
@@ -53,6 +53,7 @@ Aprobado o fallido: Se aprueba cuando cada escalón está dentro de sus límites
 Norma: ITU-T Y.1564 (02/2016), cláusula 8: la prueba de escalones del CIR, y las pruebas, sin reconocimiento de color, del EIR (B.2) y de policing del tráfico (C.2).
 CIR: 100 Mbit/s
 Tiempo por escalón: 60 s
+Ruta de paquetes: XDP (nativo, copia cero)
 EIR: No se probó en esta ejecución
 Limitación de tráfico (policing): No se probó en esta ejecución
 
@@ -109,8 +110,8 @@ Inicio: 2026-12-22 22:01:00 UTC-07:00
 Fin: 2026-12-22 22:05:00 UTC-07:00
 ID de la ejecución: run-other
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: AF_XDP
-Registro de la ejecución (SHA-256): 2248f05523023e13fdfbae368a4ba5c231b2fc8df882439e9aba900b3b8fe823
+Ruta de paquetes: XDP (nativo, copia cero)
+Registro de la ejecución (SHA-256): 6f23971ba8356f9a1de9d7bee791586182cbf7d71d054c7541f250175cd8d49f
 
 Otra versión de Stem registró la ejecución de este dispositivo y esta versión no puede imprimir sus mediciones. El veredicto es el que registró la campaña.
 

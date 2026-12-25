@@ -94,6 +94,7 @@
     },
     "hostDelay": "Este equipo pudo añadir por sí mismo hasta {{mean}} ms a un retardo medio y hasta {{max}} ms a un máximo.",
     "hostLimited": "El equipo de prueba se detuvo hasta {{ms}} ms, suficiente por sí solo para superar los límites de retardo. Repita la prueba en un equipo sin carga para medir la ruta.",
+    "pathsDiffer": "No todas las pruebas de esta ejecución usaron la misma ruta de paquetes en este equipo. No compare entre sí sus retardos ni sus tasas máximas.",
     "moduleName": "Módulo: {{module}}"
   },
   "labels": {

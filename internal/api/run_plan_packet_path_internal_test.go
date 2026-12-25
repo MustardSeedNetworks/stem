@@ -80,6 +80,34 @@ func TestRunPlanRecordsTheStepsPacketPath(t *testing.T) {
 	}
 }
 
+// The run's result says when its tests did not all take the same path.
+func TestRunPlanSaysWhenPacketPathsDiffer(t *testing.T) {
+	path := func(p packetpath.Path) *packetpath.PacketPath {
+		s := packetpath.FromFacts(packetpath.Facts{Path: p, Attach: packetpath.AttachNative}, true)
+		return &s
+	}
+	for name, tc := range map[string]struct {
+		second *TestResultResponse
+		want   bool
+	}{
+		"the same":     {&TestResultResponse{PacketPath: path(packetpath.PathXDP)}, false},
+		"another":      {&TestResultResponse{PacketPath: path(packetpath.PathAFPacket)}, true},
+		"not known":    {&TestResultResponse{}, false},
+		"it never ran": {nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newTestServer(t)
+			s.runPlan = &runPlan{Steps: []RunPlanStep{
+				{TestType: "udp_probe", Result: &TestResultResponse{PacketPath: path(packetpath.PathXDP)}},
+				{TestType: "udp_probe", Result: tc.second},
+			}}
+			if got := s.planResult(modtypes.VerdictPass, "").PacketPathsDiffer; got != tc.want {
+				t.Errorf("packetPathsDiffer = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // An edition without the reflector dataplane says so in the reflector
 // statistics; one with it reports a path only while a reflector runs.
 func TestReflectorStatsWithoutAReflectorReportsOnlyAMissingDataplane(t *testing.T) {

@@ -388,6 +388,9 @@ type TestResultResponse struct {
 	// PacketPath is the packet path the test master measured on (ADR-0014
 	// §4), recorded on each step's result.
 	PacketPath *packetpath.PacketPath `json:"packetPath,omitempty"`
+	// PacketPathsDiffer is that the tests of the run did not all take the same packet
+	// path, so that their delays and highest rates cannot be compared. It is on the run.
+	PacketPathsDiffer bool `json:"packetPathsDiffer,omitempty"`
 	// LinkSpeed is the speed of the link that the run paced against, and whether
 	// the driver reported it or the operator entered it. It is on the run, not on
 	// its steps.

@@ -21,7 +21,7 @@ Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
-Packet path: AF_XDP
+Packet path: XDP (native, zero-copy)
 Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
@@ -35,6 +35,7 @@ Pass or fail: Passes when every step is within your FLR, FD and FDV limits, and 
 Standard: ITU-T Y.1564 (02/2016) clause 8: the CIR step test, and the non-color-aware EIR (B.2) and traffic policing (C.2) tests.
 CIR: 100 Mbit/s
 Time per step: 60 s
+Packet path: XDP (native, zero-copy)
 EIR: Tested: see the rates above the CIR
 Traffic policing: Tested: see the rates above the CIR
 
@@ -70,7 +71,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 942682d34f3b2c1d643fda312c3874add9c77321caf662a30f6270ed27af4688
+Run record (SHA-256): 42430f5ea673e4f78a5aeff8d32d21e2e00619a712113687bf4b77dd8d2e44a1
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

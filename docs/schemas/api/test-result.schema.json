@@ -668,6 +668,9 @@
         "packetPath": {
           "$ref": "#/$defs/PacketPath"
         },
+        "packetPathsDiffer": {
+          "type": "boolean"
+        },
         "linkSpeed": {
           "$ref": "#/$defs/Speed"
         },

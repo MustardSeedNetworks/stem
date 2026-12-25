@@ -290,15 +290,19 @@ func (t *texts) runDetails(stored runstore.Run, steps []step) report.Section {
 	if stored.Peer != "" {
 		peer = t.peer(stored, steps)
 	}
-	section := report.Section{Heading: t.say("section.run"), Paragraphs: t.farEnd(steps), Fields: []report.Field{
-		{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
-		{Label: t.say("run.ended"), Value: moment(stored.CompletedAt)},
-		{Label: t.say("run.account"), Value: t.startedBy(stored)},
-		{Label: t.say("run.interface"), Value: t.recorded(stored.Interface)},
-		{Label: t.say("run.linkSpeed"), Value: t.linkSpeed(stored.LinkSpeed)},
-		{Label: t.say("run.path"), Value: t.packetPaths(steps)},
-		{Label: t.say("run.peer"), Value: peer},
-	}}
+	section := report.Section{
+		Heading:    t.say("section.run"),
+		Paragraphs: append(t.pathsDiffer(steps), t.farEnd(steps)...),
+		Fields: []report.Field{
+			{Label: t.say("run.started"), Value: moment(stored.StartedAt)},
+			{Label: t.say("run.ended"), Value: moment(stored.CompletedAt)},
+			{Label: t.say("run.account"), Value: t.startedBy(stored)},
+			{Label: t.say("run.interface"), Value: t.recorded(stored.Interface)},
+			{Label: t.say("run.linkSpeed"), Value: t.linkSpeed(stored.LinkSpeed)},
+			{Label: t.say("run.path"), Value: t.packetPaths(steps)},
+			{Label: t.say("run.peer"), Value: peer},
+		},
+	}
 	if proven(stored, steps) {
 		section.Fields = append(section.Fields, t.certificate(stored))
 	}
@@ -393,20 +397,47 @@ func (t *texts) startedBy(stored runstore.Run) string {
 	return t.say("run.byToken", "account", account, "token", t.stored(stored.APIToken))
 }
 
+// packetPath names the way the frames took through this computer, as the result page does.
+func (t *texts) packetPath(path packetpath.PacketPath) string {
+	switch path.Path {
+	case packetpath.PathXDP:
+		if path.XDPAttach == nil {
+			return "XDP"
+		}
+		frames := t.say("path.copy")
+		if path.ZeroCopy {
+			frames = t.say("path.zeroCopy")
+		}
+		return "XDP (" + t.say("path."+string(*path.XDPAttach)) + ", " + frames + ")"
+	case packetpath.PathAFPacket:
+		return "AF_PACKET"
+	case packetpath.PathNone:
+	}
+	return t.say("notRecorded")
+}
+
+// pathsDiffer is the note that the tests of a run cannot be compared, if they took
+// different paths.
+func (t *texts) pathsDiffer(steps []step) []string {
+	paths := make([]*packetpath.PacketPath, len(steps))
+	for i, step := range steps {
+		if step.Result != nil {
+			paths[i] = step.Result.PacketPath
+		}
+	}
+	if !packetpath.Differ(paths) {
+		return nil
+	}
+	return []string{t.say("run.pathsDiffer")}
+}
+
 func (t *texts) packetPaths(steps []step) string {
 	var paths []string
 	for _, step := range steps {
 		if step.Result == nil || step.Result.PacketPath == nil {
 			continue
 		}
-		name := string(step.Result.PacketPath.Path)
-		switch step.Result.PacketPath.Path {
-		case packetpath.PathXDP:
-			name = "AF_XDP"
-		case packetpath.PathAFPacket:
-			name = "AF_PACKET"
-		case packetpath.PathNone:
-		}
+		name := t.packetPath(*step.Result.PacketPath)
 		if !slices.Contains(paths, name) {
 			paths = append(paths, name)
 		}

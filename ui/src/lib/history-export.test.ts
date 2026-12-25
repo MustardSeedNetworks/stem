@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PacketPath } from '../types/generated/test-result';
 import { exportFileName, historyToCsv, historyToJson } from './history-export';
 import type { HistoricalResult } from './runHistory';
 
@@ -10,7 +11,7 @@ const stamps = {
   completedAt: '2026-08-17T11:00:05Z',
   duration: 5000,
 };
-const stampCells = '2026-08-17T11:00:00Z,2026-08-17T11:00:05Z,5000,,,';
+const stampCells = '2026-08-17T11:00:00Z,2026-08-17T11:00:05Z,5000,,,,';
 
 const passed: HistoricalResult = {
   ...build,
@@ -45,6 +46,20 @@ const noVerdict: HistoricalResult = {
   status: 'stopped',
 };
 
+function path(taken: Partial<PacketPath>): PacketPath {
+  return {
+    path: 'none',
+    xdpAttach: null,
+    zeroCopy: false,
+    inKernelReflect: false,
+    queues: 1,
+    realtime: true,
+    fallbackReason: null,
+    detail: '',
+    ...taken,
+  };
+}
+
 function parse(csv: string): string[] {
   expect(csv.endsWith('\r\n')).toBe(true);
   return csv.slice(0, -2).split('\r\n');
@@ -55,8 +70,8 @@ describe('historyToCsv', () => {
     const lines = parse(historyToCsv([passed, failed, noVerdict]));
 
     expect(lines).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,frame_size,latency_us,loss_pct,throughput_mbps',
-      '2026-08-17T10:00:00Z-RFC 2544,RFC 2544,benchmark,completed,PASS,2026-08-17T09:58:00Z,2026-08-17T10:00:00Z,120000,1000,entered,2500,,1518,,,940',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,packetPath,error,frame_size,latency_us,loss_pct,throughput_mbps',
+      '2026-08-17T10:00:00Z-RFC 2544,RFC 2544,benchmark,completed,PASS,2026-08-17T09:58:00Z,2026-08-17T10:00:00Z,120000,1000,entered,2500,,,1518,,,940',
       `2026-08-17T11:00:00Z-Y.1564,Y.1564,servicetest,error,FAIL,${stampCells},"peer unreachable, ""no reply""",,-1,-0.5,`,
       `no-verdict,Traffic,trafficgen,stopped,,${stampCells},,,,,`,
     ]);
@@ -97,13 +112,29 @@ describe('historyToCsv', () => {
           criteria: { maxLatencyNs: 1000 },
           metrics: { latencyMaxNs: 2000, 'limits.maxLatency.state': 'notMet' },
         },
+        {
+          testType: 'udp_probe',
+          module: 'measure',
+          status: 'passed',
+          verdict: 'pass',
+          packetPath: path({ path: 'xdp', xdpAttach: 'native', zeroCopy: true }),
+        },
+        {
+          testType: 'udp_probe',
+          module: 'measure',
+          status: 'passed',
+          verdict: 'pass',
+          packetPath: path({ path: 'af_packet', fallbackReason: 'setup_failed' }),
+        },
         { testType: 'udp_probe', module: 'measure', status: 'skipped' },
       ],
     };
 
     expect(parse(historyToCsv([run]))).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,criteria.maxLatencyNs,latencyMaxNs,limits.maxLatency.state',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,packetPath,error,criteria.maxLatencyNs,latencyMaxNs,limits.maxLatency.state',
       `run-1,tsn_latency,certify,failed,FAIL,${stampCells},too slow,1000,2000,notMet`,
+      `run-1,udp_probe,measure,passed,PASS,${stampCells.slice(0, -1)},xdp native zero-copy,,,,`,
+      `run-1,udp_probe,measure,passed,PASS,${stampCells.slice(0, -1)},af_packet,,,,`,
       `run-1,udp_probe,measure,skipped,,${stampCells},,,,`,
     ]);
   });
@@ -116,7 +147,7 @@ describe('historyToCsv', () => {
     );
 
     expect(lines[0]).toBe(
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,d,note',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,packetPath,error,d,note',
     );
     expect(lines[1]).toBe(
       `no-verdict,Traffic,trafficgen,stopped,,${stampCells},"'=HYPERLINK(""http://x"")",-3,'@SUM(A1)`,
@@ -131,7 +162,7 @@ describe('historyToCsv', () => {
 
   it('writes only the header when there is no history', () => {
     expect(parse(historyToCsv([]))).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,packetPath,error',
     ]);
   });
 });
