@@ -4,7 +4,7 @@
   3. Remove the `STEM_DATA_DIR` line from `/etc/stem/environment`, or from the file you made with `sudo systemctl edit stem`.
   4. Start the service: `sudo systemctl start stem`.
 
-  **Automatic updates fail until you have done this.** The service goes back to the release before and keeps running on your directory. Then the next scheduled run closes the failed update, and the one after it installs this release.
+  **Automatic updates fail until you have done this.** The service goes back to the release before and keeps running on your directory. The message then says that the earlier release "did not come up". It does run: the update looked for it in the package's directory. Then the next scheduled run closes the failed update, and the one after it installs this release.
 - **macOS, if you gave the stem service a `STEM_DATA_DIR` of its own in `/Library/LaunchDaemons/com.stem.plist`:** the package writes that file anew at every update, so your setting is gone after this one, and the service runs on `/usr/local/stem`. Your directory is left as it is. If you add the setting again, the service stops as soon as it starts and stays stopped; the reason is in `/usr/local/stem/logs/stem.error.log`. To go on with the data from your directory, with this release installed:
   1. Stop the service: `sudo launchctl bootout system/com.stem`.
   2. Remove the `STEM_DATA_DIR` line and its value from the file, if you added them again.
