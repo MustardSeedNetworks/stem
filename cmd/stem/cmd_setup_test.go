@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,6 +199,55 @@ func assertClaimed(t *testing.T, dataDir, username string, opts setupOptions, st
 	}
 	if ok, verifyErr := password.Verify(acct.PasswordHash, plaintext); !ok || verifyErr != nil {
 		t.Errorf("the stored hash does not match the password (%v)", verifyErr)
+	}
+}
+
+func TestRunSetup_RemovesTheCodeADaemonLeft(t *testing.T) {
+	t.Parallel()
+	dataDir := t.TempDir()
+	code := issueSetupCode(t, dataDir)
+
+	opts := setupOptions{updates: setupcode.UpdatesOn, username: "admin", generate: true}
+	if err := runSetup(t.Context(), opts, dataDir, strings.NewReader(""), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(code); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the setup code is still in %s: %v", code, err)
+	}
+}
+
+// A code that cannot be removed stops setup while there is still no account:
+// one created first would have a generated password nobody was shown.
+func TestRunSetup_CreatesNoAccountWhenTheCodeStays(t *testing.T) {
+	t.Parallel()
+	dataDir := t.TempDir()
+	code := issueSetupCode(t, dataDir)
+	if err := os.Remove(code); err != nil {
+		t.Fatal(err)
+	}
+	// A directory with something in it cannot be removed as a file.
+	if err := os.MkdirAll(filepath.Join(code, "kept"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout bytes.Buffer
+	opts := setupOptions{updates: setupcode.UpdatesOn, username: "admin", generate: true}
+	err := runSetup(t.Context(), opts, dataDir, strings.NewReader(""), &stdout)
+	if err == nil || !strings.Contains(err.Error(), "clear the setup code") {
+		t.Fatalf("runSetup = %v, want a failure naming the setup code", err)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("a refused setup printed %q", stdout.String())
+	}
+	if _, err = openTestStore(t, dataDir).Account(); !errors.Is(err, credstore.ErrUnclaimed) {
+		t.Errorf("Account = %v, want none", err)
+	}
+
+	if err = os.RemoveAll(code); err != nil {
+		t.Fatal(err)
+	}
+	if err = runSetup(t.Context(), opts, dataDir, strings.NewReader(""), &stdout); err != nil {
+		t.Fatalf("the second try: %v", err)
 	}
 }
 
