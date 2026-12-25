@@ -105,7 +105,7 @@
   },
   "broadcast_too_long": {
     "message": "La prueba de difusión permite como máximo {{limit, number(useGrouping: false)}} s por ensayo con un calentamiento de {{warmup, number(useGrouping: false)}} s.",
-    "hint": "Ponga una duración de {{limit, number(useGrouping: false)}} s o menos. La prueba puede repetir ensayos y todos deben caber en una hora."
+    "hint": "Reduzca la duración a {{limit, number(useGrouping: false)}} s o menos. La prueba puede repetir ensayos, y todos deben caber en una hora."
   },
   "broadcast_warmup": {
     "message": "La prueba de difusión permite un calentamiento máximo de {{limit, number(useGrouping: false)}} s.",
