@@ -22,7 +22,6 @@
 #define FREEZE_NS      15000000ULL
 #define FREEZES        12 /* 60 ms lost for good, 1.5 % of a step */
 #define FREEZE_GAP_NS  1000000ULL
-#define TRIAL_GAP_NS   50000000ULL
 #define QUEUE          8192
 
 typedef struct {
@@ -63,16 +62,26 @@ static unsigned      trials, freezes_left;
 static uint64_t      freeze_at_ns, last_sent_ns, sent_count, shortest_gap_ns;
 static packet_t      in_flight[QUEUE];
 static unsigned      head, tail;
+static bool          measuring;
 
-/* A trial begins with a frame after the time that stragglers of the last are given, which
- * is longer than a freeze and than the time between two frames. */
-static void note_trial(uint64_t at)
+/* A trial asks for the frames its socket dropped when its measurement starts, and again
+ * when it ends. */
+static uint64_t device_own_drops(worker_ctx_t *wctx)
 {
-    if (last_sent_ns == 0 || at - last_sent_ns > TRIAL_GAP_NS) {
+    (void)wctx;
+    measuring    = !measuring;
+    last_sent_ns = 0;
+    if (measuring) {
         trials++;
         freezes_left = trials <= now_running->frozen_trials ? FREEZES : 0;
-        freeze_at_ns = at + 3 * SECOND_NS; /* Past the warmup */
-    } else if (at - last_sent_ns < shortest_gap_ns) {
+        freeze_at_ns = clock_ns + SECOND_NS;
+    }
+    return 0;
+}
+
+static void note_gap(uint64_t at)
+{
+    if (last_sent_ns > 0 && at - last_sent_ns < shortest_gap_ns) {
         shortest_gap_ns = at - last_sent_ns;
     }
     last_sent_ns = at;
@@ -82,7 +91,7 @@ static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     (void)wctx;
     for (int i = 0; i < count; i++) {
-        note_trial(clock_ns);
+        note_gap(clock_ns);
         sent_count++;
         if (now_running->drops_each > 0 && trials >= now_running->drops_from &&
             sent_count % now_running->drops_each == 0) {
@@ -117,14 +126,15 @@ static int device_recv(worker_ctx_t *wctx, packet_t *pkts, int max_count)
 }
 
 static const struct platform_ops device_ops = {
-    .name             = "device",
-    .init             = fake_init,
-    .cleanup          = fake_cleanup,
-    .send_batch       = device_send,
-    .recv_batch       = device_recv,
-    .release_batch    = fake_release,
-    .get_tx_timestamp = fake_timestamp,
-    .get_rx_timestamp = fake_timestamp,
+    .name              = "device",
+    .init              = fake_init,
+    .cleanup           = fake_cleanup,
+    .send_batch        = device_send,
+    .recv_batch        = device_recv,
+    .release_batch     = fake_release,
+    .get_tx_timestamp  = fake_timestamp,
+    .get_rx_timestamp  = fake_timestamp,
+    .take_kernel_drops = device_own_drops,
 };
 
 typedef struct {
@@ -199,6 +209,7 @@ int main(void)
             now_running        = c;
             clock_ns           = SECOND_NS;
             trials             = 0;
+            measuring          = false;
             freezes_left       = 0;
             last_sent_ns       = 0;
             sent_count         = 0;
