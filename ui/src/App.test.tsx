@@ -76,7 +76,7 @@ async function open(path: string, role: 'reflector' | 'test_master' = 'test_mast
   return screen.getByTestId('page-header-title');
 }
 
-const rail = () => within(screen.getByTestId('desktop-sidebar'));
+const rail = () => within(screen.getByTestId('sidebar-desktop'));
 
 const TEST_ROUTES = [
   '/tests/benchmark',
@@ -174,8 +174,8 @@ describe('the shell follows the route and the role', () => {
     await open('/reflector');
     expect(document.title).toBe('Reflector · Stem');
     for (const [item, title] of [
-      ['nav-results', 'Results · Stem'],
-      ['nav-tests-benchmark', 'Throughput (RFC 2544) · Stem'],
+      ['nav-item-results', 'Results · Stem'],
+      ['nav-item-tests/benchmark', 'Throughput (RFC 2544) · Stem'],
     ] as const) {
       fireEvent.click(rail().getByTestId(item));
       await waitFor(() => expect(document.title).toBe(title));
@@ -191,9 +191,9 @@ describe('the shell follows the route and the role', () => {
     await open('/', role);
     expect(window.location.pathname).toBe(landing);
     const items = rail()
-      .getAllByTestId(/^nav-/)
+      .getAllByTestId(/^nav-item-/)
       .map((item) => item.dataset.testid);
-    expect(items.sort()).toEqual(pages.map((page) => `nav${page.replaceAll('/', '-')}`).sort());
+    expect(items.sort()).toEqual(pages.map((page) => `nav-item-${page.slice(1)}`).sort());
     expect(rail().queryAllByText('Tests', { exact: true })).toHaveLength(
       role === 'test_master' ? 1 : 0,
     );
@@ -304,7 +304,7 @@ describe('help for the page it is opened on', () => {
 
     help();
     expect(await screen.findByTestId('help-drawer')).toHaveTextContent('Throughput Test');
-    fireEvent.click(rail().getByTestId('nav-tests-measure'));
+    fireEvent.click(rail().getByTestId('nav-item-tests/measure'));
     await title('UDP probe');
     await waitFor(closed);
 

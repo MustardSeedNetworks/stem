@@ -30,22 +30,22 @@ import { storedRun, stubRunHistory } from './helpers/run-history';
  * prove the controls no other spec drives do what their label says.
  */
 
-/** Every rail page, by the role whose rail lists it, as `nav-*` test ids. */
+/** Every rail page, by the role whose rail lists it, as `nav-item-*` test ids. */
 const RAIL_PAGES: Record<StemRole, readonly string[]> = {
   test_master: [
-    'nav-tests-benchmark',
-    'nav-tests-servicetest',
-    'nav-tests-trafficgen',
-    'nav-tests-measure',
-    'nav-tests-certify',
-    'nav-devices',
-    'nav-campaigns',
-    'nav-results',
+    'nav-item-tests/benchmark',
+    'nav-item-tests/servicetest',
+    'nav-item-tests/trafficgen',
+    'nav-item-tests/measure',
+    'nav-item-tests/certify',
+    'nav-item-devices',
+    'nav-item-campaigns',
+    'nav-item-results',
   ],
-  reflector: ['nav-reflector', 'nav-results'],
+  reflector: ['nav-item-reflector', 'nav-item-results'],
 };
 
-const pathOf = (navId: string) => `/${navId.replace(/^nav-/, '').replaceAll('-', '/')}`;
+const pathOf = (navId: string) => navId.replace('nav-item-', '/');
 
 /**
  * Controls the crawl does not press, matched on test id and name: they start
@@ -307,10 +307,10 @@ async function expectState(page: Page, path: string, state: SweepState): Promise
 }
 
 async function railPages(page: Page): Promise<string[]> {
-  const sidebar = page.getByTestId('desktop-sidebar');
-  await expect(sidebar.getByTestId(/^nav-/).first()).toBeVisible();
+  const sidebar = page.getByTestId('sidebar-desktop');
+  await expect(sidebar.getByTestId(/^nav-item-/).first()).toBeVisible();
   return sidebar
-    .getByTestId(/^nav-/)
+    .getByTestId(/^nav-item-/)
     .evaluateAll((items) => items.map((item) => item.getAttribute('data-testid') ?? ''));
 }
 
@@ -361,7 +361,7 @@ test('the rail collapses and expands, and every Settings tab opens without an al
   await prepare(page, 'test_master', 'idle');
   const watch = guard(page);
   await page.goto('/tests/benchmark');
-  const sidebar = page.getByTestId('desktop-sidebar');
+  const sidebar = page.getByTestId('sidebar-desktop');
 
   const wide = (await sidebar.boundingBox())?.width ?? 0;
   await rail(page, 'rail-collapse').click();

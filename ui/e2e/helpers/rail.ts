@@ -1,12 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 
 /**
- * The shared RailFooter's controls carry fixed `rail-*` test ids. Both rails
- * (the phone drawer and the desktop rail) are in the DOM at once, so a control
- * is scoped to the one a spec means: the desktop rail by default.
+ * The shared RailFooter's controls carry fixed `rail-*` test ids. The rail
+ * stays in the DOM on a phone, where the menu repeats them, so a control is
+ * scoped to the one a spec means: the rail by default.
  */
 export function rail(page: Page, testId: string): Locator {
-  return page.getByTestId('desktop-sidebar').getByTestId(testId);
+  return page.getByTestId('sidebar-desktop').getByTestId(testId);
 }
 
 /** Choose the stem role from the footer's product menu. */

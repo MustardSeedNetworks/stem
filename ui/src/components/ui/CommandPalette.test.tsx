@@ -5,16 +5,16 @@
  * An entry that runs but leaves the dialog open, or closes without running,
  * looks fine in a screenshot, so these click each kind and check both halves.
  */
+import type { AppNavGroup } from '@mustardseednetworks/ui-shared/AppNav';
 import { expectNoAxeViolations } from '@mustardseednetworks/ui-shared/test/a11y';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Gauge } from 'lucide-react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SidebarNavGroup } from '../../ui/Sidebar';
 import { CommandPalette, type CommandPaletteProps } from './CommandPalette';
 
-const groups: SidebarNavGroup[] = [
+const groups: AppNavGroup[] = [
   { id: 'test', label: 'Test', items: [{ path: '/benchmark', label: 'RFC 2544', icon: Gauge }] },
 ];
 

@@ -11,10 +11,10 @@ genuinely differs (nav items, brand tokens, product content).
 
 | File | Purpose |
 | --- | --- |
-| `ui/src/ui/Sidebar.tsx` | Persistent collapsible left navigation with mobile drawer, gradient active state, tri-color badges, gradient page background. |
+| `ui/src/ui/Sidebar.tsx` | Passes stem's pages, mark and texts to the shared `AppRail` and `MobileNav`, beside the page. |
 | `ui/src/ui/RoutedPageHeader.tsx` | Wires the shared `PageHeader` to stem's router, copy and help drawer. |
 
-The page components (`PageHeader`, `RightDrawer`, `SettingsTabs`, `DataTable`,
+The rail and phone menu (`AppRail`, `MobileNav`), the page components (`PageHeader`, `RightDrawer`, `SettingsTabs`, `DataTable`,
 `Card`, forms, ...) and the shared theme tokens are not copied: they come from
 the `@mustardseednetworks/ui-shared` package (roots `ui/shared`), imported
 as `@mustardseednetworks/ui-shared/<Name>` and `.../theme.css`. Change them in
@@ -102,7 +102,7 @@ following tokens. Values are per-product; names are universal.
 
 ### Required utility files
 
-- `ui/src/utils/storage.ts` — exports `safeGetItem(k)` and `safeSetItem(k, v)`.
+- `ui/src/utils/storage.ts` — exports `safeStorage` with `getItem(k)` and `setItem(k, v)`.
 - `ui/src/constants/sizes.ts` — exports `iconSizes` object with `xs/sm/md/lg`
   string properties mapping to Tailwind classes.
 

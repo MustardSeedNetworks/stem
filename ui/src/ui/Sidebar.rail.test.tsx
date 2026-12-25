@@ -19,7 +19,7 @@ import i18n from '../i18n';
 import { SidebarLayout } from './Sidebar';
 
 const noop = (): void => undefined;
-const desktopRail = (): HTMLElement => screen.getByTestId('desktop-sidebar');
+const desktopRail = (): HTMLElement => screen.getByTestId('sidebar-desktop');
 
 function renderRail(overrides: Partial<Parameters<typeof SidebarLayout>[0]> = {}, path = '/') {
   return render(
@@ -45,6 +45,7 @@ function renderRail(overrides: Partial<Parameters<typeof SidebarLayout>[0]> = {}
 }
 
 afterEach(async () => {
+  localStorage.clear();
   await i18n.changeLanguage('en');
 });
 
@@ -113,8 +114,6 @@ describe('the rail', () => {
       },
     });
 
-    // Both asides are always mounted — only CSS decides which is shown — so
-    // the assertion says which surface it means rather than picking an index.
     expect(within(desktopRail()).getByTestId('rail-product-slot')).toHaveTextContent('Reflector');
   });
 
@@ -135,27 +134,25 @@ describe('the rail', () => {
             label: 'Tests',
             items: [
               { path: '/rfc2544', label: 'RFC 2544', icon: Gauge },
-              { path: '/y1564', label: 'Y.1564', icon: Activity, badge: 'Beta' },
+              { path: '/y1564', label: 'Y.1564', icon: Activity },
             ],
           },
         ],
       },
       '/rfc2544',
     );
-    // The desktop and mobile rails both mount; the first is the desktop one.
-    const [rfc2544] = screen.getAllByRole('button', { name: 'RFC 2544' });
-    const [y1564] = screen.getAllByRole('button', { name: 'Y.1564 Beta' });
+    const [rfc2544] = screen.getAllByRole('link', { name: 'RFC 2544' });
+    const [y1564] = screen.getAllByRole('link', { name: 'Y.1564' });
     expect(rfc2544).toHaveAttribute('aria-current', 'page');
     expect(y1564).not.toHaveAttribute('aria-current');
-    expect(within(y1564).getByText('Beta')).toBeInTheDocument();
 
     fireEvent.click(y1564);
 
-    expect(screen.getAllByRole('button', { name: 'Y.1564 Beta' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Y.1564' })[0]).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(screen.getAllByRole('button', { name: 'RFC 2544' })[0]).not.toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'RFC 2544' })[0]).not.toHaveAttribute(
       'aria-current',
     );
   });
@@ -171,12 +168,29 @@ describe('the rail', () => {
     fireEvent.click(rail().getByRole('button', { name: 'Collapse sidebar' }));
     expect(rail().queryByText('Y.1564')).not.toBeInTheDocument();
     // Icon only, so the name has to come from the label.
-    expect(rail().getByTestId('nav-y1564')).toHaveAccessibleName('Y.1564');
+    expect(rail().getByTestId('nav-item-y1564')).toHaveAccessibleName('Y.1564');
 
     unmount();
     renderRail({ groups });
     expect(rail().queryByText('Y.1564')).not.toBeInTheDocument();
     fireEvent.click(rail().getByRole('button', { name: 'Expand sidebar' }));
     expect(rail().getByText('Y.1564')).toBeInTheDocument();
+  });
+
+  it('gives the phone bar the mark, the name and a menu that names its pages', () => {
+    renderRail({
+      groups: [
+        { id: 'tests', label: 'Tests', items: [{ path: '/y1564', label: 'Y.1564', icon: Gauge }] },
+      ],
+    });
+    fireEvent.click(within(desktopRail()).getByRole('button', { name: 'Collapse sidebar' }));
+
+    const bar = within(screen.getByRole('banner'));
+    expect(bar.getByText('ST')).toBeInTheDocument();
+    expect(bar.getByText('Stem')).toBeInTheDocument();
+    fireEvent.click(bar.getByRole('button', { name: 'Open menu' }));
+
+    const menu = within(screen.getByRole('dialog', { name: 'Navigation menu' }));
+    expect(menu.getByText('Y.1564')).toBeInTheDocument();
   });
 });

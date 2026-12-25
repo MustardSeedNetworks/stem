@@ -45,8 +45,6 @@ describe('Sidebar — real locale copy', () => {
     await i18n.changeLanguage('en');
     renderSidebar();
 
-    // Both the desktop and mobile rails stay mounted — responsive classes
-    // toggle display, not mount — so each action legitimately appears twice.
     expect(screen.getByText('Skip to main content')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Help' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'Settings' }).length).toBeGreaterThan(0);
