@@ -266,7 +266,7 @@ jobs:
         go test -race ./cmd/stem/ -run InstallCA
         ./scripts/test-macos-untrust.sh
       windows-test-command: |
-        go test ./internal/auth -run 'TestStore_'
+        go test ./internal/auth -run 'TestStore_' -v
         go test ./internal/apitoken
           go test ./internal/report ./internal/runreport
           go test ./internal/updatepolicy

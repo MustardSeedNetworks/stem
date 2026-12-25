@@ -9,9 +9,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir/securedirtest"
 
 	"github.com/MustardSeedNetworks/stem/internal/help"
 )
@@ -51,6 +54,47 @@ func TestSetupReadsThePasswordFileAsTheHelpSays(t *testing.T) {
 	if ok, verifyErr := password.Verify(account.PasswordHash, plaintext); verifyErr != nil || !ok {
 		t.Errorf("the stored password is not the one in the file (%v)", verifyErr)
 	}
+}
+
+// The installed service's directory is closed to a user who is no administrator, who
+// still sets up a directory of their own.
+func TestWindowsService_AUserSetsUpTheirOwnDirectory(t *testing.T) {
+	securedirtest.WithoutAdministratorsRights(t, func() string {
+		programData := filepath.Join(os.Getenv("ProgramData"), "stem-test-"+filepath.Base(t.TempDir()))
+		t.Cleanup(func() { _ = os.RemoveAll(programData) })
+		if err := os.Mkdir(programData, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := securedir.Ensure(filepath.Join(programData, "stem"), securedir.Options{}); err != nil {
+			t.Fatal(err)
+		}
+		return programData
+	}, func(programData string) {
+		if _, err := os.ReadDir(filepath.Join(programData, "stem")); err == nil {
+			t.Fatal("the user can read the service's directory, so this proves nothing")
+		}
+		// The folder for the tests' files can be below one for administrators only.
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		parent, err := os.MkdirTemp(cache, "stem-test-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(parent) })
+		own := filepath.Join(parent, "own")
+		t.Setenv("ProgramData", programData)
+		t.Setenv("STEM_DATA_DIR", own)
+		var stdout, stderr bytes.Buffer
+		err = setupCmd([]string{"--password-stdin"}, strings.NewReader(setupTestPassword), &stdout, &stderr)
+		if err != nil {
+			t.Fatalf("setup: %v (%s)", err, &stderr)
+		}
+		if claimed, readErr := openTestStore(t, own).Claimed(); readErr != nil || !claimed {
+			t.Errorf("an account in the user's own directory: %v, %v", claimed, readErr)
+		}
+	})
 }
 
 func copyFile(t *testing.T, from, to string) {

@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	windowsServiceName        = "Stem"
+	windowsServiceName        = daemonconn.WindowsServiceName
 	windowsServiceDisplayName = "Stem"
 	windowsServiceDescription = "Network performance testing daemon by Mustard Seed Networks"
 

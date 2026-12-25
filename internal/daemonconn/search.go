@@ -13,7 +13,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 )
+
+// WindowsServiceName is the name of the installed Windows service.
+const WindowsServiceName = "Stem"
 
 // dataDirEnv overrides where both the daemon writes and the CLI looks.
 const dataDirEnv = "STEM_DATA_DIR"
@@ -50,6 +56,22 @@ func ServiceDataDir() string {
 // PackagedDataDir is the installed service's data directory on this platform,
 // whatever STEM_DATA_DIR says.
 func PackagedDataDir() string { return packagedDataDir(runtime.GOOS) }
+
+// InstalledDataDirs are the directories that belong to the installed service,
+// whatever STEM_DATA_DIR says in this process: the packaged one, and the one that
+// an administrator named in the Windows service's own environment, which no other
+// process gets.
+func InstalledDataDirs() ([]string, error) {
+	env, err := winservice.InstalledEnvironment(WindowsServiceName)
+	if err != nil && !securedir.OutOfSight(err) {
+		return nil, err
+	}
+	dirs := []string{PackagedDataDir()}
+	if moved := winservice.Setting(env, dataDirEnv); moved != "" {
+		dirs = append(dirs, moved)
+	}
+	return dirs, nil
+}
 
 // packagedDataDir is where the shipped service definition for goos keeps
 // daemon state: the systemd unit on Linux, the launchd plist on macOS, the
