@@ -934,6 +934,10 @@ jobs:
         if: ${{ !cancelled() && needs.changes.outputs.ci_infra == 'true' }}
         run: ./scripts/test-deploy-validate.sh
 
+      - name: The macOS package keeps the service as the operator had it
+        if: ${{ !cancelled() }}
+        run: ./scripts/test-macos-package-service.sh
+
       # A reverse dependency validate-touched fails to find is a test that
       # silently stops running in the inner loop, and a scripts/check-* gate
       # missing from its table never runs there at all.
