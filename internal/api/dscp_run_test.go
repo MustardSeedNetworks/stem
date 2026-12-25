@@ -4,7 +4,10 @@ package api_test
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
@@ -113,5 +116,28 @@ func TestAChangedMarkFailsOnlyWhereTheReflectorKeepsIt(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A paired device on a VLAN is refused before the start without this computer's own
+// interface there. One that is not paired is tested with just an address.
+func TestAPairedDeviceOnAVLANNeedsAnInterfaceThere(t *testing.T) {
+	const step = `{"testType":"tsn_latency","config":{"tsn":{"frameSize":128,"vlanId":100,"vlanSource":"192.0.2.77"}}}`
+	dataplane := &scriptedDataplane{measurement: verdictCases()["tsn_latency"].passed}
+	s, token, iface := startModuleServer(t, dataplane.executor)
+	runPlanUntil(t, s, token, iface, step, "completed")
+	dataplane.given = nil
+
+	api.PairPeerForTest(t, s, "192.0.2.1")
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/test/start", strings.NewReader(
+		`{"peer":"192.0.2.1","interface":"`+iface+`","tests":[`+step+`]}`))
+	authorizeWithCSRF(t, s, req, token)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"field":"vlanId"`) {
+		t.Errorf("paired: %d %s", w.Code, w.Body)
+	}
+	if len(dataplane.given) != 0 {
+		t.Errorf("SECURITY: the dataplane was given %+v", dataplane.given)
 	}
 }

@@ -486,7 +486,7 @@
     "priority": "VLAN priority",
     "priorityHelp": "The priority (PCP) in the VLAN tag, 0 to 7. Stem checks that the answers come back with the same one.",
     "source": "Your address in the VLAN",
-    "sourceHelp": "A free IPv4 address of the VLAN's network, which Stem uses to find the reflector. Leave it empty if this computer has a VLAN interface on the port. A reflector behind a router needs one.",
+    "sourceHelp": "A free IPv4 address of the VLAN's network, which Stem uses to find the reflector. Leave it empty if this computer has a VLAN interface on the port. A paired reflector, or one behind a router, needs that VLAN interface.",
     "badId": "Enter a VLAN ID from 1 to {{max}}.",
     "badSource": "Enter an IPv4 address such as 192.0.2.10.",
     "sizes": "Frame sizes count the 4 bytes of the VLAN tag.",

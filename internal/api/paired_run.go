@@ -171,7 +171,8 @@ func (s *Server) proveDevice(
 		return refsession.State{}, deviceChanged(err)
 	}
 	code := plan.Device.paired.At(plan.Peer)
-	state, err := s.reflectorReady(ctx, iface, code, plan.PeerPort, step.TestType)
+	vlanID := step.Config.marks(step.TestType).VLANID
+	state, err := s.reflectorReady(ctx, iface, vlanID, code, plan.PeerPort, step.TestType)
 	if err == nil && !certify.NeedsPairing(step.TestType) {
 		err = allowedBy(state, []RunPlanStep{step}, iface, plan.Link)
 	}
@@ -212,13 +213,18 @@ func allowedBy(reflector refsession.State, steps []RunPlanStep, iface string, li
 	return nil
 }
 
-// reflectorReady has the reflector that code names prove itself over iface, and say that
-// it runs with settings that answer testType's frames, sent from there to port.
+// reflectorReady has the reflector that code names prove itself over iface, on VLAN
+// vlanID if that is not 0, and say that it runs with settings that answer testType's
+// frames, sent from there to port.
 func (s *Server) reflectorReady(
-	ctx context.Context, iface string, code pairing.Code, port uint16, testType string,
+	ctx context.Context, iface string, vlanID uint16, code pairing.Code, port uint16, testType string,
 ) (refsession.State, error) {
 	state, err := onceForwarding(ctx, s, iface, func() (refsession.State, error) {
-		return s.checkReflector(ctx, iface, code)
+		by, err := s.connectsBy(iface, vlanID)
+		if err != nil {
+			return refsession.State{}, err
+		}
+		return s.checkReflector(ctx, by, code)
 	})
 	switch {
 	case err != nil:
@@ -254,7 +260,11 @@ func (s *Server) openSessionWith(
 	ctx context.Context, paired pairing.DevicePairing, testType string, cfg *modtypes.TestConfig,
 ) (pairedSession, error) {
 	code := paired.At(cfg.Peer)
-	dialer, err := s.dialFrom(cfg.Interface, code.Address)
+	by, err := s.connectsBy(cfg.Interface, cfg.VLAN.ID)
+	if err != nil {
+		return nil, err
+	}
+	dialer, err := s.dialFrom(by, code.Address)
 	if err != nil {
 		return nil, sessionRefused(err, code.Address)
 	}
@@ -340,6 +350,9 @@ func sessionRefused(err error, address string) error {
 // pairedFailure is why the paired reflector at address, with its session port, did not
 // do what it was asked.
 func pairedFailure(err error, address string) i18n.Failure {
+	if known, ok := errors.AsType[*failureError](err); ok {
+		return known.failure
+	}
 	if unanswered, ok := errors.AsType[*unansweredError](err); ok {
 		return unanswered.failure
 	}

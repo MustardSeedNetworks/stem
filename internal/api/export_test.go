@@ -70,8 +70,11 @@ func PairPeerForTest(t testing.TB, s *Server, address string) {
 	}
 }
 
-// ReflectorSaysForTest has every paired reflector answer a check with state.
+// ReflectorSaysForTest has every paired reflector answer a check with state, on every VLAN.
 func (s *Server) ReflectorSaysForTest(state refsession.State) {
+	s.vlanInterface = func(port string, _ uint16) (vlanInterface, error) {
+		return vlanInterface{name: port + ".vlan", on: true, hasAddress: true}, nil
+	}
 	s.checkReflector = func(context.Context, string, pairing.Code) (refsession.State, error) { return state, nil }
 }
 

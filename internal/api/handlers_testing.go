@@ -112,6 +112,9 @@ func (s *Server) launchRun(target *runDevice, req TestStartRequest, by requester
 	} else if err = s.resolveDevice(plan); err != nil {
 		return TestStartResponse{}, err
 	}
+	if err = s.checkPairedWay(plan, iface); err != nil {
+		return TestStartResponse{}, err
+	}
 
 	release, err := s.holdRunLock()
 	if err != nil {

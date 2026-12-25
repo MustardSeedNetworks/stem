@@ -59,6 +59,14 @@
     "message": "No se pudo contactar con el reflector emparejado.",
     "hint": "Compruebe que el par es la dirección del reflector emparejado, que la interfaz de prueba lleva hasta él, que Stem se ejecuta allí con el emparejamiento activado y que su cortafuegos permite TCP hacia {{address}}."
   },
+  "not_reached_vlan": {
+    "message": "No se pudo contactar con el reflector emparejado.",
+    "hint": "Compruebe que el par es la dirección del reflector emparejado, que la interfaz de prueba lleva hasta él, que Stem se ejecuta allí con el emparejamiento activado y que su cortafuegos permite TCP hacia {{address}}. El certificado se comprueba por la VLAN {{vlan}}: compruebe que todos los puertos de conmutador de la ruta la transportan."
+  },
+  "no_vlan_interface": {
+    "message": "Stem comprueba a través de la VLAN de la prueba el certificado de un reflector emparejado, y no encontró en {{interface}} ninguna interfaz de la VLAN {{vlan}} que esté activada y tenga una dirección IPv4.",
+    "hint": "Cree en este equipo una interfaz VLAN 802.1Q para la VLAN {{vlan}} en {{interface}}, con una dirección IPv4, y actívela. Después, inténtelo de nuevo."
+  },
   "refused": {
     "message": "El reflector rechazó la prueba.",
     "hint": "Compruebe que ambos equipos ejecutan la misma versión de Stem."
