@@ -94,6 +94,10 @@ typedef enum {
  */
 #define RFC2544_GENERATOR_TOLERANCE 0.10
 
+/* A rate missed by no more than this is the rate: two Ethernet clocks may differ by
+ * 100 ppm each way. */
+#define RFC2544_CLOCK_TOLERANCE 0.0002
+
 /* Test types */
 typedef enum {
     TEST_THROUGHPUT      = 0, /* RFC2544.26.1 - Binary search for max throughput */
@@ -145,6 +149,7 @@ typedef struct {
     double   loss_pct;         /* Frame loss percentage */
     double   sent_rate_pct;    /* What was sent, as % of line rate */
     double   host_loss_pct;    /* The part of loss_pct this computer could have caused */
+    bool     sent_short;       /* This computer did not send all of the offered load */
 } frame_loss_point_t;
 
 /* Throughput test result for a single frame size */
@@ -173,7 +178,11 @@ typedef struct {
 typedef struct {
     uint32_t        frame_size;       /* Frame size tested */
     double          offered_rate_pct; /* Offered load as % of line rate */
+    double          sent_rate_pct;    /* What was sent, as % of line rate */
+    bool            sent_short;       /* This computer did not send all of the offered load */
     latency_stats_t latency;          /* Latency statistics */
+    double          host_mean_ns;     /* What this computer can have added to the average */
+    double          host_max_ns;      /* and to the maximum */
 } latency_result_t;
 
 /* Back-to-back frames (section 26.4): the longest burst, at line rate with the
@@ -213,6 +222,7 @@ typedef struct {
     uint64_t frames_returned;
     uint64_t host_drops;        /* Lost in the test master's own socket at the reduced rate */
     bool     generator_limited; /* The test master could not send fast enough */
+    bool     paused;            /* It stood still while the device recovered: no time is given */
     bool     unanswered;        /* Nothing came back while the throughput was sought */
 } recovery_result_t;
 

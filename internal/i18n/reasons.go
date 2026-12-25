@@ -30,6 +30,7 @@ const (
 	HostDropped        ReasonCode = "host_dropped"
 	HostLossAtRates    ReasonCode = "host_loss_at_rates"
 	SentLessAtRates    ReasonCode = "sent_less_at_rates"
+	TimedBelowLoad     ReasonCode = "timed_below_load"
 	RateNotFound       ReasonCode = "rate_not_found"
 	ServiceBelowTarget ReasonCode = "service_below_target"
 	ServiceBelowAgain  ReasonCode = "service_below_target_again"
@@ -69,6 +70,7 @@ const (
 	HostLostAll      PlainReason = "host_lost_all"
 	HostBehind       PlainReason = "host_behind"
 	HostTooSlow      PlainReason = "host_too_slow"
+	RecoveryPaused   PlainReason = "recovery_paused"
 	NoOverload       PlainReason = "no_overload"
 	NoReset          PlainReason = "no_reset"
 	NotResumed       PlainReason = "not_resumed"
@@ -127,6 +129,11 @@ func LostHere(spoiled, rates int) Why {
 // SentLess is a loss curve with rates that this computer did not reach.
 func SentLess(short, rates int) Why {
 	return because(SentLessAtRates, map[string]any{"short": short, "rates": rates})
+}
+
+// TimedAtLess is a latency test with loads that this computer did not reach.
+func TimedAtLess(short, loads int) Why {
+	return because(TimedBelowLoad, map[string]any{"short": short, "loads": loads})
 }
 
 // AtLeast is a search that this computer stopped at rate, in frames a second.

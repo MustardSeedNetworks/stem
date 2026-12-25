@@ -98,7 +98,11 @@ func (c *Context) RunLatencyTest(loadLevels []float64) (LatencyResults, error) {
 			AvgFrameSize:   throughput[0].AvgFrameSize,
 			LoadPct:        load,
 			OfferedRatePct: result.OfferedRatePct,
+			SentPct:        result.SentRatePct,
+			SentShort:      result.SentShort,
 			Latency:        result.Latency,
+			HostMeanNs:     result.HostMeanNs,
+			HostMaxNs:      result.HostMaxNs,
 		})
 	}
 
@@ -133,6 +137,7 @@ func (c *Context) RunFrameLossTest() (FrameLossResults, error) {
 			LossPct:     r.LossPct,
 			SentPct:     r.SentRatePct,
 			HostLossPct: r.HostLossPct,
+			SentShort:   r.SentShort,
 		})
 	}
 

@@ -41,9 +41,11 @@ Load step: Stem's default
 Frame size | Load, % of line rate | Really sent, % | Frames sent | Frames back | Loss, % | Could be this computer's, %
 1518 bytes | 100.00 | 99.99 | 4,875,000 | 4,826,000 | 1.0052 | 0.4000
 1518 bytes | 90.00 | 90.00 | 4,387,500 | 4,387,499 | 0.0001 | 0
-1518 bytes | 80.00 | 80.00 | 3,900,000 | 3,900,000 | 0 | 0
+1518 bytes | 80.00 | 79.95 | 3,897,562 | 3,897,562 | 0 | 0
 
 This computer could have caused the loss in the last column itself, so the device may lose less than is shown.
+
+This computer sent less than the load at some loads. The figures there are for what was sent.
 
 ## What these tests do not show
 RFC 2544 frame loss rate: Not a search for the rate where loss begins; that is throughput.
@@ -55,7 +57,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 6d89c8d05ed50ac5e47fc8bf938c3a8bc586178895e1aad4b869b25777cf05c3
+Run record (SHA-256): e28a5c6c916733931c5f9c70a66ffd4ec5fff89bc356f7a3522ba9e75ebba5de
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

@@ -39,8 +39,8 @@
         "ms": 0.0123
       }
     },
-    "en": "no frame was lost after the rate dropped, so the device recovered within 0.0123 ms, the longest time between two frames",
-    "es": "no se perdió ninguna trama después de bajar la tasa, por lo que el dispositivo se recuperó en 0,0123 ms como máximo, el mayor tiempo entre dos tramas"
+    "en": "no frame was lost after the rate dropped, so the device recovered within 0.0123 ms; this computer could not time it more closely",
+    "es": "no se perdió ninguna trama después de bajar la tasa, por lo que el dispositivo se recuperó en 0,0123 ms como máximo; este equipo no pudo medirlo con más precisión"
   },
   {
     "why": {
@@ -50,8 +50,8 @@
         "target": 50
       }
     },
-    "en": "this computer sent 43.3% of line rate of the 50% target; the path met its limits at that load, but was not tested at its target",
-    "es": "este equipo envió el 43,3 % de la tasa de línea, no el 50 % fijado como objetivo; la ruta cumplió sus límites con esa carga, pero no se probó con la carga objetivo"
+    "en": "this computer sent 43.27% of line rate of the 50% target; the path met its limits at that load, but was not tested at its target",
+    "es": "este equipo envió el 43,27 % de la tasa de línea, no el 50 % fijado como objetivo; la ruta cumplió sus límites con esa carga, pero no se probó con la carga objetivo"
   },
   {
     "why": {
@@ -63,5 +63,23 @@
     },
     "en": "To the reflector, the send buffer of this computer is at its limit of 4294967296 bytes, which is too small for this rate and round trip, so the path was not tested to its limit; set a TCP window of at least 125000000 bytes, or raise this computer's own limit for TCP buffers",
     "es": "Hacia el reflector, el búfer de envío de este equipo está en su límite de 4294967296 bytes, demasiado pequeño para esta tasa y este tiempo de ida y vuelta, por lo que la ruta no se probó hasta su límite; fije una ventana TCP de al menos 125000000 bytes o aumente el límite de este equipo para los búferes de TCP"
+  },
+  {
+    "why": {
+      "code": "timed_below_load",
+      "values": {
+        "short": 2,
+        "loads": 10
+      }
+    },
+    "en": "at 2 of the 10 loads this computer sent less than it should, so the delay shown there is at the lower rate it sent. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again",
+    "es": "con 2 de las 10 cargas, este equipo envió menos de lo debido, por lo que el retardo que se muestra ahí corresponde a la tasa más baja que envió en realidad. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba"
+  },
+  {
+    "why": {
+      "code": "recovery_paused"
+    },
+    "en": "this computer was too slow: it stopped sending while the device recovered, so the recovery time was not measured. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again",
+    "es": "este equipo fue demasiado lento: interrumpió el envío mientras el dispositivo se recuperaba, por lo que no se midió el tiempo de recuperación. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba"
   }
 ]

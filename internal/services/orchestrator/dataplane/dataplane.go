@@ -594,7 +594,11 @@ func (c *Context) runLatencyTestInternal(frameSize uint32, loadPct float64) (*La
 	return &LatencyResult{
 		FrameSize:      uint32(result.frame_size),
 		OfferedRatePct: float64(result.offered_rate_pct),
+		SentRatePct:    float64(result.sent_rate_pct),
+		SentShort:      bool(result.sent_short),
 		Latency:        newLatencyStats(result.latency),
+		HostMeanNs:     float64(result.host_mean_ns),
+		HostMaxNs:      float64(result.host_max_ns),
 	}, nil
 }
 
@@ -624,6 +628,7 @@ func (c *Context) runFrameLossTestInternal(frameSize uint32) ([]FrameLossPoint, 
 			LossPct:        float64(results[i].loss_pct),
 			SentRatePct:    float64(results[i].sent_rate_pct),
 			HostLossPct:    float64(results[i].host_loss_pct),
+			SentShort:      bool(results[i].sent_short),
 		}
 	}
 

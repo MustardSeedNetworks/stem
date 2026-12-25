@@ -33,6 +33,8 @@ func everyFailure() []i18n.Failure {
 		i18n.OverRate(100),
 		i18n.OverLink(2500),
 		i18n.OverTime(2.5),
+		i18n.OverBroadcastTrial(180, 2),
+		i18n.OverBroadcastWarmup(181),
 		i18n.OverStreams(8),
 		i18n.OverWindow(false, 212992, 4194304),
 		i18n.OverWindow(true, 212992, 4194304),

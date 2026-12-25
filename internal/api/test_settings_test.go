@@ -19,6 +19,8 @@ func TestTestSettingsRefuseWhatATestCannotHonor(t *testing.T) {
 		{"Y.1564 CBS", "y1564_perf", `{"y1564":{"cir":10,"cbs":12}}`, "cbs"},
 		{"MEF EBS", "mef", `{"y1564":{"cir":10,"ebs":12}}`, "ebs"},
 		{"TSN loss limit above 100", "tsn_latency", `{"tsn":{"maxLossPct":100.1}}`, "maxLossPct"},
+		{"broadcast trial too long", "rfc2889_broadcast", `{"rfc2889":{"duration":181,"warmup":2}}`, "duration"},
+		{"broadcast warm-up too long", "rfc2889_broadcast", `{"rfc2889":{"duration":1,"warmup":182}}`, "warmup"},
 		{
 			"path direction", "pathcheck_throughput",
 			`{"pathCheck":{"maxRTTMs":9,"mode":1}}`, "mode",

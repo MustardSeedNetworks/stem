@@ -73,6 +73,7 @@ func (c *Context) RunSystemRecoveryTest(trials uint32) (*RecoveryResultCLI, erro
 		FramesReceived:   uint64(r.frames_returned),
 		HostDrops:        uint64(r.host_drops),
 		GeneratorLimited: bool(r.generator_limited),
+		Paused:           bool(r.paused),
 		Method:           methodRecovery,
 	}, nil
 }

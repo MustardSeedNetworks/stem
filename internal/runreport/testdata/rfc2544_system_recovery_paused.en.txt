@@ -1,0 +1,61 @@
+# Network test report
+[inconclusive] INCONCLUSIVE | RFC 2544 system recovery: This computer was too slow: it stopped sending while the device recovered, so the recovery time was not measured. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+
+## Summary
+
+
+Test | Main figure | Result
+RFC 2544 system recovery | – | INCONCLUSIVE
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Link speed: 1000 Mbps, reported by the driver
+Packet path: AF_XDP
+Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+The far end's link speed was not checked.
+
+## RFC 2544 system recovery
+[inconclusive] INCONCLUSIVE | This computer was too slow: it stopped sending while the device recovered, so the recovery time was not measured. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+Method: One unbroken stream: 110 % of the measured throughput, or line rate if that is lower, for 60 seconds, then half of that rate.
+Pass or fail: None. RFC 2544 sets no limit. If the computer running Stem paused while the device recovered, the trial runs once more. If that happens again, the result says so and gives no time.
+Standard: RFC 2544 section 26.5.
+Trials: Stem's default
+
+
+Frame size | Throughput, % | Overload, % | Reduced, % | Mean, ms | Min., ms | Max., ms | Good to, ms
+1518 bytes | 80.00 | 88.00 | 44.00 | None found | None found | None found | 15.01
+
+A recovery may have taken longer than it reads by up to the time in the last column.
+
+Where no time is given, this computer was too slow: it stopped sending while the device recovered.
+
+## What these tests do not show
+RFC 2544 system recovery: Not meaningful for a device that forwards line rate: one port cannot overload it, and the result says so.
+
+UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
+
+## Signature
+Signed by: The computer that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): 86e07be1abfbeff2878957eb1f56fca55030f938547b94f67737120e44e512c9
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the computer that holds the run record | Page 1 of 2

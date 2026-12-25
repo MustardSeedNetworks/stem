@@ -71,6 +71,10 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 			modtypes.VerdictInconclusive, "recovered within 4.2 ms",
 		},
 		{
+			"recovery, paused in it", recovery(func(r *RecoveryResultCLI) { r.Paused, r.RecoveryMaxMs = true, 0 }),
+			modtypes.VerdictInconclusive, "this computer was too slow: it stopped sending while the device recovered",
+		},
+		{
 			"recovery, still losing", recovery(func(r *RecoveryResultCLI) { r.Unrecovered = 2 }),
 			modtypes.VerdictInconclusive, "still losing frames 60 seconds after the rate dropped: 2 of 3",
 		},

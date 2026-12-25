@@ -292,6 +292,7 @@ func mefPerf() *dp.MEFPerfResult {
 func latency(load float64) dp.LatencyResultCLI {
 	return dp.LatencyResultCLI{
 		FrameSize: 1518, AvgFrameSize: 1518, LoadPct: load, OfferedRatePct: load * 0.98,
+		SentPct: load * 0.98, HostMeanNs: 2100, HostMaxNs: 40300,
 		Latency: dp.LatencyStats{
 			Count: 487000, MinNs: 18200, AvgNs: 24610, MaxNs: 91800, MeanDeviationNs: 1350,
 			P50Ns: 24100, P95Ns: 29900, P99Ns: 38400, P999Ns: 61200, PercentileErrorPct: percentileErrorPct,
@@ -358,7 +359,14 @@ func fixtures() map[string][]measured {
 					FramesRx:   4387499,
 					LossPct:    0.0000228,
 				},
-				{FrameSize: 1518, OfferedPct: 80, SentPct: 80, FramesTx: 3900000, FramesRx: 3900000},
+				{
+					FrameSize:  1518,
+					OfferedPct: 80,
+					SentPct:    79.95,
+					SentShort:  true,
+					FramesTx:   3897562,
+					FramesRx:   3897562,
+				},
 			})},
 		}},
 		"rfc2544_back_to_back": {{
@@ -384,6 +392,22 @@ func fixtures() map[string][]measured {
 				Trials:          3,
 				FramesSent:      19300000,
 				FramesReceived:  18100000,
+			})},
+		}},
+		"rfc2544_system_recovery_paused": {{
+			testType: "rfc2544_system_recovery", config: rfc2544(1518),
+			sizes: []sized{size(1518, &dp.RecoveryResultCLI{
+				FrameSize:       1518,
+				ThroughputPct:   80,
+				OverloadRatePct: 88,
+				ReducedRatePct:  44,
+				OverloadSec:     60,
+				WatchSec:        60,
+				ResolutionMs:    15.01,
+				Trials:          1,
+				FramesSent:      6400000,
+				FramesReceived:  6000000,
+				Paused:          true,
 			})},
 		}},
 		"rfc2544_reset": {{

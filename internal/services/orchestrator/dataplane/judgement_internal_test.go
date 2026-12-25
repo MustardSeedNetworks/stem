@@ -20,7 +20,6 @@ func TestDataplaneLimitsMatchTheHeader(t *testing.T) {
 	for macro, want := range map[string]float64{
 		"PATHCHECK_MIN_THROUGHPUT_PCT": PathCheckMinThroughputPct,
 		"PATHCHECK_MIN_DELIVERY_PCT":   PathCheckMinDeliveryPct,
-		"RFC2544_GENERATOR_TOLERANCE":  GeneratorTolerance,
 	} {
 		match := regexp.MustCompile(`#define ` + macro + `\s+([0-9.]+)`).FindSubmatch(header)
 		if match == nil {

@@ -225,7 +225,8 @@ static inline void latency_record(latency_recorder_t *rec, uint64_t tx_ns, uint6
  * Trial Execution (shared by all test implementations)
  * ============================================================================ */
 
-/* What this computer can have added to a delay by reading replies late. */
+/* What this computer can have added to a delay: by frames that stood at its card, and by
+ * reading replies late. */
 typedef struct {
     double stall_ms; /* The longest time that nothing was read */
     double most_ms;  /* To any one reply */
@@ -246,7 +247,8 @@ typedef struct {
                                   full line whose card does not say what it has sent */
     latency_stats_t latency;
     /* What this computer may have added to the figures itself (host_explains). */
-    uint64_t     host_frames; /* Sent ahead of the rate, or dropped by its own socket */
+    uint64_t     host_frames;     /* Sent ahead of the rate, or dropped by its own socket */
+    uint64_t     frames_not_sent; /* Due, and neither sent nor lost */
     host_delay_t host_delay;
 } trial_result_t;
 
@@ -361,6 +363,8 @@ typedef struct {
     uint64_t changed_ns;          /* When the second rate began */
     uint64_t longest_send_gap_ns; /* Between sends, since then if it changed */
     uint64_t host_drops;        /* Lost in the test master's own socket, since then if it changed */
+    double   card_wait_ns;      /* The longest that frames stood at the card at the last rate */
+    uint64_t gave_up_ns;        /* When this computer first left frames out after the change */
     double   first_offered_pct; /* Of the line, before the rate changed; 0 if it did not */
     bool     first_rate_short;  /* The test master could not offer the first rate */
     outage_t outage;
@@ -499,6 +503,22 @@ static inline bool trial_spoiled(const trial_result_t *trial, double limit_pct)
                          host_loss_pct(trial->host_frames, trial->packets_sent));
 }
 
+/* Whether this computer left out more of a trial than two clocks can differ by. */
+static inline bool trial_short(const trial_result_t *trial)
+{
+    return (double)trial->frames_not_sent >
+           RFC2544_CLOCK_TOLERANCE * (double)(trial->packets_sent + trial->frames_not_sent);
+}
+
+/* Whether to run a loss-free trial once more because this computer paused in it. One that
+ * it cannot send at all would only fall as short again. */
+static inline bool trial_paused(const trial_result_t *trial, double acceptable_loss_pct)
+{
+    return trial->loss_pct <= acceptable_loss_pct && trial_short(trial) &&
+           (double)trial->frames_not_sent <=
+               RFC2544_GENERATOR_TOLERANCE * (double)(trial->packets_sent + trial->frames_not_sent);
+}
+
 /* The times between polls for replies. A frame may wait between its stamp and its
  * sending, and its reply for a poll, so these bound what this computer can have added
  * to a delay. */
@@ -548,7 +568,15 @@ static inline void note_poll(uint64_t now_ns, poll_gaps_t *gaps)
     gaps->last_ns = now_ns;
 }
 
-static inline host_delay_t host_delay(const poll_gaps_t *gaps)
+/* How long frames stood at the card, in each stretch of time as short as the shortest wait
+ * in it: a card tells late what it has sent, so a single look can show too much. */
+typedef struct {
+    double most_ns;
+    double mean_ns;
+    double least_ns;
+} standing_wait_t;
+
+static inline host_delay_t host_delay(const poll_gaps_t *gaps, const standing_wait_t *card)
 {
     const double sending_ns =
         gaps->frames_sent > 0 ? gaps->sending_ns / (double)gaps->frames_sent : 0.0;
@@ -558,17 +586,22 @@ static inline host_delay_t host_delay(const poll_gaps_t *gaps)
      * left and before it was read. */
     return (host_delay_t){
         .stall_ms = (double)gaps->longest_ns / 1e6,
-        .most_ms  = (double)(gaps->longest_ns + gaps->second_ns) / 1e6,
-        .mean_ms  = (sending_ns + reading_ns) / 1e6,
-        .least_ms = (double)(gaps->shortest_sending_ns + gaps->shortest_ns) / 1e6,
+        .most_ms  = ((double)(gaps->longest_ns + gaps->second_ns) + card->most_ns) / 1e6,
+        .mean_ms  = (sending_ns + reading_ns + card->mean_ns) / 1e6,
+        .least_ms =
+            ((double)(gaps->shortest_sending_ns + gaps->shortest_ns) + card->least_ns) / 1e6,
     };
 }
 
+/* How close the search for the longest burst comes to it. */
+#define BURST_SEARCH_SHARE 0.01
+
 /* The next send slots of a paced stream, and the frames for them */
 struct pacing_ctx;
-uint32_t claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
-                     uint64_t *tx_ns);
-int      send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
-                    packet_t *pkts, uint32_t count);
+uint32_t     claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
+                         uint64_t *tx_ns);
+host_delay_t stream_host_delay(const poll_gaps_t *gaps, const struct pacing_ctx *pacer);
+int          send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
+                        packet_t *pkts, uint32_t count);
 
 #endif /* RFC2544_INTERNAL_H */

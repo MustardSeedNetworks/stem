@@ -234,13 +234,34 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 	}
 }
 
-// BroadcastTestTime is the longest a broadcast test of one frame size can take: a
-// search that halves the load to within 1 %, a trial at line rate, and the
-// latency frames.
+const (
+	// broadcastTrials halve the load to within 1 % and send once at line rate.
+	broadcastTrials = 9
+	// broadcastRepeats is SPOILED_REPEATS_PER_SEARCH in the engine.
+	broadcastRepeats = 10
+
+	broadcastSettle  = 5 * time.Second
+	broadcastLatency = 30 * time.Second
+)
+
+// BroadcastTestTime is the longest a broadcast test of one frame size can take: its
+// trials, every one that can run again, and the latency frames. The session with the
+// reflector ends with it.
 func BroadcastTestTime(cfg *modtypes.TestConfig) time.Duration {
-	const trials, settleSec, latencySec = 9, 5, 30
+	duration, warmup := BroadcastTrial(cfg)
+	return (broadcastTrials+broadcastRepeats)*(duration+warmup+broadcastSettle) + broadcastLatency
+}
+
+// BroadcastTrial is how long each trial of a broadcast test measures, and its warm-up.
+func BroadcastTrial(cfg *modtypes.TestConfig) (time.Duration, time.Duration) {
 	c := buildRFC2889Config(cfg)
-	return time.Duration(trials*(c.DurationSec+c.WarmupSec+settleSec)+latencySec) * time.Second
+	return time.Duration(c.DurationSec) * time.Second, time.Duration(c.WarmupSec) * time.Second
+}
+
+// LongestBroadcastTrial is the most whole seconds that a trial and its warm-up can take
+// together in a session of the given length.
+func LongestBroadcastTrial(session time.Duration) time.Duration {
+	return ((session-broadcastLatency)/(broadcastTrials+broadcastRepeats) - broadcastSettle).Truncate(time.Second)
 }
 
 // tcpCriteria are the limits the operator gave: RFC 6349 has none of its own.

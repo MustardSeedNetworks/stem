@@ -16,10 +16,9 @@
 #include "rfc2544.h"
 #include "rfc2544_internal.h"
 
-#define BURST_LONGEST_SEC       2    /* Section 26.4: a trial is at least 2 s long */
-#define BURST_TRIES             4    /* Before a gap in the burst is the test master's limit */
-#define BURST_SEARCH_SHARE      0.01 /* Stop when the search is this close */
-#define RECOVERY_OVERLOAD_SEC   60   /* At least this long (section 26.5) */
+#define BURST_LONGEST_SEC       2  /* Section 26.4: a trial is at least 2 s long */
+#define BURST_TRIES             4  /* Before a gap in the burst is the test master's limit */
+#define RECOVERY_OVERLOAD_SEC   60 /* At least this long (section 26.5) */
 #define RECOVERY_OVERLOAD_SHARE 1.1
 #define RECOVERY_REDUCED_SHARE  0.5
 #define RESET_WAIT_SEC          300 /* How long to wait for the operator's reset */
@@ -204,6 +203,14 @@ static int find_throughput(rfc2544_ctx_t *ctx, uint32_t frame_size, double *thro
     return 0;
 }
 
+/* Whether this computer stood still before the device had recovered, which hides when it
+ * did. A device that never recovered is reported as that. */
+static bool paused_in_recovery(const stream_outcome_t *seen)
+{
+    return seen->outage.unreturned == 0 && seen->gave_up_ns != 0 &&
+           seen->gave_up_ns <= seen->outage.last_lost_tx_ns;
+}
+
 int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t trials,
                                  recovery_result_t *result)
 {
@@ -238,6 +245,12 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32
     for (uint32_t i = 0; i < trials && !ctx->cancel_requested; i++) {
         stream_outcome_t seen;
         ret = run_outage_stream(ctx, frame_size, &plan, &seen);
+        if (ret == 0 && paused_in_recovery(&seen) && !ctx->cancel_requested) {
+            rfc2544_log(LOG_WARN, "This computer paused in recovery %u; running it again", i + 1);
+            result->frames_sent += seen.frames_sent;
+            result->frames_returned += seen.frames_returned;
+            ret = run_outage_stream(ctx, frame_size, &plan, &seen);
+        }
         if (ret < 0) {
             return ret;
         }
@@ -249,7 +262,7 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32
         result->frames_returned += seen.frames_returned;
         result->host_drops += seen.host_drops;
         result->generator_limited = result->generator_limited || seen.first_rate_short;
-        const double gap_ms       = seen.longest_send_gap_ns / 1e6;
+        const double gap_ms       = (seen.longest_send_gap_ns + seen.card_wait_ns) / 1e6;
         result->resolution_ms     = gap_ms > result->resolution_ms ? gap_ms : result->resolution_ms;
         if (seen.outage.unreturned > 0) {
             result->unrecovered++;
@@ -257,7 +270,14 @@ int rfc2544_system_recovery_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32
         }
 
         /* From the instant the rate dropped to the last frame lost after it. */
-        const uint64_t last      = seen.outage.last_lost_tx_ns;
+        const uint64_t last = seen.outage.last_lost_tx_ns;
+        if (paused_in_recovery(&seen)) {
+            result->paused           = true;
+            result->recovery_time_ms = 0;
+            result->recovery_min_ms  = 0;
+            result->recovery_max_ms  = 0;
+            return 0;
+        }
         const double   ms        = last > seen.changed_ns ? (last - seen.changed_ns) / 1e6 : 0.0;
         const uint32_t recovered = result->trials - result->unrecovered;
         const bool     shortest  = recovered == 1 || ms < result->recovery_min_ms;
@@ -306,7 +326,7 @@ int rfc2544_reset_test(rfc2544_ctx_t *ctx, uint32_t frame_size, reset_result_t *
     result->host_drops        = seen.host_drops;
     result->generator_limited = seen.first_rate_short;
     result->longest_gap_ms    = seen.outage.longest_ns / 1e6;
-    result->resolution_ms     = seen.longest_send_gap_ns / 1e6;
+    result->resolution_ms     = (seen.longest_send_gap_ns + seen.card_wait_ns) / 1e6;
     result->resumed           = seen.outage.unreturned == 0;
     result->reset_seen        = seen.outage.longest_ns >= OUTAGE_MIN_NS || !result->resumed;
 

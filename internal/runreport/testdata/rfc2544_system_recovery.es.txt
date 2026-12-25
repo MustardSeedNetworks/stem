@@ -31,7 +31,7 @@ No se comprobó la velocidad del enlace en el extremo remoto.
 ## Recuperación del sistema RFC 2544
 [inconclusive] SIN VEREDICTO | Medido, sin criterios de aceptación con los que evaluarlo.
 Método: Un flujo ininterrumpido: el 110 % del throughput medido, o la tasa de línea si es menor, durante 60 segundos, y después la mitad de esa tasa.
-Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem hizo una pausa mientras el dispositivo se recuperaba, el ensayo se repite una vez. Si vuelve a ocurrir, el resultado lo dice y no da ningún tiempo.
 Norma: RFC 2544, sección 26.5.
 Ensayos: 3
 
@@ -51,7 +51,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 20f2eedceb6431af174e134e253388acf617e05726aeb0a3df4e6242002ae666
+Registro de la ejecución (SHA-256): 19690304bc0242776a56b2d91539df5714a20553a8f673f1615898604a2c3caa
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

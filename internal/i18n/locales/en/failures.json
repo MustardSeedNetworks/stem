@@ -103,6 +103,14 @@
     "message": "This test could take longer than the {{limit, number(useGrouping: false)}} minutes the reflector allows.",
     "hint": "Choose a shorter duration."
   },
+  "broadcast_too_long": {
+    "message": "The broadcast test allows at most {{limit, number(useGrouping: false)}} s per trial with a warm-up of {{warmup, number(useGrouping: false)}} s.",
+    "hint": "Set the duration to {{limit, number(useGrouping: false)}} s or less. The test may run trials again, and all of them must fit into one hour."
+  },
+  "broadcast_warmup": {
+    "message": "The broadcast test allows a warm-up of at most {{limit, number(useGrouping: false)}} s.",
+    "hint": "Shorten the warm-up. It comes before every trial, and all trials must fit into one hour."
+  },
   "refused_streams": {
     "message": "This test uses more streams than the {{limit, number(useGrouping: false)}} the reflector allows.",
     "hint": "Choose fewer streams."

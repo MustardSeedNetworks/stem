@@ -1,0 +1,61 @@
+# Informe de prueba de red
+[inconclusive] SIN VEREDICTO | Recuperación del sistema RFC 2544: Este equipo fue demasiado lento: interrumpió el envío mientras el dispositivo se recuperaba, por lo que no se midió el tiempo de recuperación. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Recuperación del sistema RFC 2544 | – | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Velocidad del enlace: 1000 Mbps, según el controlador
+Ruta de paquetes: AF_XDP
+Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+No se comprobó la velocidad del enlace en el extremo remoto.
+
+## Recuperación del sistema RFC 2544
+[inconclusive] SIN VEREDICTO | Este equipo fue demasiado lento: interrumpió el envío mientras el dispositivo se recuperaba, por lo que no se midió el tiempo de recuperación. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
+Método: Un flujo ininterrumpido: el 110 % del throughput medido, o la tasa de línea si es menor, durante 60 segundos, y después la mitad de esa tasa.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem hizo una pausa mientras el dispositivo se recuperaba, el ensayo se repite una vez. Si vuelve a ocurrir, el resultado lo dice y no da ningún tiempo.
+Norma: RFC 2544, sección 26.5.
+Ensayos: Valor predeterminado de Stem
+
+
+Tamaño de trama | Throughput, % | Sobrecarga, % | Reducida, % | Media, ms | Mín., ms | Máx., ms | Precisión, ms
+1518 bytes | 80,00 | 88,00 | 44,00 | No hallado | No hallado | No hallado | 15,01
+
+Una recuperación puede haber durado más de lo indicado, hasta el tiempo de la última columna.
+
+Donde no se indica un tiempo, este equipo fue demasiado lento: dejó de enviar mientras el dispositivo se recuperaba.
+
+## Lo que estas pruebas no demuestran
+Recuperación del sistema RFC 2544: No es significativa para un dispositivo que reenvía a la tasa de línea: un solo puerto no puede sobrecargarlo, y el resultado lo dice.
+
+UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta.
+
+## Firma
+Firmado por: El equipo que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): 86e07be1abfbeff2878957eb1f56fca55030f938547b94f67737120e44e512c9
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el equipo que guarda el registro de la ejecución | Página 1 de 2

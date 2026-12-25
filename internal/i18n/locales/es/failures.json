@@ -103,6 +103,14 @@
     "message": "Esta prueba podría durar más de los {{limit, number(useGrouping: false)}} minutos que permite el reflector.",
     "hint": "Elija una duración más corta."
   },
+  "broadcast_too_long": {
+    "message": "La prueba de difusión permite como máximo {{limit, number(useGrouping: false)}} s por ensayo con un calentamiento de {{warmup, number(useGrouping: false)}} s.",
+    "hint": "Reduzca la duración a {{limit, number(useGrouping: false)}} s o menos. La prueba puede repetir ensayos, y todos deben caber en una hora."
+  },
+  "broadcast_warmup": {
+    "message": "La prueba de difusión permite un calentamiento máximo de {{limit, number(useGrouping: false)}} s.",
+    "hint": "Acorte el calentamiento. Precede a cada ensayo y todos los ensayos deben caber en una hora."
+  },
   "refused_streams": {
     "message": "Esta prueba usa más flujos de los {{limit, number(useGrouping: false)}} que permite el reflector.",
     "hint": "Elija menos flujos."
