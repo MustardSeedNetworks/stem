@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -194,10 +195,17 @@ func (e judgingExecutor) Execute(testType string, _ *modtypes.TestConfig) (*modt
 	return &modtypes.Result{
 		TestType: testType,
 		Verdict:  e.judgement.Verdict,
-		Reason:   e.judgement.Reason,
+		Reason:   reasonOf(e.judgement),
 		Criteria: modtypes.Criteria{"maxLatencyNs": 1000000},
 		Data:     map[string]any{"maxRateMbps": 985.25},
 	}, nil
+}
+
+func reasonOf(j modtypes.Judgement) string {
+	if j.Verdict == modtypes.VerdictPass {
+		return ""
+	}
+	return j.Reason.String()
 }
 
 // A script reads the exit status, the JSON or the CSV. All three carry the
@@ -209,9 +217,9 @@ func TestEveryCLISurfaceCarriesTheVerdict(t *testing.T) {
 		status    string
 	}{
 		{modtypes.Pass(), exitOK, "passed"},
-		{modtypes.Fail("too slow"), exitError, "failed"},
-		{modtypes.NotMeasured("no frames"), exitError, "failed"},
-		{modtypes.Inconclusive("no criteria"), runInconclusive, "inconclusive"},
+		{modtypes.Fail(i18n.ServiceMissed.Why()), exitError, "failed"},
+		{modtypes.NotMeasured(i18n.NothingReturned.Why()), exitError, "failed"},
+		{modtypes.Inconclusive(i18n.LimitNotJudged.Why()), runInconclusive, "inconclusive"},
 	} {
 		t.Run(string(tc.judgement.Verdict), func(t *testing.T) {
 			_, iface := realDaemonClient(t, judgingExecutor{tc.judgement})
@@ -240,7 +248,9 @@ func TestEveryCLISurfaceCarriesTheVerdict(t *testing.T) {
 					result.Verdict, result.Steps[0].Status, tc.judgement.Verdict, tc.status)
 			}
 
-			want := "criteria.maxLatencyNs,linkSpeedMbps,linkSpeedSource,maxRateMbps,reason,status,testType,verdict\n1000000,1000,reported,985.25," + tc.judgement.Reason + "," +
+			want := "criteria.maxLatencyNs,linkSpeedMbps,linkSpeedSource,maxRateMbps,reason,status,testType,verdict\n1000000,1000,reported,985.25," + reasonOf(
+				tc.judgement,
+			) + "," +
 				tc.status + ",tsn_latency," + string(
 				tc.judgement.Verdict,
 			)

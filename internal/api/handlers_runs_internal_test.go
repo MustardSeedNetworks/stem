@@ -47,7 +47,7 @@ func TestShutdownRecordsTheRunInFlight(t *testing.T) {
 		t.Fatal(err)
 	}
 	step, _ := s.startPlanStep(runID, 0)
-	s.finishPlanStep(runID, 0, stepResponse(step, modtypes.VerdictPass, "", nil), nil)
+	s.finishPlanStep(runID, 0, stepResponse(step, &modtypes.Result{Verdict: modtypes.VerdictPass}), nil)
 	s.startPlanStep(runID, 1)
 	if err = s.Shutdown(); err != nil {
 		t.Fatal(err)

@@ -97,8 +97,8 @@ func TestACampaignWaitsForTheLinkThatStemRestarts(t *testing.T) {
 			if early != (tc.reason != "") {
 				t.Fatalf("%s: error %v", name, err)
 			}
-			if early && (ended.status != campaign.Interrupted || !strings.Contains(ended.reason, tc.reason)) {
-				t.Errorf("%s: %s, %q, want %q", name, ended.status, ended.reason, tc.reason)
+			if early && (ended.status != campaign.Interrupted || !strings.Contains(ended.end.message, tc.reason)) {
+				t.Errorf("%s: %s, %q, want %q", name, ended.status, ended.end.message, tc.reason)
 			}
 		})
 	}

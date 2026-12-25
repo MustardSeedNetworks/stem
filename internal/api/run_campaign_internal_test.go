@@ -23,7 +23,7 @@ func campaignServer(t *testing.T) (*Server, TestStartRequest) {
 	s := newTestServer(t)
 	// Before the test's directory goes: a run still going would be saved into it.
 	t.Cleanup(func() {
-		s.stopRun("the test is over", func(runOrigin) bool { return true })
+		s.stopRun(runEnd{message: "the test is over"}, func(runOrigin) bool { return true })
 		s.runWrites.Wait()
 	})
 	s.UseDataplaneAvailabilityForTest(func() (bool, string) { return true, "" })
@@ -69,7 +69,7 @@ func TestACampaignKeepsTheRunsForItself(t *testing.T) {
 		if startErr != nil {
 			t.Fatalf("the campaign's own run: %v", startErr)
 		}
-		if !s.stopRun("next", func(runOrigin) bool { return true }) {
+		if !s.stopRun(runEnd{message: "next"}, func(runOrigin) bool { return true }) {
 			t.Fatal("there was no run to stop")
 		}
 		if _, waitErr := s.awaitRun(t.Context(), started.SuiteID); waitErr != nil {
@@ -117,7 +117,7 @@ func TestAwaitRun(t *testing.T) {
 		}
 		waiting <- waitErr
 	}()
-	s.stopRun("the test stops it", func(runOrigin) bool { return true })
+	s.stopRun(runEnd{message: "the test stops it"}, func(runOrigin) bool { return true })
 	if err = <-waiting; err != nil {
 		t.Error(err)
 	}
@@ -138,7 +138,7 @@ func TestAProbeIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.stopRun("enough", func(runOrigin) bool { return true })
+	s.stopRun(runEnd{message: "enough"}, func(runOrigin) bool { return true })
 	record, err := s.awaitRun(t.Context(), started.SuiteID)
 	if err != nil || record.ID != started.SuiteID || record.Status != statusCancelled {
 		t.Errorf("awaitRun = %+v, %v; want the record of the probe", record.Run, err)

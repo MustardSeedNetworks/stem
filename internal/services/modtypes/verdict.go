@@ -2,7 +2,11 @@
 
 package modtypes
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
+)
 
 // Verdict is what a finished test concluded. The zero value is not a verdict:
 // a result that carries it is reported as an error, never as a pass.
@@ -24,11 +28,10 @@ const (
 	VerdictNotJudged Verdict = "notJudged"
 )
 
-// Judgement is a verdict and, unless it is a pass, the reason for it in words
-// an operator can read.
+// Judgement is a verdict and, unless it is a pass, the reason for it.
 type Judgement struct {
 	Verdict Verdict
-	Reason  string
+	Reason  i18n.Why
 }
 
 // Judged is a measurement that can say whether it passed. Executors hand every
@@ -42,15 +45,15 @@ type Judged interface {
 func Pass() Judgement { return Judgement{Verdict: VerdictPass} }
 
 // Fail judges a measurement that missed its acceptance criteria.
-func Fail(reason string) Judgement { return Judgement{Verdict: VerdictFail, Reason: reason} }
+func Fail(reason i18n.Why) Judgement { return Judgement{Verdict: VerdictFail, Reason: reason} }
 
 // Inconclusive judges a measurement nothing can be concluded from.
-func Inconclusive(reason string) Judgement {
+func Inconclusive(reason i18n.Why) Judgement {
 	return Judgement{Verdict: VerdictInconclusive, Reason: reason}
 }
 
 // NotMeasured judges a run that produced no measurement.
-func NotMeasured(reason string) Judgement {
+func NotMeasured(reason i18n.Why) Judgement {
 	return Judgement{Verdict: VerdictError, Reason: reason}
 }
 
@@ -62,13 +65,16 @@ type Criteria map[string]float64
 // own measurement gives. criteria is nil for a test that has none.
 func NewResult(testType, module string, criteria Criteria, data Judged) *Result {
 	judgement := data.Judge()
-	return &Result{
-		TestType:   testType,
-		ModuleName: module,
-		Verdict:    judgement.Verdict,
-		Reason:     judgement.Reason,
-		Criteria:   criteria,
-		Data:       data,
+	result := &Result{TestType: testType, ModuleName: module, Criteria: criteria, Data: data}
+	result.judged(judgement)
+	return result
+}
+
+// judged gives the result a verdict, with its reason unless it is a pass.
+func (r *Result) judged(as Judgement) {
+	r.Verdict, r.Reason, r.Why = as.Verdict, "", nil
+	if as.Verdict != VerdictPass {
+		r.Reason, r.Why = as.Reason.String(), &as.Reason
 	}
 }
 

@@ -208,3 +208,8 @@ common:link.limit.
 # code the daemon sends: t(`failures:${code}.message`). internal/i18n/failures_test.go
 # holds the file to the daemon's closed list of codes.
 failures:
+
+# reasons.json/* — why a test gave no pass or a run ended early, looked up by the code the
+# daemon sends: t(`reasons:${why.code}`). internal/i18n/reasons_test.go holds the file to
+# the daemon's closed list of codes.
+reasons:

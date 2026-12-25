@@ -8,6 +8,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/sse"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 )
@@ -197,7 +198,7 @@ func (s *Server) teardownForModeSwitch() {
 		s.currentTest = ""
 		s.currentRunID = ""
 		s.currentModule = ""
-		s.cancelRunPlanLocked("Run plan cancelled by role change")
+		s.cancelRunPlanLocked(endedBy(i18n.RunRoleChanged))
 	}
 	if exec != nil {
 		s.reflectorExec = nil

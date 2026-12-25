@@ -165,6 +165,7 @@ export interface TestResultResponse {
   error?: string;
   message?: string;
   failure?: Failure;
+  why?: Why;
   criteria?: Criteria;
   data?: unknown;
   vlan?: TagResult;
@@ -181,6 +182,12 @@ export interface TestResultResponse {
   linkFell?: boolean;
   farEndUnchecked?: boolean;
   deviceProven?: boolean;
+}
+export interface Why {
+  code: string;
+  values?: {};
+  frameSize?: number;
+  mix?: string;
 }
 export interface Criteria {
   [k: string]: number;

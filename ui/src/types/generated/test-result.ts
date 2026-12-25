@@ -16,6 +16,7 @@ export interface TestResultResponse {
   error?: string;
   message?: string;
   failure?: Failure;
+  why?: Why;
   criteria?: Criteria;
   data?: unknown;
   vlan?: TagResult;
@@ -36,6 +37,12 @@ export interface TestResultResponse {
 export interface Failure {
   code: string;
   values?: {};
+}
+export interface Why {
+  code: string;
+  values?: {};
+  frameSize?: number;
+  mix?: string;
 }
 export interface Criteria {
   [k: string]: number;
@@ -197,6 +204,7 @@ export interface TestResultResponse1 {
   error?: string;
   message?: string;
   failure?: Failure;
+  why?: Why;
   criteria?: Criteria;
   data?: unknown;
   vlan?: TagResult;

@@ -4,8 +4,9 @@ package modtypes
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
+
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 )
 
 // MaxDSCP is the highest DSCP value.
@@ -90,15 +91,15 @@ func changeMark(compared, changed uint64, keptByFarEnd bool) Mark {
 }
 
 // lowerVerdict takes a pass away for a limit that was not kept or not judged.
-func (r *Result) lowerVerdict(limit Mark, reason string) {
+func (r *Result) lowerVerdict(limit Mark, reason i18n.Why) {
 	switch limit.State {
 	case NotMet:
 		if r.Verdict != VerdictError && r.Verdict != VerdictFail {
-			r.Verdict, r.Reason = VerdictFail, reason
+			r.judged(Fail(reason))
 		}
 	case NotJudged:
 		if r.Verdict == VerdictPass {
-			r.Verdict, r.Reason = VerdictInconclusive, reason
+			r.judged(Inconclusive(reason))
 		}
 	case Met:
 	}
@@ -147,18 +148,14 @@ func sortByFrames(counts []DSCPCount) {
 	})
 }
 
-// change says what happened to the value, in words an operator can read.
-func (d *DSCPResult) change() string {
+// change is what happened to the value, if anything did.
+func (d *DSCPResult) change() i18n.Why {
 	switch {
 	case d.Compared == 0:
-		return "no frame came back whose DSCP value could be compared"
+		return i18n.NoDSCPCompared.Why()
 	case len(d.CameBack) == 0:
-		return ""
-	case len(d.CameBack) == 1:
-		return fmt.Sprintf("%d of %d frames sent with DSCP %d came back with %d",
-			d.Changed, d.Compared, d.Sent, d.CameBack[0].Value)
+		return i18n.Why{}
 	default:
-		return fmt.Sprintf("%d of %d frames sent with DSCP %d came back with another value, most often %d",
-			d.Changed, d.Compared, d.Sent, d.CameBack[0].Value)
+		return i18n.DSCPLost(d.Changed, d.Compared, d.Sent, d.CameBack[0].Value, len(d.CameBack) > 1)
 	}
 }

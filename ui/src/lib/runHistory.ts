@@ -6,8 +6,9 @@
 import { authFetch } from '../stores/auth-store';
 import type { TestResult } from '../types/api';
 import type { StoredRun } from '../types/generated/stored-run';
-import type { DSCPResult, Failure, TagResult } from '../types/generated/test-result';
+import type { DSCPResult, Failure, TagResult, Why } from '../types/generated/test-result';
 import { throwIfFailed } from './apiError';
+import { whyOf } from './failureText';
 import type { Verdict } from './verdict';
 
 export const RUNS_ENDPOINT = '/api/v1/runs';
@@ -32,6 +33,7 @@ export interface HistoricalStep {
   reason?: string;
   /** That reason by its code, for one that has one. */
   failure?: Failure;
+  why?: Why;
   /** Nobody asked the reflector how fast its link is. */
   farEndUnchecked?: boolean;
   /** What became of the frames' VLAN tag, if they had one. */
@@ -47,6 +49,8 @@ export interface HistoricalResult extends Omit<StoredRun, 'verdict'> {
   verdict?: Verdict;
   metrics?: Metrics;
   steps?: HistoricalStep[];
+  /** Why it was ended early, by its code. */
+  why?: Why;
 }
 
 export interface RunHistory {
@@ -95,6 +99,7 @@ function stepsOf(result: TestResult): HistoricalStep[] | undefined {
     verdict: step.result?.verdict,
     reason: step.error || step.result?.message,
     failure: step.failure,
+    why: whyOf(step),
     farEndUnchecked: step.result?.farEndUnchecked,
     vlan: step.result?.vlan,
     dscp: step.result?.dscp,
@@ -109,6 +114,7 @@ function toHistorical({ result, verdict, ...run }: RunRecord): HistoricalResult 
     verdict: verdict as Verdict | undefined,
     metrics: metricsOf(result?.data),
     steps: result ? stepsOf(result) : undefined,
+    why: result?.why,
   };
 }
 

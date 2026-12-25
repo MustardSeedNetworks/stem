@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Tasa de pérdida de tramas RFC 2544: Motivo registrado por Stem, en inglés: At 1 of the 3 rates this computer could have caused some of the loss itself, so the device may lose less than is shown there. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | Tasa de pérdida de tramas RFC 2544: A 1 de las 3 tasas este equipo pudo haber causado parte de la pérdida, por lo que el dispositivo puede perder menos de lo que se muestra ahí. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Tasa de pérdida de tramas RFC 2544
-[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: At 1 of the 3 rates this computer could have caused some of the loss itself, so the device may lose less than is shown there. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | A 1 de las 3 tasas este equipo pudo haber causado parte de la pérdida, por lo que el dispositivo puede perder menos de lo que se muestra ahí. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo a cada carga, bajando por escalones desde la tasa de línea.
 Aprobado o fallido: Ninguno. El resultado es una curva.
 Norma: RFC 2544, sección 26.3.
@@ -55,7 +55,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): fa88987e84fab0478d5a3553755a24b35d5ce90188f86404ed43f115f0cfbcce
+Registro de la ejecución (SHA-256): 6d89c8d05ed50ac5e47fc8bf938c3a8bc586178895e1aad4b869b25777cf05c3
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

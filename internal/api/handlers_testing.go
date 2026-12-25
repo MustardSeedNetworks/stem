@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -282,7 +283,7 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 		writeMethodNotAllowed(w, r)
 		return
 	}
-	stopped := s.stopRun("Run plan cancelled", func(runOrigin) bool { return true })
+	stopped := s.stopRun(endedBy(i18n.RunCancelled), func(runOrigin) bool { return true })
 	if !stopped {
 		stopped = s.endWaitingCampaign(r.Context())
 	}
@@ -297,7 +298,7 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 
 // stopRun stops the test or reflector in progress if which accepts where it
 // came from, and reports whether it did. why is what the result of a test says.
-func (s *Server) stopRun(why string, which func(runOrigin) bool) bool {
+func (s *Server) stopRun(why runEnd, which func(runOrigin) bool) bool {
 	s.testRunMu.Lock()
 	defer s.testRunMu.Unlock()
 	s.reflectorMu.Lock()
@@ -357,7 +358,7 @@ func (s *Server) markStoppedLocked() {
 	s.currentRunID = ""
 	if s.runPlan != nil {
 		// Only a shutdown stops a plan here; its finished steps are kept.
-		s.cancelRunPlanLocked("Stem was stopped during this run")
+		s.cancelRunPlanLocked(endedBy(i18n.RunStemStopped))
 		return
 	}
 	if s.testResult != nil {

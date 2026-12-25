@@ -150,5 +150,9 @@
   "address_taken": {
     "message": "The address {{address}} is already in use on the VLAN: {{user}} answered for it.",
     "hint": "Enter an address that nothing uses there, neither another device nor another port of this computer. Some routers answer for every address. Then give this computer a VLAN interface on the port instead, and leave the address out."
+  },
+  "recorded_before": {
+    "message": "This was recorded by Stem {{version}}, before limits were judged this way.",
+    "hint": "Run the test again."
   }
 }

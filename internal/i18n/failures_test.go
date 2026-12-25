@@ -37,6 +37,7 @@ func everyFailure() []i18n.Failure {
 		i18n.AnswersOnPort(4000, 3842),
 		i18n.AnswersOnlyVendor("00:c0:17", "eth1"),
 		i18n.AddressTakenBy("192.0.2.20", "00:c0:17:01:02:03"),
+		i18n.RecordedBy("0.55.0"),
 		i18n.CannotReadSettings("/var/lib/stem/reflector.json", "permission denied"),
 	}
 	for _, plain := range []i18n.Plain{
@@ -51,10 +52,10 @@ func everyFailure() []i18n.Failure {
 	return failures
 }
 
-// declaredCodes are the constants of the package's two code types.
-func declaredCodes(t *testing.T) []string {
+// declaredCodes are the constants in file of the types that kinds names.
+func declaredCodes(t *testing.T, name string, kinds ...string) []string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "failures.go", nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func declaredCodes(t *testing.T) []string {
 		if !ok || len(spec.Values) != 1 {
 			return true
 		}
-		if kind, named := spec.Type.(*ast.Ident); named && (kind.Name == "Code" || kind.Name == "Plain") {
+		if kind, named := spec.Type.(*ast.Ident); named && slices.Contains(kinds, kind.Name) {
 			code, unquoteErr := strconv.Unquote(spec.Values[0].(*ast.BasicLit).Value)
 			if unquoteErr != nil {
 				t.Fatal(unquoteErr)
@@ -79,7 +80,7 @@ func declaredCodes(t *testing.T) []string {
 // A failure that Stem can report has a message and a hint in each language, and both
 // name the values it carries and no others.
 func TestEveryFailureHasItsTexts(t *testing.T) {
-	codes := declaredCodes(t)
+	codes := declaredCodes(t, "failures.go", "Code", "Plain")
 	slices.Sort(codes)
 	var made []string
 	for _, failure := range everyFailure() {
@@ -107,6 +108,15 @@ func TestEveryFailureHasItsTexts(t *testing.T) {
 	}
 }
 
+// namedIn are the values that text names.
+func namedIn(text string) []string {
+	named := map[string]bool{}
+	for _, found := range regexp.MustCompile(`\{\{(\w+)`).FindAllStringSubmatch(text, -1) {
+		named[found[1]] = true
+	}
+	return slices.Sorted(maps.Keys(named))
+}
+
 func checkText(t *testing.T, lang string, failure i18n.Failure, text i18n.Text) {
 	t.Helper()
 	if text.Message == "" || text.Hint == "" {
@@ -115,12 +125,14 @@ func checkText(t *testing.T, lang string, failure i18n.Failure, text i18n.Text) 
 	if strange := report.Unprintable(text.Message + text.Hint); len(strange) > 0 {
 		t.Errorf("%s: the texts of %s have characters that a report cannot print: %q", lang, failure.Code, strange)
 	}
-	named := map[string]bool{}
-	for _, found := range regexp.MustCompile(`\{\{(\w+)`).FindAllStringSubmatch(text.Message+text.Hint, -1) {
-		named[found[1]] = true
-	}
-	want := slices.Sorted(maps.Keys(failure.Values))
-	if got := slices.Sorted(maps.Keys(named)); !slices.Equal(got, want) {
+	if got, want := namedIn(
+		text.Message+text.Hint,
+	), slices.Sorted(
+		maps.Keys(failure.Values),
+	); !slices.Equal(
+		got,
+		want,
+	) {
 		t.Errorf("%s: the texts of %s name %q, and it carries %q", lang, failure.Code, got, want)
 	}
 }

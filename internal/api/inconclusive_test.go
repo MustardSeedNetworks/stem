@@ -119,7 +119,7 @@ func sameEachTime(t *testing.T, record runstore.Record) runstore.Record {
 // The runs of an earlier version keep what they measured and show no verdict of it, in
 // the list and by themselves. What is stored does not change.
 func TestAnOldRunIsNotJudged(t *testing.T) {
-	const why = `recorded by Stem 0.55.0, before limits were judged this way; run the test again`
+	const why = "This was recorded by Stem 0.55.0, before limits were judged this way."
 	const measured = `"flrPct":0.10,"framesTx":9007199254740993`
 	step := func(status, verdict, data string) string {
 		return `{"error":"old reason","testType":"y1564_config","status":"` + status + `","result":{"verdict":"` +

@@ -101,7 +101,6 @@ func (p *page) tcpLimits(m *tcptest.Result) {
 		allowed:  p.criteria["maxBufferDelayPct"],
 	}
 
-	upExplained, downExplained := m.Explained(ratio.allowed)
 	for _, way := range []struct {
 		tcptest.Direction
 
@@ -127,9 +126,9 @@ func (p *page) tcpLimits(m *tcptest.Result) {
 	if len(p.misses) == 0 {
 		return // the verdict gives the reason itself
 	}
-	for _, text := range []string{upExplained, downExplained} {
-		if text != "" {
-			p.note(p.recordedReason(text))
+	for _, why := range m.Explained(ratio.allowed) {
+		if why != nil {
+			p.note(p.reasonFor(nil, said{why: why}))
 		}
 	}
 }

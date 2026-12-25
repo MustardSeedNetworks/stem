@@ -281,7 +281,7 @@ export function HistoryPage(): JSX.Element {
               }
               className="mb-3"
             >
-              {failureText(selected.failure, { message: selected.error }).message}
+              {failureText(selected.failure, { message: selected.error }, selected.why).message}
             </Alert>
           ) : null}
 
@@ -370,7 +370,7 @@ function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
   const moduleLabel = useModuleLabel();
-  const reason = failureText(step.failure, { message: step.reason }).message;
+  const reason = failureText(step.failure, { message: step.reason }, step.why).message;
   return (
     <section className="mt-4 border-t border-hairline pt-3" data-testid="history-step">
       <div className="flex flex-wrap items-center justify-between gap-2">

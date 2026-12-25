@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Throughput RFC 2544: Motivo registrado por Stem, en inglés: The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | Throughput RFC 2544: El dispositivo devolvió todo hasta 1208929 tramas por segundo, lo máximo a lo que este equipo pudo probarlo, por lo que su propio límite es al menos ese y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Throughput RFC 2544
-[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: The device returned everything up to 1208929 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | El dispositivo devolvió todo hasta 1208929 tramas por segundo, lo máximo a lo que este equipo pudo probarlo, por lo que su propio límite es al menos ese y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo por ensayo, a tasas elegidas mediante una búsqueda binaria desde la tasa de línea hacia abajo. Un tamaño de trama, o un IMIX: un flujo de tamaños intercalados.
 Aprobado o fallido: Se aprueba cuando se encontró una tasa, y falla cuando no se encontró ninguna. Queda sin veredicto cuando el equipo no podía enviar más rápido, o cuando pudo causar por sí mismo la pérdida a la tasa siguiente, incluidas las repeticiones: la tasa es entonces una cota inferior.
 Norma: RFC 2544, sección 26.1, que no admite ninguna pérdida.
@@ -53,7 +53,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 168e2150ddad30fd5da4bbc9ad3376168242011c4f7c80b0952d474365df0792
+Registro de la ejecución (SHA-256): 7d1dfa04b873c961864be710a455521c50803e8f5dd9fe1c172ce26179317acd
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

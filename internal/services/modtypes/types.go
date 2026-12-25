@@ -4,7 +4,11 @@
 // This package exists to avoid import cycles between modules and sub-modules.
 package modtypes
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
+)
 
 // Error sentinels for module operations.
 var (
@@ -37,8 +41,10 @@ type Result struct {
 	TestType   string
 	ModuleName string
 	Verdict    Verdict
-	// Reason is why the verdict is not a pass.
+	// Reason is why the verdict is not a pass, in English, and Why the same by its code.
+	// A test that could not run has no Why.
 	Reason string
+	Why    *i18n.Why
 	// Criteria are the limits the verdict was judged against, nil without any.
 	Criteria Criteria
 	// VLAN is what became of the tag on the frames, nil for a test without one.

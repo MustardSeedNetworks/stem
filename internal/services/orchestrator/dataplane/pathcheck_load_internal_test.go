@@ -18,8 +18,8 @@ func TestPathCheckBelowItsTargetDoesNotBlameThePath(t *testing.T) {
 		want      modtypes.Verdict
 		reason    string
 	}{
-		{"every other limit met", true, modtypes.VerdictInconclusive, "sent 40.0 Mbps of the 100.0 Mbps target"},
-		{"too many frames lost", false, modtypes.VerdictFail, reasonCriteriaNotMet},
+		{"every other limit met", true, modtypes.VerdictInconclusive, "sent 40 Mbps of the 100 Mbps target"},
+		{"too many frames lost", false, modtypes.VerdictFail, criteriaNotMet},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			met := modtypes.Mark{State: modtypes.Met}
@@ -38,7 +38,7 @@ func TestPathCheckBelowItsTargetDoesNotBlameThePath(t *testing.T) {
 				},
 			}
 			got := r.Judge()
-			if got.Verdict != tc.want || !strings.Contains(got.Reason, tc.reason) {
+			if got.Verdict != tc.want || !strings.Contains(got.Reason.String(), tc.reason) {
 				t.Errorf("judged %q %q, want %q %q", got.Verdict, got.Reason, tc.want, tc.reason)
 			}
 		})

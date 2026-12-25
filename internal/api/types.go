@@ -362,6 +362,8 @@ type TestResultResponse struct {
 	Error   string        `json:"error,omitempty"`
 	Message string        `json:"message,omitempty"`
 	Failure *i18n.Failure `json:"failure,omitempty"`
+	// Why is Error or Message by its code, where a judgement or the end of the run gave it.
+	Why *i18n.Why `json:"why,omitempty"`
 	// Criteria are the limits a test was judged against, by name; absent for a
 	// test that has none.
 	Criteria modtypes.Criteria `json:"criteria,omitempty"`

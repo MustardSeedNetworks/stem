@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Reinicio RFC 2544: Motivo registrado por Stem, en inglés: The device stopped forwarding and had not resumed when the test ended.
+[inconclusive] SIN VEREDICTO | Reinicio RFC 2544: El dispositivo dejó de reenviar y no lo había reanudado cuando terminó la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Reinicio RFC 2544
-[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: The device stopped forwarding and had not resumed when the test ended.
+[inconclusive] SIN VEREDICTO | El dispositivo dejó de reenviar y no lo había reanudado cuando terminó la prueba.
 Método: Un flujo ininterrumpido al throughput medido, durante cinco minutos como máximo, mientras usted reinicia el dispositivo.
 Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una interrupción de menos de 100 ms se informa, pero no se considera un reinicio.
 Norma: RFC 2544, sección 26.6.
@@ -50,7 +50,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): a03691d747be98cd7873baab4e86855c57ada1ca0b9ac97b91de8af3e6b3020f
+Registro de la ejecución (SHA-256): 61478d2c10292ba1ce54372a2c840882cd2b131ef2d748ed15bb5e3c307b050e
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Reenvío de difusión RFC 2889: Motivo registrado por Stem, en inglés: The device returned everything up to 23496 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | Reenvío de difusión RFC 2889: El dispositivo devolvió todo hasta 23496 tramas por segundo, lo máximo a lo que este equipo pudo probarlo, por lo que su propio límite es al menos ese y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -28,7 +28,7 @@ Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
 
 ## Reenvío de difusión RFC 2889
-[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: The device returned everything up to 23496 frames a second, the most this computer could test it at, so its own limit is at least that and was not found. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | El dispositivo devolvió todo hasta 23496 tramas por segundo, lo máximo a lo que este equipo pudo probarlo, por lo que su propio límite es al menos ese y no se encontró. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Flujos de tramas de difusión hacia el conmutador, a tasas elegidas mediante una búsqueda binaria, después a la tasa de línea, y después diez tramas sueltas separadas 100 ms. Necesita un reflector emparejado, que responde a cada trama de difusión con una trama unicast.
 Aprobado o fallido: Se aprueba cuando se encontró un throughput, y falla cuando no se encontró ninguno. Queda sin veredicto cuando el equipo no podía enviar más rápido, o cuando pudo causar la pérdida por sí mismo. Una ejecución cuya sesión con el reflector termina antes de tiempo no tiene resultado.
 Norma: RFC 2889, sección 5.10, con un puerto receptor.
@@ -63,7 +63,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): e5ce841644e106b0daa7278886743ee90388ff22fe26bc9be8d0a8eaeacbdcc5
+Registro de la ejecución (SHA-256): 282d12b0c2edb24499fb123ce24310b7c5de9c579538a781f5fec5ca1946db82
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

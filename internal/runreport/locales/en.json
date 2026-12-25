@@ -217,7 +217,6 @@
   "reason.allPassed": "Every test in this run passed.",
   "reason.cancelled": "The run ended during this test, so it has no result.",
   "reason.more": "Tests that did not pass and are not listed here: {{count}}. See their sections.",
-  "reason.noCriteria": "Measured, with no acceptance criteria to judge it against.",
   "reason.none": "The run recorded no reason.",
   "reason.phaseNotRun": "This test runs only when the one before it passes.",
   "reason.recorded": "{{reason}}",

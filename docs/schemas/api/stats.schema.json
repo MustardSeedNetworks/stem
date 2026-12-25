@@ -735,6 +735,9 @@
         "failure": {
           "$ref": "#/$defs/Failure"
         },
+        "why": {
+          "$ref": "#/$defs/Why"
+        },
         "criteria": {
           "$ref": "#/$defs/Criteria"
         },
@@ -831,6 +834,27 @@
         "duration",
         "warmup",
         "streamId"
+      ]
+    },
+    "Why": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object"
+        },
+        "frameSize": {
+          "type": "integer"
+        },
+        "mix": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
       ]
     },
     "Y1564TestConfig": {

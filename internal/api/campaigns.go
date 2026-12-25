@@ -45,19 +45,19 @@ const (
 // it.
 type earlyEndError struct {
 	status campaign.Status
-	reason string
+	end    runEnd
 }
 
-func (e *earlyEndError) Error() string { return e.reason }
+func (e *earlyEndError) Error() string { return e.end.message }
 
 var (
-	errCampaignCancelled = &earlyEndError{campaign.Cancelled, "The campaign was cancelled"}
-	errCampaignRunStop   = &earlyEndError{campaign.Cancelled, "The test of this device was stopped"}
-	errCampaignRevoked   = &earlyEndError{campaign.Cancelled, "The API token that started the campaign was revoked"}
-	errCampaignExpired   = &earlyEndError{campaign.Cancelled, "The API token that started the campaign has expired"}
-	errCampaignShutdown  = &earlyEndError{campaign.Interrupted, "Stem was stopped while the campaign was running"}
-	errCampaignNotQuiet  = &earlyEndError{campaign.Interrupted, "A test did not stop sending when it was told to"}
-	errCampaignFault     = &earlyEndError{campaign.Interrupted, "The campaign stopped on an internal fault in Stem"}
+	errCampaignCancelled = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignCancelled)}
+	errCampaignRunStop   = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignTestStopped)}
+	errCampaignRevoked   = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignRevoked)}
+	errCampaignExpired   = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignExpired)}
+	errCampaignShutdown  = &earlyEndError{campaign.Interrupted, endedBy(i18n.CampaignStemStopped)}
+	errCampaignNotQuiet  = &earlyEndError{campaign.Interrupted, endedBy(i18n.CampaignNotQuiet)}
+	errCampaignFault     = &earlyEndError{campaign.Interrupted, endedBy(i18n.CampaignFault)}
 )
 
 // activeCampaign is the campaign in progress.
@@ -146,8 +146,8 @@ func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
 	group.Start(context.Background())
 	go func() {
 		if group.Wait() != nil {
-			s.stopRun(errCampaignFault.Error(), run.mine)
-			run.end(errCampaignFault.status, errCampaignFault.reason)
+			s.stopRun(errCampaignFault.end, run.mine)
+			run.end(errCampaignFault.status, errCampaignFault.end.message)
 		}
 		end(nil)
 		// The next campaign may have started since this one let go of the runs.
@@ -228,10 +228,10 @@ func (r *campaignRun) over(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
-		return &earlyEndError{campaign.Interrupted, classifyRunFailure(err).Message}
+		return &earlyEndError{campaign.Interrupted, runEnd{message: classifyRunFailure(err).Message}}
 	}
 	if err := r.s.stillAsFast(r.request.Interface, r.link); err != nil {
-		return &earlyEndError{campaign.Interrupted, refusalText(err)}
+		return &earlyEndError{campaign.Interrupted, runEnd{message: refusalText(err)}}
 	}
 	return nil
 }
@@ -381,7 +381,7 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error 
 
 	record, err := r.s.awaitRun(ctx, started.SuiteID)
 	if err != nil {
-		r.s.stopRun(context.Cause(ctx).Error(), r.mine)
+		r.s.stopRun(earlyEnd(context.Cause(ctx)).end, r.mine)
 		// The run has ended, so this does not wait.
 		if record, err = r.s.awaitRun(context.Background(), started.SuiteID); err != nil {
 			return context.Cause(ctx)
@@ -416,11 +416,16 @@ func (r *campaignRun) settle(d *campaign.DeviceResult, state campaign.State, ver
 }
 
 func (r *campaignRun) endEarly(why error) {
-	early, ok := errors.AsType[*earlyEndError](why)
-	if !ok {
-		early = errCampaignFault
+	early := earlyEnd(why)
+	r.end(early.status, early.end.message)
+}
+
+// earlyEnd is why as the end of a campaign. One that is none of those is a fault.
+func earlyEnd(why error) *earlyEndError {
+	if early, ok := errors.AsType[*earlyEndError](why); ok {
+		return early
 	}
-	r.end(early.status, early.reason)
+	return errCampaignFault
 }
 
 // end keeps what the campaign came to, lets go of the runs and only then shows the end:

@@ -62,6 +62,51 @@ func TestAFailureIsInTheReportsLanguage(t *testing.T) {
 	}
 }
 
+// The step has the operating system's cause in words, and its result as the system gave it.
+func TestTheSystemsCauseIsNotPrintedRaw(t *testing.T) {
+	t.Parallel()
+	const raw = "dial udp4: network is unreachable"
+	stored := failedRun(t, raw, nil)
+	var result api.TestResultResponse
+	if err := json.Unmarshal(stored.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	result.Steps[0].Error, result.Steps[0].Hint = "There is no route to the peer.", "Check the routes."
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.Result = encoded
+	text := written(build(t, stored, runreport.English))
+	if !strings.Contains(text, "There is no route to the peer.") || strings.Contains(text, raw) {
+		t.Errorf("want the cause in words in:\n%s", text)
+	}
+}
+
+func TestWhyARunEndedEarlyIsInTheReportsLanguage(t *testing.T) {
+	t.Parallel()
+	stored := record(t, fixtures()["y1564_config"]...)
+	var result api.TestResultResponse
+	if err := json.Unmarshal(stored.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	why := i18n.RunTokenRevoked.Why()
+	result.Status, result.Error, result.Why = "cancelled", why.String(), &why
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.Result, stored.Status = encoded, "cancelled"
+	want, err := why.Text(language.Spanish)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := written(build(t, stored, runreport.Spanish))
+	if !strings.Contains(text, want) || strings.Contains(text, why.String()) {
+		t.Errorf("want %q in:\n%s", want, text)
+	}
+}
+
 func TestADevicesFailureIsInTheReportsLanguage(t *testing.T) {
 	t.Parallel()
 	failure := i18n.NoReturn.Failure()

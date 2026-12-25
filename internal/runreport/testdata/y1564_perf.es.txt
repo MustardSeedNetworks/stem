@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Rendimiento del servicio Y.1564: Motivo registrado por Stem, en inglés: This computer sent 93.50 Mbps of the 100.00 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | Rendimiento del servicio Y.1564: Este equipo envió 93,5 Mbps de los 100 Mbps previstos; el servicio cumplió sus límites a esa tasa, pero no se probó a la prevista. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,7 +29,7 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Rendimiento del servicio Y.1564
-[inconclusive] SIN VEREDICTO | Motivo registrado por Stem, en inglés: This computer sent 93.50 Mbps of the 100.00 Mbps target; the service met its limits at that rate, but was not tested at its target. This computer may be too busy: close other programs, use larger frames or use a faster computer, then run the test again.
+[inconclusive] SIN VEREDICTO | Este equipo envió 93,5 Mbps de los 100 Mbps previstos; el servicio cumplió sus límites a esa tasa, pero no se probó a la prevista. Puede que este equipo esté demasiado ocupado: cierre otros programas, use tramas más grandes o un equipo más rápido y repita la prueba.
 Método: Un flujo al CIR durante el tiempo que usted fija.
 Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites de FLR, FD y FDV.
 Norma: ITU-T Y.1564 (02/2016), cláusula 8, prueba de rendimiento del servicio.
@@ -60,7 +60,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 0572ac165d1881f8474f01780d0908a4d58e3358a894e3413f1798d1436987b4
+Registro de la ejecución (SHA-256): 6aac02fbf889f19fcbba1ee8fd668d28274658560006d644c451ddecffa53374
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

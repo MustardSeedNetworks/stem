@@ -7,30 +7,34 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
 // A run lasts no longer than the API token that started it: revoking a token,
 // or its expiry, is how an operator stops what a leaked one is doing.
 
-const (
-	whyRevoked = "The API token that started this run was revoked"
-	whyExpired = "The API token that started this run has expired"
-
-	// tokenRecheck is how often a run is held against its token's expiry. The
-	// wait is not one long timer, which would not follow a clock that is set.
-	tokenRecheck = time.Minute
-)
+// tokenRecheck is how often a run is held against its token's expiry. The wait is not one
+// long timer, which would not follow a clock that is set.
+const tokenRecheck = time.Minute
 
 // stopTokenRun stops the run in progress if the token with the given ID started
 // it, or any token when id is empty.
-func (s *Server) stopTokenRun(id, why string) {
-	stopped := s.stopRun(why, func(origin runOrigin) bool {
+func (s *Server) stopTokenRun(id string, why i18n.PlainReason) {
+	stopped := s.stopRun(endedBy(why), func(origin runOrigin) bool {
 		by := origin.startedBy.token.ID
 		return by != "" && (id == "" || by == id)
 	})
 	if stopped {
-		logging.Info("run stopped with its API token", "event", "run.token_ended", "tokenId", id, "reason", why)
+		logging.Info(
+			"run stopped with its API token",
+			"event",
+			"run.token_ended",
+			"tokenId",
+			id,
+			"reason",
+			why.Why().String(),
+		)
 	}
 }
 
@@ -55,9 +59,9 @@ func (s *Server) checkRunToken(runID, tokenID string) {
 	}
 	switch left, err := s.apiTokens.Left(tokenID); {
 	case errors.Is(err, apitoken.ErrExpired):
-		s.stopTokenRun(tokenID, whyExpired)
+		s.stopTokenRun(tokenID, i18n.RunTokenExpired)
 	case err != nil:
-		s.stopTokenRun(tokenID, whyRevoked)
+		s.stopTokenRun(tokenID, i18n.RunTokenRevoked)
 	case left > 0:
 		time.AfterFunc(min(left, tokenRecheck), func() { s.checkRunToken(runID, tokenID) })
 	}

@@ -70,6 +70,52 @@ describe('why a run failed', () => {
     expect(screen.getByTestId('run-plan-result-0')).toHaveTextContent('The clock went backwards.');
   });
 
+  it('words a judgement by its code, with the frame size it is about', async () => {
+    await i18n.changeLanguage('es');
+    const values = { sent: 93.456, target: 100 };
+    show({
+      status: 'inconclusive',
+      result: {
+        verdict: 'inconclusive',
+        message: 'English.',
+        why: { code: 'service_below_target', values, frameSize: 1518 },
+      } as RunPlanStep['result'],
+    });
+
+    const step = screen.getByTestId('run-plan-result-0');
+    expect(step).toHaveTextContent(/1518.*93,46 Mbps.*100 Mbps/);
+    expect(step).not.toHaveTextContent('English.');
+  });
+
+  it.each([
+    ['a failure with a code', { failure: { code: 'no_return' } }, 'El par no devolvió'],
+    ['a cause of the operating system', { hint: 'Check the routes.' }, 'No route.'],
+  ])('shows %s before a judgement', async (_, cause, shown) => {
+    await i18n.changeLanguage('es');
+    const result = { verdict: 'error', why: { code: 'criteria_not_met' } };
+    show({ error: 'No route.', ...cause, result: result as RunPlanStep['result'] });
+
+    const step = screen.getByTestId('run-plan-result-0');
+    expect(step).toHaveTextContent(shown);
+    expect(step).not.toHaveTextContent(i18n.getResourceBundle('es', 'reasons').criteria_not_met);
+  });
+
+  it('says why a run was ended early', async () => {
+    await i18n.changeLanguage('es');
+    show({}, { status: 'cancelled', error: 'English.', why: { code: 'run_token_expired' } });
+
+    expect(screen.getByTestId('action-error')).toHaveTextContent(
+      i18n.getResourceBundle('es', 'reasons').run_token_expired,
+    );
+  });
+
+  it('keeps the text of a judgement this page does not know', () => {
+    const result = { verdict: 'fail', message: 'Later.', why: { code: 'later' } };
+    show({ result: result as RunPlanStep['result'] });
+
+    expect(screen.getByTestId('run-plan-result-0')).toHaveTextContent('Later.');
+  });
+
   it('shows a value from another device as text only', () => {
     const address = '<img src=x onerror=alert(1)>$t(common:app.title)';
     show({ error: 'English.', failure: { code: 'other_reflector', values: { address } } });
