@@ -59,7 +59,8 @@ func prepare() error {
 	if err != nil {
 		return err
 	}
-	replacement, err := filepath.Abs(filepath.Join(dir, "load.go"))
+	// Not named .go: `go vet ./...` would read it as a package of its own.
+	replacement, err := filepath.Abs(filepath.Join(dir, "load.txt"))
 	if err != nil {
 		return err
 	}
@@ -67,7 +68,7 @@ func prepare() error {
 	if err != nil {
 		return err
 	}
-	for name, content := range map[string][]byte{"load.go": code, "overlay.json": overlay, "key": []byte(key)} {
+	for name, content := range map[string][]byte{"load.txt": code, "overlay.json": overlay, "key": []byte(key)} {
 		if err = os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
 			return err
 		}
