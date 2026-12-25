@@ -254,8 +254,7 @@ void rfc2544_default_config(rfc2544_config_t *config)
     config->loss_step_pct  = 10.0;
 
     /* Output */
-    config->output_format = STATS_FORMAT_TEXT;
-    config->verbose       = false;
+    config->verbose = false;
 
     /* Rate control */
     config->use_pacing = true;
@@ -867,62 +866,8 @@ int rfc2544_run(rfc2544_ctx_t *ctx)
         }
         break;
 
-    case TEST_Y1564_CONFIG:
-        report_progress(ctx, "Starting Y.1564 Configuration test", 0);
-        {
-            const y1564_config_t *y1564_cfg = &ctx->config.y1564;
-            for (uint32_t i = 0; i < y1564_cfg->service_count && !ctx->cancel_requested; i++) {
-                if (!y1564_cfg->services[i].enabled) {
-                    continue;
-                }
-                y1564_config_result_t config_result;
-                ret = y1564_config_test(ctx, &y1564_cfg->services[i], &config_result);
-                if (ret < 0) {
-                    break;
-                }
-            }
-        }
-        break;
-
-    case TEST_Y1564_PERF:
-        report_progress(ctx, "Starting Y.1564 Performance test", 0);
-        {
-            const y1564_config_t *y1564_cfg = &ctx->config.y1564;
-            for (uint32_t i = 0; i < y1564_cfg->service_count && !ctx->cancel_requested; i++) {
-                if (!y1564_cfg->services[i].enabled) {
-                    continue;
-                }
-                y1564_perf_result_t perf_result;
-                ret = y1564_perf_test(ctx, &y1564_cfg->services[i], y1564_cfg->perf_duration_sec,
-                                      &perf_result);
-                if (ret < 0) {
-                    break;
-                }
-            }
-        }
-        break;
-
-    case TEST_Y1564_FULL:
-        report_progress(ctx, "Starting Y.1564 Full test suite", 0);
-        {
-            const y1564_config_t *y1564_cfg = &ctx->config.y1564;
-            y1564_config_result_t config_results[Y1564_MAX_SERVICES];
-            y1564_perf_result_t   perf_results[Y1564_MAX_SERVICES];
-            memset(config_results, 0, sizeof(config_results));
-            memset(perf_results, 0, sizeof(perf_results));
-
-            ret = y1564_multi_service_test(ctx, y1564_cfg->services, y1564_cfg->service_count,
-                                           config_results, perf_results);
-
-            if (ret == 0) {
-                y1564_print_results(config_results, perf_results, y1564_cfg->service_count,
-                                    ctx->config.output_format);
-            }
-        }
-        break;
-
         /*
-         * Extended test types (RFC 2889, path checks, UDP probe, MEF, TSN)
+         * Extended test types (Y.1564, RFC 2889, path checks, UDP probe, MEF, TSN)
          * are implemented in their respective source files and can be
          * called directly. Full dispatch integration requires adding
          * configuration structures to rfc2544_config_t.
