@@ -332,11 +332,11 @@ func TestARecordKeepsTheCodeOfAFailure(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			why := notPassedBecause(recordOfFailedRun(t, tc.err, tc.config))
-			if why.reason != "rfc2544_latency: "+tc.message || why.testType != "rfc2544_latency" {
-				t.Errorf("a campaign gives %q for %q, want %q", why.reason, why.testType, tc.message)
+			if why.Reason != "rfc2544_latency: "+tc.message || why.testType != "rfc2544_latency" {
+				t.Errorf("a campaign gives %q for %q, want %q", why.Reason, why.testType, tc.message)
 			}
-			if !reflect.DeepEqual(why.failure, tc.failure) {
-				t.Errorf("the record has %+v, want %+v", why.failure, tc.failure)
+			if !reflect.DeepEqual(why.Failure, tc.failure) {
+				t.Errorf("the record has %+v, want %+v", why.Failure, tc.failure)
 			}
 		})
 	}
@@ -395,11 +395,11 @@ func TestAStepKeepsWhatASizeBeforeAnUnknownErrorSaid(t *testing.T) {
 	if step.Error != "frame size 64: too slow" || step.Failure != nil {
 		t.Errorf("the step says %q and %+v, want what the size said", step.Error, step.Failure)
 	}
-	if !strings.Contains(why.reason, "frame size 64: too slow") || why.failure != nil {
+	if !strings.Contains(why.Reason, "frame size 64: too slow") || why.Failure != nil {
 		t.Errorf(
 			"a campaign gives %q and %+v, want what the size said, and no code that hides it",
-			why.reason,
-			why.failure,
+			why.Reason,
+			why.Failure,
 		)
 	}
 }
@@ -433,7 +433,7 @@ func TestAResultKeepsTheCodeOfItsReason(t *testing.T) {
 	}
 
 	s.statsMu.Lock()
-	s.cancelRunPlanLocked(endedBy(i18n.RunRoleChanged))
+	s.cancelRunPlanLocked(i18n.RunRoleChanged.Cause())
 	s.statsMu.Unlock()
 	if end := s.testResult; end.Why == nil || !end.Why.Is(i18n.RunRoleChanged) || end.Message != end.Why.String() {
 		t.Errorf("the ended run has %+v and %q", end.Why, end.Message)

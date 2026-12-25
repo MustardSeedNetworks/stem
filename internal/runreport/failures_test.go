@@ -113,13 +113,35 @@ func TestADevicesFailureIsInTheReportsLanguage(t *testing.T) {
 	device := deviceIn(campaign.Failed, "Oslo")
 	device.Reason, device.Failure, device.FailedTest = "What the record says.", &failure, "y1564_config"
 	doc, err := runreport.BuildCampaign(
-		campaignOf(campaign.Completed, "", device), runs(t), options(runreport.Spanish))
+		campaignOf(campaign.Completed, i18n.Cause{}, device), runs(t), options(runreport.Spanish))
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := written(doc)
 	if !strings.Contains(text, "El par no devolvió ninguna trama.") || strings.Contains(text, device.Reason) {
 		t.Errorf("the device's failure is not in Spanish:\n%s", text)
+	}
+}
+
+func TestWhyACampaignEndedIsInTheReportsLanguage(t *testing.T) {
+	t.Parallel()
+	missed, revoked := i18n.CampaignStemWasOff.Cause(), i18n.CampaignRevoked.Cause()
+	device := deviceIn(campaign.Stopped, "Oslo")
+	device.Cause, device.Verdict = revoked, modtypes.VerdictInconclusive
+	doc, err := runreport.BuildCampaign(
+		campaignOf(campaign.Missed, missed, device), runs(t), options(runreport.Spanish))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := written(doc)
+	for _, cause := range []i18n.Cause{missed, revoked} {
+		want, textErr := cause.Why.Text(language.Spanish)
+		if textErr != nil {
+			t.Fatal(textErr)
+		}
+		if !strings.Contains(text, want) || strings.Contains(text, cause.Reason) {
+			t.Errorf("want %q in:\n%s", want, text)
+		}
 	}
 }
 
@@ -130,7 +152,7 @@ func TestADeviceThatWasNotRunSaysWhatToDo(t *testing.T) {
 	device := deviceIn(campaign.NotRun, "Oslo")
 	device.Reason, device.Failure = "What the record says.", &failure
 	doc, err := runreport.BuildCampaign(
-		campaignOf(campaign.Completed, "", device), runs(t), options(runreport.Spanish))
+		campaignOf(campaign.Completed, i18n.Cause{}, device), runs(t), options(runreport.Spanish))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +173,7 @@ func TestAValueInAFailureCannotPassForTheReportsWords(t *testing.T) {
 	device := deviceIn(campaign.Failed, "Oslo")
 	device.Failure = &failure
 	campaignReport, err := runreport.BuildCampaign(
-		campaignOf(campaign.Completed, "", device), runs(t), options(runreport.English))
+		campaignOf(campaign.Completed, i18n.Cause{}, device), runs(t), options(runreport.English))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -57,7 +58,7 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 func (s *Server) storeRecovered(hash string, clearFactors bool) error {
 	s.unattendedMu.Lock()
 	defer s.unattendedMu.Unlock()
-	if err := s.revokeUnattended("password recovery"); err != nil {
+	if err := s.revokeUnattended(i18n.CampaignRecovered); err != nil {
 		return err
 	}
 	return s.authManager.ReplaceCredential(hash, clearFactors)

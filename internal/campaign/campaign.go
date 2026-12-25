@@ -73,6 +73,9 @@ const (
 
 // DeviceResult is one device of a campaign, as it was when the campaign started.
 type DeviceResult struct {
+	// Cause is why the verdict is not a pass.
+	i18n.Cause
+
 	DeviceID string `json:"deviceId"`
 	Name     string `json:"name"`
 	Address  string `json:"address"`
@@ -85,12 +88,8 @@ type DeviceResult struct {
 	State State `json:"state" jsonschema:"enum=waiting,enum=probing,enum=testing,enum=tested,enum=no_answer,enum=failed,enum=interrupted,enum=not_run"`
 	// Verdict is absent until the campaign is done with the device.
 	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
-	// Reason is why the verdict is not a pass.
-	Reason string `json:"reason,omitempty"`
-	// Failure is that reason by its code, absent for one that has none. FailedTest is
-	// the test that gave it, absent when none was started.
-	Failure    *i18n.Failure `json:"failure,omitempty"`
-	FailedTest string        `json:"failedTest,omitempty"`
+	// FailedTest is the test that gave the cause, absent when none was started.
+	FailedTest string `json:"failedTest,omitempty"`
 	// Attempts counts the probes.
 	Attempts int `json:"attempts"`
 	// RunID names the stored run, which may have been deleted since.
@@ -101,13 +100,13 @@ type DeviceResult struct {
 
 // Summary is a campaign without its plan and devices.
 type Summary struct {
+	// Cause is why the campaign ended early, did not start, or could not start yet.
+	i18n.Cause
+
 	ID     string `json:"id"`
 	Status Status `json:"status" jsonschema:"enum=scheduled,enum=missed,enum=running,enum=completed,enum=cancelled,enum=interrupted"`
 	// Verdict is a pass only if every device passed. It is absent until the end.
 	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
-	// Reason is why the campaign ended early, did not start, or could not start
-	// yet.
-	Reason string `json:"reason,omitempty"`
 	// StartAt is when the campaign was due to start, StartedAt when it did.
 	StartAt   time.Time `json:"startAt"`
 	StartedAt time.Time `json:"startedAt,omitzero"`
@@ -140,18 +139,18 @@ type Campaign struct {
 // End closes the campaign: the device whose turn it was is interrupted, those
 // after it were not run, and none of them can make the verdict a pass. at is
 // zero when it is not known.
-func (c *Campaign) End(status Status, reason string, at time.Time) {
+func (c *Campaign) End(status Status, why i18n.Cause, at time.Time) {
 	for i := range c.Devices {
 		d := &c.Devices[i]
 		switch d.State {
 		case Probing, Testing:
-			d.State, d.Verdict, d.Reason, d.EndedAt = Stopped, modtypes.VerdictInconclusive, reason, at
+			d.State, d.Verdict, d.Cause, d.EndedAt = Stopped, modtypes.VerdictInconclusive, why, at
 		case Waiting:
-			d.State, d.Verdict, d.Reason = NotRun, modtypes.VerdictInconclusive, reason
+			d.State, d.Verdict, d.Cause = NotRun, modtypes.VerdictInconclusive, why
 		case Tested, NoAnswer, Failed, Stopped, NotRun:
 		}
 	}
-	c.Status, c.Reason, c.EndedAt = status, reason, at
+	c.Status, c.Cause, c.EndedAt = status, why, at
 	c.Verdict = c.verdict()
 }
 
@@ -202,9 +201,9 @@ func (c *Campaign) settle() error {
 	switch c.Status {
 	case Running:
 		if c.allVisited() {
-			c.End(Completed, "", c.lastEnd())
+			c.End(Completed, i18n.Cause{}, c.lastEnd())
 		} else {
-			c.End(Interrupted, reasonRestart, time.Time{})
+			c.End(Interrupted, i18n.CampaignStemStopped.Cause(), time.Time{})
 		}
 	case Scheduled:
 		return c.checkScheduled()

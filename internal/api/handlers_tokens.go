@@ -149,7 +149,7 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	s.stopTokenRun(token.ID, i18n.RunTokenRevoked)
 	// One that cannot be saved is logged, and refused at its start.
 	_ = s.cancelPlanned(
-		errCampaignRevoked.end.message,
+		errCampaignRevoked.end,
 		func(c campaign.Summary) bool { return c.APITokenID == token.ID },
 	)
 	w.WriteHeader(http.StatusNoContent)
@@ -163,7 +163,7 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 //
 // The caller holds unattendedMu until the new password is stored. The session of a
 // request that waited for it is over by then, so it can make neither.
-func (s *Server) revokeUnattended(why string) error {
+func (s *Server) revokeUnattended(why i18n.PlainReason) error {
 	count, err := s.apiTokens.RevokeAll()
 	if errors.Is(err, apitoken.ErrUnusable) {
 		return apierr.Wrap(err, apierr.Unavailable,
@@ -176,9 +176,17 @@ func (s *Server) revokeUnattended(why string) error {
 	}
 	s.stopTokenRun("", i18n.RunTokenRevoked)
 	if count > 0 {
-		logging.Info("API tokens revoked", "event", "auth.api_token.revoked_all", "count", count, "reason", why)
+		logging.Info(
+			"API tokens revoked",
+			"event",
+			"auth.api_token.revoked_all",
+			"count",
+			count,
+			"reason",
+			why.Cause().Reason,
+		)
 	}
-	return s.cancelPlanned("Cancelled by a "+why, func(campaign.Summary) bool { return true })
+	return s.cancelPlanned(why.Cause(), func(campaign.Summary) bool { return true })
 }
 
 func apiTokenError(err error) error {

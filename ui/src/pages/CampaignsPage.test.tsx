@@ -15,10 +15,10 @@ import type { Campaign } from '../lib/campaigns';
 import { useDscpStore } from '../stores/dscp-store';
 import { useFormSettingsStore } from '../stores/form-settings-store';
 import { useVlanStore } from '../stores/vlan-store';
-import { type InterfaceInfo, initialStats } from '../types/api';
+import { initialStats } from '../types/api';
 import { PageActionsSlotContext } from '../ui/PageActions';
 import { CampaignsPage } from './CampaignsPage';
-import { campaign, outcome, saved } from './campaignFixtures';
+import { campaign, eth0, outcome, saved } from './campaignFixtures';
 import { renderWithQueries } from './runHistoryHarness';
 
 interface Refusal {
@@ -116,16 +116,6 @@ async function open(
   );
   await screen.findByTestId('campaign-new');
 }
-
-const eth0 = (mbps?: number): InterfaceInfo[] => [
-  {
-    name: 'eth0',
-    mac: '',
-    speed: 0,
-    approved: true,
-    ...(mbps === undefined ? {} : { linkSpeed: { mbps, source: 'reported' } }),
-  } as InterfaceInfo,
-];
 
 const start = (): HTMLElement => screen.getByTestId('campaign-start');
 
@@ -387,6 +377,43 @@ describe('reading a campaign', () => {
       expect(within(row).queryAllByText('Passed')).toHaveLength(label === 'Passed' ? 1 : 0);
     });
     expect(screen.getByText(/does not prove which reflector/)).toBeVisible();
+  });
+
+  it.each([
+    ['en', 'The campaign was cancelled', 'RFC 2544: Frame Loss: The peer returned no frames.'],
+    [
+      'es',
+      'La campaña se canceló',
+      'RFC 2544: Pérdida de Tramas: El par no devolvió ninguna trama.',
+    ],
+  ])('gives each reason in the page’s language (%s)', async (language, ended, prefix) => {
+    await i18n.changeLanguage(language);
+    daemon.campaigns = [
+      campaign('A', {
+        status: 'cancelled',
+        verdict: 'inconclusive',
+        reason: 'English of the campaign',
+        why: { code: 'campaign_cancelled' },
+        devices: [
+          outcome('Oslo', {
+            verdict: 'error',
+            reason: 'rfc2544_frame_loss: English of the test',
+            failure: { code: 'no_return' },
+            failedTest: 'rfc2544_frame_loss',
+          }),
+          outcome('Bergen', { state: 'not_run', reason: 'A reason without a code' }),
+        ],
+      }),
+    ];
+    await open();
+    const detail = await screen.findByTestId('campaign-detail');
+    expect(within(detail).getByRole('alert')).toHaveTextContent(ended);
+    const failed = within(detail).getByTestId('campaign-outcome-Oslo');
+    expect(failed).toHaveTextContent(prefix);
+    expect(detail).not.toHaveTextContent('English of');
+    expect(within(detail).getByTestId('campaign-outcome-Bergen')).toHaveTextContent(
+      'A reason without a code',
+    );
   });
 
   it('shows the certificate of a paired device, and claims no less', async () => {

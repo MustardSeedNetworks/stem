@@ -45,19 +45,19 @@ const (
 // it.
 type earlyEndError struct {
 	status campaign.Status
-	end    runEnd
+	end    i18n.Cause
 }
 
-func (e *earlyEndError) Error() string { return e.end.message }
+func (e *earlyEndError) Error() string { return e.end.Reason }
 
 var (
-	errCampaignCancelled = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignCancelled)}
-	errCampaignRunStop   = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignTestStopped)}
-	errCampaignRevoked   = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignRevoked)}
-	errCampaignExpired   = &earlyEndError{campaign.Cancelled, endedBy(i18n.CampaignExpired)}
-	errCampaignShutdown  = &earlyEndError{campaign.Interrupted, endedBy(i18n.CampaignStemStopped)}
-	errCampaignNotQuiet  = &earlyEndError{campaign.Interrupted, endedBy(i18n.CampaignNotQuiet)}
-	errCampaignFault     = &earlyEndError{campaign.Interrupted, endedBy(i18n.CampaignFault)}
+	errCampaignCancelled = &earlyEndError{campaign.Cancelled, i18n.CampaignCancelled.Cause()}
+	errCampaignRunStop   = &earlyEndError{campaign.Cancelled, i18n.CampaignTestStopped.Cause()}
+	errCampaignRevoked   = &earlyEndError{campaign.Cancelled, i18n.CampaignRevoked.Cause()}
+	errCampaignExpired   = &earlyEndError{campaign.Cancelled, i18n.CampaignExpired.Cause()}
+	errCampaignShutdown  = &earlyEndError{campaign.Interrupted, i18n.CampaignStemStopped.Cause()}
+	errCampaignNotQuiet  = &earlyEndError{campaign.Interrupted, i18n.CampaignNotQuiet.Cause()}
+	errCampaignFault     = &earlyEndError{campaign.Interrupted, i18n.CampaignFault.Cause()}
 )
 
 // activeCampaign is the campaign in progress.
@@ -120,7 +120,7 @@ func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
 		return campaign.Campaign{}, errUpdateWaits
 	}
 	before := c
-	c.Status, c.StartedAt, c.Reason = campaign.Running, time.Now(), ""
+	c.Status, c.StartedAt, c.Cause = campaign.Running, time.Now(), i18n.Cause{}
 	if err = s.campaigns.Put(c); err != nil {
 		release()
 		if before.Status == campaign.Scheduled {
@@ -147,7 +147,7 @@ func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
 	go func() {
 		if group.Wait() != nil {
 			s.stopRun(errCampaignFault.end, run.mine)
-			run.end(errCampaignFault.status, errCampaignFault.end.message)
+			run.end(errCampaignFault.status, errCampaignFault.end)
 		}
 		end(nil)
 		// The next campaign may have started since this one let go of the runs.
@@ -212,7 +212,7 @@ func (r *campaignRun) visitAll(ctx context.Context) {
 			}
 		}
 	}
-	r.end(campaign.Completed, "")
+	r.end(campaign.Completed, i18n.Cause{})
 }
 
 // over is why the campaign cannot go on, or nil. A campaign lasts no longer
@@ -228,10 +228,11 @@ func (r *campaignRun) over(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
-		return &earlyEndError{campaign.Interrupted, runEnd{message: classifyRunFailure(err).Message}}
+		ended := classifyRunFailure(err)
+		return &earlyEndError{campaign.Interrupted, i18n.Cause{Reason: ended.Message, Failure: ended.Failure}}
 	}
 	if err := r.s.stillAsFast(r.request.Interface, r.link); err != nil {
-		return &earlyEndError{campaign.Interrupted, runEnd{message: refusalText(err)}}
+		return &earlyEndError{campaign.Interrupted, causeOf(err)}
 	}
 	return nil
 }
@@ -286,13 +287,13 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 		d.StartedAt = time.Now()
 	}
 	d.State, d.Verdict, d.EndedAt = campaign.Probing, "", time.Time{}
-	d.Reason, d.Failure, d.FailedTest = "", nil, ""
+	d.Cause, d.FailedTest = i18n.Cause{}, ""
 	d.Attempts++
 	r.save()
 
 	saved, err := r.device(d)
 	if err != nil {
-		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{reason: refusalText(err)})
+		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{Cause: causeOf(err)})
 		return nil
 	}
 	first := r.steps[0] // Asked the way its first test goes.
@@ -308,15 +309,15 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 	case ctx.Err() != nil:
 		return context.Cause(ctx)
 	case err != nil:
-		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{reason: refusalText(err)})
+		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{Cause: causeOf(err)})
 		return nil
 	case found.stopped:
 		return cmp.Or[error](r.s.campaignTokenEnded(r.by.token.ID), errCampaignRunStop)
 	case found.Answer == ProbeNoAnswer:
-		r.settle(d, campaign.NoAnswer, modtypes.VerdictError, notPassed{reason: found.Message, failure: found.Failure})
+		r.settle(d, campaign.NoAnswer, modtypes.VerdictError, notPassed{Reason: found.Message, Failure: found.Failure})
 		return nil
 	case found.Answer == ProbeFailed:
-		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{reason: found.Message, failure: found.Failure})
+		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{Reason: found.Message, Failure: found.Failure})
 		return nil
 	}
 	if saved.paired != nil {
@@ -324,7 +325,7 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 			refused := failed(pairedFailure(err, saved.paired.At(d.Address).Address))
 			// With the hint: what has to be entered or allowed is on the reflector.
 			r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive,
-				notPassed{reason: refused.Message + " " + refused.Hint, failure: refused.Failure})
+				notPassed{Reason: refused.Message + " " + refused.Hint, Failure: refused.Failure})
 			return nil
 		}
 	}
@@ -366,14 +367,14 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error 
 	}
 	saved, err := r.device(d) // Again: the probe took its time.
 	if err != nil {
-		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{reason: refusalText(err)})
+		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{Cause: causeOf(err)})
 		return nil
 	}
 	request := r.request
 	request.Peer, request.PeerPort = d.Address, d.Port
 	started, err := r.s.startRunOn(&saved, request, r.by)
 	if err != nil {
-		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{reason: refusalText(err)})
+		r.settle(d, campaign.Failed, modtypes.VerdictError, notPassed{Cause: causeOf(err)})
 		return nil
 	}
 	d.State, d.RunID = campaign.Testing, started.SuiteID
@@ -397,19 +398,18 @@ func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error 
 
 // notPassed is why a device did not pass, empty for one that did.
 type notPassed struct {
-	reason   string
-	failure  *i18n.Failure
+	i18n.Cause
+
 	testType string
 }
 
 // settle notes what a device came to.
 func (r *campaignRun) settle(d *campaign.DeviceResult, state campaign.State, verdict modtypes.Verdict, why notPassed) {
-	reason := why.reason
-	if runes := []rune(reason); len(runes) > maxReasonLength {
-		reason = string(runes[:maxReasonLength]) + "…"
+	if runes := []rune(why.Reason); len(runes) > maxReasonLength {
+		why.Reason = string(runes[:maxReasonLength]) + "…"
 	}
-	d.State, d.Verdict, d.Reason, d.EndedAt = state, verdict, reason, time.Now()
-	d.Failure, d.FailedTest = why.failure, why.testType
+	d.State, d.Verdict, d.EndedAt = state, verdict, time.Now()
+	d.Cause, d.FailedTest = why.Cause, why.testType
 	logging.Info("Campaign device done", "event", "campaign.device", "campaignId", r.c.ID, "deviceId", d.DeviceID,
 		"state", string(state), "verdict", string(verdict), "attempts", d.Attempts, "suiteId", d.RunID)
 	r.save()
@@ -417,7 +417,7 @@ func (r *campaignRun) settle(d *campaign.DeviceResult, state campaign.State, ver
 
 func (r *campaignRun) endEarly(why error) {
 	early := earlyEnd(why)
-	r.end(early.status, early.end.message)
+	r.end(early.status, early.end)
 }
 
 // earlyEnd is why as the end of a campaign. One that is none of those is a fault.
@@ -430,10 +430,10 @@ func earlyEnd(why error) *earlyEndError {
 
 // end keeps what the campaign came to, lets go of the runs and only then shows the end:
 // whoever sees it may start the next campaign at once.
-func (r *campaignRun) end(status campaign.Status, reason string) {
-	r.c.End(status, reason, time.Now())
+func (r *campaignRun) end(status campaign.Status, why i18n.Cause) {
+	r.c.End(status, why, time.Now())
 	logging.Info("Campaign ended", "event", "campaign.ended", "campaignId", r.c.ID,
-		"status", string(status), "verdict", string(r.c.Verdict), "reason", reason)
+		"status", string(status), "verdict", string(r.c.Verdict), "reason", why.Reason)
 	r.logUnsaved(r.s.campaigns.Keep(r.c))
 	r.release()
 	r.s.campaigns.Show(r.c)
@@ -448,16 +448,17 @@ func (r *campaignRun) logUnsaved(err error) {
 	}
 }
 
-// refusalText is what the API would have answered.
-func refusalText(err error) string {
+// causeOf is what the API would have answered, without the next step.
+func causeOf(err error) i18n.Cause {
 	if known, ok := errors.AsType[*failureError](err); ok {
-		return failed(known.failure).Message
+		return i18n.Cause{Reason: failed(known.failure).Message, Failure: &known.failure}
 	}
-	if refusal, ok := errors.AsType[*apierr.Error](err); ok {
-		return refusal.Message
+	if refused, ok := errors.AsType[*apierr.Error](err); ok {
+		return i18n.Cause{Reason: refused.Message}
 	}
 	logging.Error("a campaign's device could not be tested", "event", "campaign.device_failed", "error", err)
-	return failed(i18n.TestFailed.Failure()).Message
+	unknown := failed(i18n.TestFailed.Failure())
+	return i18n.Cause{Reason: unknown.Message, Failure: unknown.Failure}
 }
 
 // notPassedBecause is the reason that the first test of the run that did not
@@ -465,20 +466,23 @@ func refusalText(err error) string {
 func notPassedBecause(record runstore.Record) notPassed {
 	var result TestResultResponse
 	if err := json.Unmarshal(record.Result, &result); err != nil {
-		return notPassed{reason: cmp.Or(record.Error, "The result of the test could not be kept.")}
+		if record.Error != "" {
+			return notPassed{Reason: record.Error}
+		}
+		return notPassed{Cause: i18n.ResultNotKept.Cause()}
 	}
 	for _, step := range result.Steps {
 		if step.Status == stepPassed {
 			continue
 		}
-		reason := step.Error
-		if step.Result != nil {
-			reason = cmp.Or(step.Result.Error, step.Result.Message, reason)
+		cause := i18n.Cause{Reason: step.Error, Failure: step.Failure}
+		// A step with a hint has the operating system's cause, and its result the raw error.
+		if step.Result != nil && step.Hint == "" {
+			cause.Reason = cmp.Or(step.Result.Error, step.Result.Message, step.Error)
+			cause.Why = step.Result.Why
 		}
-		return notPassed{
-			reason:  step.TestType + ": " + cmp.Or(reason, step.Status),
-			failure: step.Failure, testType: step.TestType,
-		}
+		cause.Reason = step.TestType + ": " + cmp.Or(cause.Reason, step.Status)
+		return notPassed{cause, step.TestType}
 	}
 	return notPassed{}
 }

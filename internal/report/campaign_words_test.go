@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -27,7 +28,7 @@ func TestTheWordsOfACampaignInTheFinishedPDF(t *testing.T) {
 	linesOf := func(t *testing.T, devices ...campaign.DeviceResult) []string {
 		t.Helper()
 		c := campaign.Campaign{ID: "C1", StartAt: time.Now(), Devices: devices}
-		c.End(campaign.Completed, "", time.Now())
+		c.End(campaign.Completed, i18n.Cause{}, time.Now())
 		doc, err := runreport.BuildCampaign(c, func(string) (runstore.Record, error) {
 			return runstore.Record{}, runstore.ErrNotFound
 		}, runreport.Options{Language: runreport.English, Fingerprint: "AA"})

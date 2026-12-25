@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -37,7 +38,6 @@ const (
 
 	// The scheduler cannot tell these apart: all it sees is that the time has
 	// passed without a look at it.
-	reasonNotRunning = "Stem was not running at the start time, or the computer slept or its clock was changed"
 )
 
 var errTooManyScheduled = apierr.New(apierr.Conflict,
@@ -108,7 +108,7 @@ func (s *Server) cancelScheduled(id string) (bool, error) {
 	if err != nil || c.Status != campaign.Scheduled {
 		return false, nil
 	}
-	if err = s.cancelLocked(c, errCampaignCancelled.end.message); err != nil {
+	if err = s.cancelLocked(c, errCampaignCancelled.end); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -116,7 +116,7 @@ func (s *Server) cancelScheduled(id string) (bool, error) {
 
 // cancelPlanned ends every campaign that waits for its time and that match
 // picks. The error is the first that could not be ended.
-func (s *Server) cancelPlanned(reason string, match func(campaign.Summary) bool) error {
+func (s *Server) cancelPlanned(why i18n.Cause, match func(campaign.Summary) bool) error {
 	s.campaignMu.Lock()
 	defer s.campaignMu.Unlock()
 	var failed error
@@ -125,7 +125,7 @@ func (s *Server) cancelPlanned(reason string, match func(campaign.Summary) bool)
 			continue
 		}
 		if c, err := s.campaigns.Get(summary.ID); err == nil {
-			failed = cmp.Or(failed, s.cancelLocked(c, reason))
+			failed = cmp.Or(failed, s.cancelLocked(c, why))
 		}
 	}
 	return failed
@@ -133,17 +133,17 @@ func (s *Server) cancelPlanned(reason string, match func(campaign.Summary) bool)
 
 // cancelLocked ends c. If its end cannot be stored it stays scheduled, and the
 // error says so: it would start after a restart.
-func (s *Server) cancelLocked(c campaign.Campaign, reason string) error {
-	if err := s.closeScheduled(c, campaign.Cancelled, reason); err != nil {
+func (s *Server) cancelLocked(c campaign.Campaign, why i18n.Cause) error {
+	if err := s.closeScheduled(c, campaign.Cancelled, why); err != nil {
 		_ = s.campaigns.Put(c)
 		return storageError(err, "The cancellation")
 	}
 	return nil
 }
 
-func (s *Server) closeScheduled(c campaign.Campaign, status campaign.Status, reason string) error {
+func (s *Server) closeScheduled(c campaign.Campaign, status campaign.Status, why i18n.Cause) error {
 	c = c.Clone() // the caller may have to put it back
-	c.End(status, reason, time.Now())
+	c.End(status, why, time.Now())
 	if err := s.campaigns.Put(c); err != nil {
 		logging.Error("the campaign could not be saved",
 			"event", "campaign.save_failed", "campaignId", c.ID, "error", err)
@@ -154,7 +154,7 @@ func (s *Server) closeScheduled(c campaign.Campaign, status campaign.Status, rea
 		level = logging.Warn
 	}
 	level("Campaign ended before it started", "event", "campaign.ended", "campaignId", c.ID,
-		"status", string(status), "startAt", c.StartAt, "reason", reason)
+		"status", string(status), "startAt", c.StartAt, "reason", why.Reason)
 	return nil
 }
 
@@ -192,32 +192,35 @@ func (s *Server) startDueCampaign(id string, now time.Time) {
 		return // cancelled or deleted since it was listed
 	}
 	// The reason it has while it waits is why it could not start so far.
-	reason, late := cmp.Or(c.Reason, reasonNotRunning), now.Sub(c.StartAt)
+	why, late := c.Cause, now.Sub(c.StartAt)
+	if why.Reason == "" {
+		why = i18n.CampaignStemWasOff.Cause()
+	}
 	if late >= startGrace {
-		_ = s.closeScheduled(c, campaign.Missed, reason) // logged; still too late after a restart
+		_ = s.closeScheduled(c, campaign.Missed, why) // logged; still too late after a restart
 		return
 	}
 	if early, ended := errors.AsType[*earlyEndError](s.campaignTokenEnded(c.APITokenID)); ended {
-		_ = s.closeScheduled(c, early.status, early.end.message) // logged; looked at again after a restart
+		_ = s.closeScheduled(c, early.status, early.end) // logged; looked at again after a restart
 		return
 	}
 	if _, err = s.startCampaign(c); err != nil {
-		s.noteRefusal(c, refusalText(err))
+		s.noteRefusal(c, causeOf(err))
 		return
 	}
 	if late > lateStart {
 		logging.Warn("Campaign started late", "event", "campaign.started_late", "campaignId", id, "startAt", c.StartAt,
-			"late", late.Round(time.Second).String(), "reason", reason)
+			"late", late.Round(time.Second).String(), "reason", why.Reason)
 	}
 }
 
 // noteRefusal keeps why c could not start yet, so that a restart does not lose
 // it. The same reason is not written again at every look.
-func (s *Server) noteRefusal(c campaign.Campaign, reason string) {
-	if c.Reason == reason {
+func (s *Server) noteRefusal(c campaign.Campaign, why i18n.Cause) {
+	if c.Reason == why.Reason {
 		return
 	}
-	c.Reason = reason
+	c.Cause = why
 	if err := s.campaigns.Put(c); err != nil {
 		logging.Error("the campaign could not be saved",
 			"event", "campaign.save_failed", "campaignId", c.ID, "error", err)
