@@ -53,9 +53,7 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 // CSRF token (that would be a chicken-and-egg deadlock): a GET request
 // short-circuits the CSRF middleware via the safe-method check.
 //
-// Route: GET /api/v1/auth/csrf-token  (also reachable at the legacy
-//
-//	/api/v1/auth/csrf path for backwards compatibility).
+// Route: GET /api/v1/auth/csrf-token.
 func (s *Server) handleAuthCSRF(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, r)
