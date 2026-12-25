@@ -33,6 +33,8 @@ const (
 	RefusedLink        Code = "refused_link"
 	RefusedDuration    Code = "refused_duration"
 	RefusedStreams     Code = "refused_streams"
+	BroadcastTooLong   Code = "broadcast_too_long"
+	BroadcastWarmup    Code = "broadcast_warmup"
 	WindowHere         Code = "window_here"
 	WindowReflector    Code = "window_reflector"
 	AnswersPort        Code = "answers_port"
@@ -131,6 +133,17 @@ func OverLink(mbps float64) Failure {
 // OverTime is a reflector that serves no longer than minutes.
 func OverTime(minutes float64) Failure {
 	return Failure{RefusedDuration, map[string]any{"limit": minutes}}
+}
+
+// OverBroadcastTrial is a trial of the broadcast test above limit seconds, the longest that
+// leaves time to repeat trials after a warm-up of warmup seconds.
+func OverBroadcastTrial(limit, warmup float64) Failure {
+	return Failure{BroadcastTooLong, map[string]any{"limit": limit, "warmup": warmup}}
+}
+
+// OverBroadcastWarmup is a warm-up above limit seconds, which leaves no time for a trial.
+func OverBroadcastWarmup(limit float64) Failure {
+	return Failure{BroadcastWarmup, map[string]any{"limit": limit}}
 }
 
 // OverStreams is a reflector that takes no more than streams.

@@ -3,10 +3,13 @@
 package api
 
 import (
+	"cmp"
 	"fmt"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
@@ -42,7 +45,10 @@ func validateTestSettings(step RunPlanStep) error {
 		return checkBandwidthProfile(step.TestType, y1564)
 	}
 	if rfc2889 := step.Config.RFC2889; rfc2889 != nil && isRFC2889Test(step.TestType) {
-		return checkPercent("acceptableLoss", "acceptable loss", rfc2889.AcceptableLoss)
+		return cmp.Or(
+			checkPercent("acceptableLoss", "acceptable loss", rfc2889.AcceptableLoss),
+			checkBroadcastTime(step),
+		)
 	}
 	if tcp := step.Config.RFC6349; tcp != nil && step.TestType == certify.TestTCPThroughput {
 		return checkTCP(tcp)
@@ -131,6 +137,26 @@ func checkBandwidthProfile(testType string, c *Y1564TestConfig) error {
 	default:
 		return nil
 	}
+}
+
+// checkBroadcastTime refuses a broadcast test that could outlast its session with the
+// reflector, which would only show after the tests before it.
+func checkBroadcastTime(step RunPlanStep) error {
+	if step.TestType != certify.TestRFC2889Broadcast {
+		return nil
+	}
+	duration, warmup := certify.BroadcastTrial(convertToModuleConfig("", step.TestType, step.Config))
+	longest := certify.LongestBroadcastTrial(maxSessionTime)
+	if duration+warmup <= longest {
+		return nil
+	}
+	field, why := "duration", i18n.OverBroadcastTrial((longest-warmup).Seconds(), warmup.Seconds())
+	if longest-warmup < time.Second {
+		field, why = "warmup", i18n.OverBroadcastWarmup((longest - time.Second).Seconds())
+	}
+	text := failed(why)
+	return apierr.Wrap(&failureError{failure: why, cause: "the broadcast test could outlast its session"},
+		apierr.InvalidInput, text.Message, text.Hint).WithField(field)
 }
 
 // checkTCP refuses a TCP test that could not run, or a limit nothing could meet.
