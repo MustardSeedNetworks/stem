@@ -168,7 +168,9 @@ test type has no section, or when a section's verdict does not match the code
 
 The CIR is an information rate: frame bits, without preamble or gap. A run gives
 its target, offered and received rates in those units, and is inconclusive when
-less than 99 % of the target was sent.
+less than 99 % of the target was sent. A configuration step sent below that, with every
+limit met, is repeated once. The run keeps the rate and loss of both attempts and is
+judged by the second. A step that missed a limit is never repeated.
 
 ### `y1564_config`
 

@@ -197,6 +197,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_host_explains tests/c/test_host_explains.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_repeat_short_step tests/c/test_repeat_short_step.c \
+		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_cir_information_rate tests/c/test_cir_information_rate.c \
 		$(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rate_over_sending_time tests/c/test_rate_over_sending_time.c \
@@ -255,6 +257,7 @@ ifeq ($(UNAME),Linux)
 	./bin/test_wire_frame_size
 	./bin/test_search_host_loss
 	./bin/test_host_explains
+	./bin/test_repeat_short_step
 	./bin/test_cir_information_rate
 	./bin/test_rate_over_sending_time
 	./bin/test_xdp_platform_init
@@ -368,6 +371,9 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_host_explains_asan \
 		tests/c/test_host_explains.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_repeat_short_step_asan \
+		tests/c/test_repeat_short_step.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
+		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_cir_information_rate_asan \
 		tests/c/test_cir_information_rate.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) \
 		-pthread -lm -lbpf
@@ -416,6 +422,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_wire_frame_size_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_search_host_loss_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_host_explains_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_repeat_short_step_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_cir_information_rate_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rate_over_sending_time_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_xdp_platform_init_asan

@@ -607,8 +607,9 @@ double y1564_policing_rate_mbps(double cir_mbps, double eir_mbps)
     return eir_mbps < 0.2 * cir_mbps ? 1.25 * cir_mbps + eir_mbps : cir_mbps + 1.25 * eir_mbps;
 }
 
-static int y1564_check_rate(rfc2544_ctx_t *ctx, const y1564_service_t *service, const char *name,
-                            double rate_mbps, double highest_mbps, y1564_rate_check_t *check)
+static int y1564_check_rate_once(rfc2544_ctx_t *ctx, const y1564_service_t *service,
+                                 const char *name, double rate_mbps, double highest_mbps,
+                                 y1564_rate_check_t *check)
 {
     y1564_trial_t trial;
     int           ret = y1564_run_step(ctx, service, rate_mbps, ctx->config.y1564.step_duration_sec,
@@ -629,6 +630,7 @@ static int y1564_check_rate(rfc2544_ctx_t *ctx, const y1564_service_t *service, 
         .frames_rx            = trial.frames_rx,
         .flr_pct              = trial.flr_pct,
         .generator_limited    = trial.generator_limited,
+        .host_stall_max_ms    = trial.host_delay.stall_ms,
     };
     /* The stream is whole frames, so its rate is known to one frame a step. */
     const double one_frame_mbps =
@@ -647,6 +649,28 @@ static int y1564_check_rate(rfc2544_ctx_t *ctx, const y1564_service_t *service, 
               check->offered_rate_mbps, check->received_rate_mbps, check->lowest_passing_mbps,
               check->highest_passing_mbps);
     return 0;
+}
+
+/* One stream above the CIR. It is repeated as a step is. */
+static int y1564_check_rate(rfc2544_ctx_t *ctx, const y1564_service_t *service, const char *name,
+                            double rate_mbps, double highest_mbps, y1564_rate_check_t *check)
+{
+    int ret = y1564_check_rate_once(ctx, service, name, rate_mbps, highest_mbps, check);
+    if (ret < 0 || !check->passed || !check->generator_limited || rfc2544_is_cancelled(ctx)) {
+        return ret;
+    }
+    const first_attempt_t first = {
+        .ran                = true,
+        .offered_rate_mbps  = check->offered_rate_mbps,
+        .received_rate_mbps = check->received_rate_mbps,
+        .frames_tx          = check->frames_tx,
+        .frames_rx          = check->frames_rx,
+        .flr_pct            = check->flr_pct,
+    };
+    y1564_log(LOG_INFO, "  %s: this computer sent too little, repeating it once", name);
+    ret = y1564_check_rate_once(ctx, service, name, rate_mbps, highest_mbps, check);
+    check->first_attempt = first;
+    return ret;
 }
 
 /* The EIR test, then the policing test; each only once what it builds on passed. */
@@ -680,6 +704,96 @@ static int y1564_checks_above_cir(rfc2544_ctx_t *ctx, const y1564_service_t *ser
  * Service Configuration Test
  * ============================================================================ */
 
+static int y1564_config_step_once(rfc2544_ctx_t *ctx, const y1564_service_t *service, int step,
+                                  y1564_step_result_t *sr)
+{
+    const y1564_config_t *config    = &ctx->config.y1564;
+    double                step_pct  = config->config_steps[step];
+    double                step_rate = service->sla.cir_mbps * step_pct / 100.0;
+
+    y1564_log(LOG_INFO, "  Step %d: %.0f%% CIR (%.2f Mbps)", step + 1, step_pct, step_rate);
+
+    /* Run the step trial */
+    y1564_trial_t trial;
+    int           ret = y1564_run_step(ctx, service, step_rate, config->step_duration_sec,
+                                       Y1564_STEP_WARMUP_SEC, &trial);
+
+    if (ret < 0) {
+        y1564_log(LOG_ERROR, "Step %d failed: %d", step + 1, ret);
+        return ret;
+    }
+
+    /* Check for cancellation */
+    if (rfc2544_is_cancelled(ctx)) {
+        return -ECANCELED;
+    }
+
+    /* Store step result */
+    sr->step               = step + 1;
+    sr->offered_rate_pct   = step_pct;
+    sr->target_rate_mbps   = trial.target_mbps;
+    sr->offered_rate_mbps  = trial.offered_mbps;
+    sr->received_rate_mbps = trial.received_mbps;
+    sr->generator_limited  = trial.generator_limited;
+    sr->frames_tx          = trial.frames_tx;
+    sr->frames_rx          = trial.frames_rx;
+    sr->flr_pct            = trial.flr_pct;
+    sr->fd_avg_ms          = trial.fd_avg_ms;
+    sr->fd_min_ms          = trial.fd_min_ms;
+    sr->fd_max_ms          = trial.fd_max_ms;
+    sr->fdv_ms             = trial.fdv_ms;
+    sr->host_stall_max_ms  = trial.host_delay.stall_ms;
+
+    /* A step that put nothing on the wire measured nothing: FLR, FD and FDV
+     * keep their zero initial values, which every threshold accepts (#1482). */
+    bool measured = trial.frames_tx > 0;
+    if (!measured) {
+        y1564_log(LOG_ERROR, "Step %d transmitted no frames (frame size %u)", step + 1,
+                  service->frame_size);
+    }
+    /* With no frame back, FD and FDV are zero for want of a sample (#1732).
+     * With a frame back that could not be timed, they do not cover the step. */
+    sr->frames_timed         = trial.frames_timed;
+    sr->frames_untimed       = trial.frames_untimed;
+    sr->percentile_error_pct = trial.percentile_error_pct;
+    sr->delay_measured       = trial.frames_timed > 0 && trial.frames_untimed == 0;
+    sr->flr_pass             = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
+    sr->fd_pass       = sr->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
+    sr->fdv_pass      = sr->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
+    sr->step_pass     = sr->flr_pass && sr->fd_pass && sr->fdv_pass;
+    sr->host_limited  = measured && y1564_host_limited(trial.host_delay.most_ms, &service->sla);
+    sr->host_explains = !sr->step_pass && y1564_host_explains(&trial, &service->sla);
+
+    y1564_log(LOG_INFO, "    Result: FLR=%.4f%%, FD=%.2fms, FDV=%.2fms of %llu frames timed%s",
+              sr->flr_pct, sr->fd_avg_ms, sr->fdv_ms, (unsigned long long)sr->frames_timed,
+              sr->host_limited ? " [host limited]" : "");
+    return 0;
+}
+
+/* One step. When this computer sent too little of one that met every limit, the step
+ * proved less than it was for, and is sent once more. One that missed a limit stands:
+ * trying again could hide a loss. */
+static int y1564_config_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, int step,
+                             y1564_step_result_t *sr)
+{
+    int ret = y1564_config_step_once(ctx, service, step, sr);
+    if (ret < 0 || !sr->step_pass || !sr->generator_limited) {
+        return ret;
+    }
+    const first_attempt_t first = {
+        .ran                = true,
+        .offered_rate_mbps  = sr->offered_rate_mbps,
+        .received_rate_mbps = sr->received_rate_mbps,
+        .frames_tx          = sr->frames_tx,
+        .frames_rx          = sr->frames_rx,
+        .flr_pct            = sr->flr_pct,
+    };
+    y1564_log(LOG_INFO, "  Step %d: this computer sent too little, repeating it once", step + 1);
+    ret               = y1564_config_step_once(ctx, service, step, sr);
+    sr->first_attempt = first;
+    return ret;
+}
+
 int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
                       y1564_config_result_t *result)
 {
@@ -690,11 +804,6 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
     memset(result, 0, sizeof(*result));
     result->service_id = service->service_id;
 
-    /* Get Y.1564 config from context */
-    const y1564_config_t *y1564_cfg     = &ctx->config.y1564;
-    uint32_t              step_duration = y1564_cfg->step_duration_sec;
-    uint32_t              warmup_sec    = Y1564_STEP_WARMUP_SEC;
-
     y1564_log(LOG_INFO, "Service Configuration Test: service=%u (%s), CIR=%.2f Mbps",
               service->service_id, service->service_name, service->sla.cir_mbps);
 
@@ -702,69 +811,11 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
 
     /* Run each step */
     for (int step = 0; step < Y1564_CONFIG_STEPS; step++) {
-        double step_pct  = y1564_cfg->config_steps[step];
-        double step_rate = service->sla.cir_mbps * step_pct / 100.0;
-
-        y1564_log(LOG_INFO, "  Step %d: %.0f%% CIR (%.2f Mbps)", step + 1, step_pct, step_rate);
-
-        /* Run the step trial */
-        y1564_trial_t trial;
-        int ret = y1564_run_step(ctx, service, step_rate, step_duration, warmup_sec, &trial);
-
+        const int ret = y1564_config_step(ctx, service, step, &result->steps[step]);
         if (ret < 0) {
-            y1564_log(LOG_ERROR, "Step %d failed: %d", step + 1, ret);
             return ret;
         }
-
-        /* Check for cancellation */
-        if (rfc2544_is_cancelled(ctx)) {
-            return -ECANCELED;
-        }
-
-        /* Store step result */
-        y1564_step_result_t *sr = &result->steps[step];
-        sr->step                = step + 1;
-        sr->offered_rate_pct    = step_pct;
-        sr->target_rate_mbps    = trial.target_mbps;
-        sr->offered_rate_mbps   = trial.offered_mbps;
-        sr->received_rate_mbps  = trial.received_mbps;
-        sr->generator_limited   = trial.generator_limited;
-        sr->frames_tx           = trial.frames_tx;
-        sr->frames_rx           = trial.frames_rx;
-        sr->flr_pct             = trial.flr_pct;
-        sr->fd_avg_ms           = trial.fd_avg_ms;
-        sr->fd_min_ms           = trial.fd_min_ms;
-        sr->fd_max_ms           = trial.fd_max_ms;
-        sr->fdv_ms              = trial.fdv_ms;
-        sr->host_stall_max_ms   = trial.host_delay.stall_ms;
-
-        /* A step that put nothing on the wire measured nothing: FLR, FD and FDV
-         * keep their zero initial values, which every threshold accepts (#1482). */
-        bool measured = trial.frames_tx > 0;
-        if (!measured) {
-            y1564_log(LOG_ERROR, "Step %d transmitted no frames (frame size %u)", step + 1,
-                      service->frame_size);
-        }
-        /* With no frame back, FD and FDV are zero for want of a sample (#1732).
-         * With a frame back that could not be timed, they do not cover the step. */
-        sr->frames_timed         = trial.frames_timed;
-        sr->frames_untimed       = trial.frames_untimed;
-        sr->percentile_error_pct = trial.percentile_error_pct;
-        sr->delay_measured       = trial.frames_timed > 0 && trial.frames_untimed == 0;
-        sr->flr_pass             = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
-        sr->fd_pass       = sr->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
-        sr->fdv_pass      = sr->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
-        sr->step_pass     = sr->flr_pass && sr->fd_pass && sr->fdv_pass;
-        sr->host_limited  = measured && y1564_host_limited(trial.host_delay.most_ms, &service->sla);
-        sr->host_explains = !sr->step_pass && y1564_host_explains(&trial, &service->sla);
-
-        if (!sr->step_pass) {
-            all_steps_pass = false;
-        }
-
-        y1564_log(LOG_INFO, "    Result: FLR=%.4f%%, FD=%.2fms, FDV=%.2fms of %llu frames timed%s",
-                  sr->flr_pct, sr->fd_avg_ms, sr->fdv_ms, (unsigned long long)sr->frames_timed,
-                  sr->host_limited ? " [host limited]" : "");
+        all_steps_pass = all_steps_pass && result->steps[step].step_pass;
     }
 
     int above_ret = y1564_checks_above_cir(ctx, service, result, &all_steps_pass);

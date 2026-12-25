@@ -197,6 +197,7 @@
   "note.pairedReflector": "La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.",
   "note.percentile": "Un percentil, y un dato calculado a partir de uno, nunca es demasiado bajo y es demasiado alto en un {{value}} como máximo.",
   "note.recovery": "Una recuperación puede haber durado más de lo indicado, hasta el tiempo de la última columna.",
+  "note.repeated": "{{stream}}: al principio este equipo envió solo {{sent}} de {{target}}. Se cumplieron todos los límites, así que el flujo se repitió una vez. Las cifras mostradas son las del segundo intento.",
   "note.reset": "El tiempo sin reenviar puede ser menor de lo indicado, hasta el doble del tiempo de la columna «Precisión».",
   "note.segmentRate": "Las tasas cuentan la carga útil de los segmentos.",
   "note.tcpBaseline": "RTT base, el menor de una conexión inactiva: {{value}}.",

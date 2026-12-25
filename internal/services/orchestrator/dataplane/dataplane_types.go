@@ -141,6 +141,8 @@ type Y1564StepResult struct {
 	Limits             ServiceMarks `json:"limits"`
 	// Method says how the delay figures were taken and what they are.
 	Method string `json:"method"`
+	// FirstAttempt is what was measured before the step was repeated; nil when it was not.
+	FirstAttempt *FirstAttempt `json:"firstAttempt,omitempty"`
 }
 
 // Y1564RateCheck is one stream above the CIR, judged on the information rate that
@@ -157,6 +159,9 @@ type Y1564RateCheck struct {
 	GeneratorLimited   bool          `json:"generatorLimited"`
 	HostExplains       bool          `json:"hostExplains"` // what was missed could be this computer's own doing
 	Rate               modtypes.Mark `json:"rate"`         // of what came back, against the range that passes
+	HostStallMaxMs     float64       `json:"hostStallMaxMs"`
+	// FirstAttempt is what was measured before the check was repeated; nil when it was not.
+	FirstAttempt *FirstAttempt `json:"firstAttempt,omitempty"`
 }
 
 // Y1564ConfigResult from Y.1564 service configuration test.
@@ -338,17 +343,20 @@ type MEFStepResult struct {
 	GeneratorLimited bool    `json:"generatorLimited"` // the test master sent under 99 % of the target
 	HostExplains     bool    `json:"hostExplains"`     // what was missed could be this computer's own doing
 	// Method says what the rates count.
-	Method        string       `json:"method"`
-	FramesTx      uint64       `json:"framesTx"`
-	FramesRx      uint64       `json:"framesRx"`
-	MFDUs         float64      `json:"mfdUs"`
-	FDMinUs       float64      `json:"fdMinUs"`
-	FDMaxUs       float64      `json:"fdMaxUs"`
-	FDRUs         float64      `json:"fdrUs"`
-	FramesTimed   uint64       `json:"framesTimed"`   // frames whose delay was taken
-	FramesUntimed uint64       `json:"framesUntimed"` // frames back whose delay could not be taken
-	FLRPct        float64      `json:"flrPct"`
-	Limits        ServiceMarks `json:"limits"`
+	Method         string       `json:"method"`
+	FramesTx       uint64       `json:"framesTx"`
+	FramesRx       uint64       `json:"framesRx"`
+	MFDUs          float64      `json:"mfdUs"`
+	FDMinUs        float64      `json:"fdMinUs"`
+	FDMaxUs        float64      `json:"fdMaxUs"`
+	FDRUs          float64      `json:"fdrUs"`
+	FramesTimed    uint64       `json:"framesTimed"`   // frames whose delay was taken
+	FramesUntimed  uint64       `json:"framesUntimed"` // frames back whose delay could not be taken
+	FLRPct         float64      `json:"flrPct"`
+	Limits         ServiceMarks `json:"limits"`
+	HostStallMaxMs float64      `json:"hostStallMaxMs"`
+	// FirstAttempt is what was measured before the step was repeated; nil when it was not.
+	FirstAttempt *FirstAttempt `json:"firstAttempt,omitempty"`
 }
 
 // MEFConfigResult is the overall outcome of the MEF/Y.1564 configuration
@@ -381,7 +389,8 @@ type MEFPerfResult struct {
 	FLRPct           float64      `json:"flrPct"`
 	Limits           ServiceMarks `json:"limits"`
 	// Method says how the delay figures were taken and what they are.
-	Method string `json:"method"`
+	Method         string  `json:"method"`
+	HostStallMaxMs float64 `json:"hostStallMaxMs"`
 }
 
 // TSN configuration and results

@@ -414,6 +414,25 @@ components:
                 - message
                 - requestId
             type: object
+        FirstAttempt:
+            properties:
+                flrPct:
+                    type: number
+                framesRx:
+                    type: integer
+                framesTx:
+                    type: integer
+                offeredRateMbps:
+                    type: number
+                receivedRateMbps:
+                    type: number
+            required:
+                - offeredRateMbps
+                - receivedRateMbps
+                - framesTx
+                - framesRx
+                - flrPct
+            type: object
         FrameLossResultCLI:
             properties:
                 frameSize:
@@ -686,6 +705,8 @@ components:
                     type: boolean
                 hostExplains:
                     type: boolean
+                hostStallMaxMs:
+                    type: number
                 limits:
                     $ref: '#/components/schemas/ServiceMarks'
                 method:
@@ -719,6 +740,7 @@ components:
                 - flrPct
                 - limits
                 - method
+                - hostStallMaxMs
             type: object
         MEFStepResult:
             properties:
@@ -728,6 +750,8 @@ components:
                     type: number
                 fdrUs:
                     type: number
+                firstAttempt:
+                    $ref: '#/components/schemas/FirstAttempt'
                 flrPct:
                     type: number
                 framesRx:
@@ -742,6 +766,8 @@ components:
                     type: boolean
                 hostExplains:
                     type: boolean
+                hostStallMaxMs:
+                    type: number
                 limits:
                     $ref: '#/components/schemas/ServiceMarks'
                 method:
@@ -774,6 +800,7 @@ components:
                 - framesUntimed
                 - flrPct
                 - limits
+                - hostStallMaxMs
             type: object
         Mark:
             properties:
@@ -2301,6 +2328,8 @@ components:
             type: object
         Y1564RateCheck:
             properties:
+                firstAttempt:
+                    $ref: '#/components/schemas/FirstAttempt'
                 flrPct:
                     type: number
                 framesRx:
@@ -2313,6 +2342,8 @@ components:
                     type: number
                 hostExplains:
                     type: boolean
+                hostStallMaxMs:
+                    type: number
                 lowestPassingMbps:
                     type: number
                 offeredRateMbps:
@@ -2335,6 +2366,7 @@ components:
                 - generatorLimited
                 - hostExplains
                 - rate
+                - hostStallMaxMs
             type: object
         Y1564StepResult:
             properties:
@@ -2348,6 +2380,8 @@ components:
                     type: number
                 fdvMs:
                     type: number
+                firstAttempt:
+                    $ref: '#/components/schemas/FirstAttempt'
                 flrPct:
                     type: number
                 framesRx:

@@ -90,6 +90,7 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 			HostStallMaxMs:     float64(cResult.steps[i].host_stall_max_ms),
 			HostLimited:        bool(cResult.steps[i].host_limited),
 			DelayMeasured:      bool(cResult.steps[i].delay_measured),
+			FirstAttempt:       newFirstAttempt(cResult.steps[i].first_attempt),
 			Limits: serviceMarks(
 				load{
 					sent: uint64(cResult.steps[i].frames_tx), short: bool(cResult.steps[i].generator_limited),
@@ -153,6 +154,20 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 	}, nil
 }
 
+// newFirstAttempt is nil for a stream that was not repeated.
+func newFirstAttempt(c C.first_attempt_t) *FirstAttempt {
+	if !bool(c.ran) {
+		return nil
+	}
+	return &FirstAttempt{
+		OfferedRateMbps:  float64(c.offered_rate_mbps),
+		ReceivedRateMbps: float64(c.received_rate_mbps),
+		FramesTx:         uint64(c.frames_tx),
+		FramesRx:         uint64(c.frames_rx),
+		FLRPct:           float64(c.flr_pct),
+	}
+}
+
 // newY1564RateCheck is nil for a check that did not run.
 func newY1564RateCheck(c C.y1564_rate_check_t) *Y1564RateCheck {
 	if !bool(c.ran) {
@@ -169,6 +184,8 @@ func newY1564RateCheck(c C.y1564_rate_check_t) *Y1564RateCheck {
 		FLRPct:             float64(c.flr_pct),
 		GeneratorLimited:   bool(c.generator_limited),
 		HostExplains:       bool(c.host_explains),
+		HostStallMaxMs:     float64(c.host_stall_max_ms),
+		FirstAttempt:       newFirstAttempt(c.first_attempt),
 		Rate: load{
 			sent: uint64(c.frames_tx), short: bool(c.generator_limited), explained: bool(c.host_explains),
 		}.mark(bool(c.passed)),

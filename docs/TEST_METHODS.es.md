@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: b35d808334d1ea4314240ed17531339fd8320483b7dc729f6658c0dc663ee85d -->
+     English SHA-256: b320b419157bb8e926bde91156ba590a7df71e13961cf61fb523bd97b5761333 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -186,7 +186,10 @@ inglés, `TEST_METHODS.md`, es el original.
 
 El CIR es una tasa de información: bits de trama, sin preámbulo ni separación. Una
 ejecución da sus tasas objetivo, ofrecida y recibida en esas unidades, y queda sin
-veredicto cuando se envió menos del 99 % del objetivo.
+veredicto cuando se envió menos del 99 % del objetivo. Un paso de configuración enviado
+por debajo de eso, con todos los límites cumplidos, se repite una vez. La ejecución
+conserva la tasa y la pérdida de ambos intentos y se juzga por el segundo. Un paso que
+no cumplió un límite nunca se repite.
 
 ### `y1564_config`
 

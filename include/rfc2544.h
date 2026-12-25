@@ -310,6 +310,17 @@ typedef struct {
     bool          enabled;          /* Service enabled for test */
 } y1564_service_t;
 
+/* A stream that met its limits, but that this computer sent under 99 % of. It is sent
+ * once more, and this is what the first attempt measured. */
+typedef struct {
+    bool     ran;
+    double   offered_rate_mbps;
+    double   received_rate_mbps;
+    uint64_t frames_tx;
+    uint64_t frames_rx;
+    double   flr_pct;
+} first_attempt_t;
+
 /* Y.1564 Step Result (one step of Config test) */
 typedef struct {
     uint32_t step;                 /* Step number (1-4) */
@@ -336,6 +347,8 @@ typedef struct {
     bool     fdv_pass;             /* FDV within threshold */
     bool     step_pass;            /* Overall step pass/fail */
     bool     host_explains;        /* What was missed could be this computer's own doing */
+
+    first_attempt_t first_attempt; /* Ran when the step was repeated */
 } y1564_step_result_t;
 
 /* How far above CIR + EIR a policed service may read, for its policer's burst
@@ -357,7 +370,10 @@ typedef struct {
     double   flr_pct;
     bool     generator_limited;
     bool     passed;
-    bool     host_explains; /* What was missed could be this computer's own doing */
+    bool     host_explains;        /* What was missed could be this computer's own doing */
+    double   host_stall_max_ms;    /* Longest test-host stall between receive polls (ms) */
+
+    first_attempt_t first_attempt; /* Ran when the check was repeated */
 } y1564_rate_check_t;
 
 /* Y.1564 Service Configuration Test Result */
@@ -1092,8 +1108,11 @@ typedef struct {
     bool     mfd_passed;
     bool     fdr_passed;
     bool     flr_passed;
-    bool     passed;        /* Step met all three limits */
-    bool     host_explains; /* What was missed could be this computer's own doing */
+    bool     passed;               /* Step met all three limits */
+    bool     host_explains;        /* What was missed could be this computer's own doing */
+    double   host_stall_max_ms;    /* Longest test-host stall between receive polls (ms) */
+
+    first_attempt_t first_attempt; /* Ran when the step was repeated */
 } mef_step_result_t;
 
 /* MEF test configuration */
@@ -1139,11 +1158,12 @@ typedef struct {
     double flr_pct; /* Frame loss ratio */
 
     /* Pass/fail */
-    bool mfd_passed;
-    bool fdr_passed;
-    bool flr_passed;
-    bool overall_passed; /* Met all SLA requirements */
-    bool host_explains;  /* What was missed could be this computer's own doing */
+    bool   mfd_passed;
+    bool   fdr_passed;
+    bool   flr_passed;
+    bool   overall_passed;    /* Met all SLA requirements */
+    bool   host_explains;     /* What was missed could be this computer's own doing */
+    double host_stall_max_ms; /* Longest test-host stall between receive polls (ms) */
 } mef_perf_result_t;
 
 /* ============================================================================
