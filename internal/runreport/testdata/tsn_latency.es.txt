@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -36,7 +36,7 @@ Norma: Ninguna.
 Tamaño de trama: 128 bytes
 Duración: 60 s
 Calentamiento: 2 s
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 
 ### Frente a los límites
 Límite | Permitido | Peor valor medido | Resultado

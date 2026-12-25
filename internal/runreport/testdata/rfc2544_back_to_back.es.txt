@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -34,7 +34,7 @@ Método: Ráfagas a la tasa de línea con las separaciones mínimas, de hasta do
 Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una ráfaga en la que el equipo se detuvo se envía de nuevo, hasta tres veces. Si se detuvo en todos los intentos, una que perdió tramas cuenta como demasiado larga y una que volvió completa no demuestra nada: la prueba sigue con una ráfaga más corta y el resultado es un límite inferior. Queda sin veredicto y sin cifra cuando ni siquiera una ráfaga corta salió sin pausas.
 Norma: RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor predeterminado es 3.
 Ensayos: 3
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 
 
 Tamaño de trama | Ráfaga media, tramas | Más corta | Más larga | Ensayos | Tramas enviadas | Tramas devueltas

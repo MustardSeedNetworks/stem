@@ -21,7 +21,7 @@ Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
-Packet path: XDP (native, zero-copy)
+Packet path in the test computer: XDP (native, zero-copy)
 Reflector: 192.0.2.20, port 3842 (the paired reflector: it proved itself with its certificate just before each test, which does not show who answered during the test)
 Reflector certificate: 0A:1B:2C:3D
 Stem version: 0.55.0, commit 0000000
@@ -36,7 +36,7 @@ Slowest link: 100 Mbit/s
 Connections: 4
 TCP window of each connection: 1,048,576 bytes
 Duration, each way: 31 s
-Packet path: XDP (native, zero-copy)
+Packet path in the test computer: XDP (native, zero-copy)
 
 ### Against the limits
 Limit | Allowed | Worst measured | Result

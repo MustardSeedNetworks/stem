@@ -21,7 +21,7 @@ Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
-Packet path: XDP (native, zero-copy)
+Packet path in the test computer: XDP (native, zero-copy)
 Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
@@ -36,7 +36,7 @@ Standard: RFC 2544 section 26.3.
 Time per trial: 60 s
 Warm-up: 2 s
 Load step: Stem's default
-Packet path: XDP (native, zero-copy)
+Packet path in the test computer: XDP (native, zero-copy)
 
 
 Frame size | Load, % of line rate | Really sent, % | Frames sent | Frames back | Loss, % | Could be this computer's, %

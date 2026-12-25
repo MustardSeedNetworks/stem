@@ -52,22 +52,25 @@ describe('the packet path of a test', () => {
   it('is on every test, with no note when all took the same', () => {
     show([xdp, xdp]);
     expect(lines()).toEqual([
-      'Packet path: XDP (native, zero-copy)',
-      'Packet path: XDP (native, zero-copy)',
+      'Packet path in the test computer: XDP (native, zero-copy)',
+      'Packet path in the test computer: XDP (native, zero-copy)',
     ]);
     expect(screen.queryByTestId('paths-differ')).toBeNull();
   });
 
   it('gives no reason for AF_PACKET when every test took it', () => {
     show([fallback, fallback]);
-    expect(lines()).toEqual(['Packet path: AF_PACKET', 'Packet path: AF_PACKET']);
+    expect(lines()).toEqual([
+      'Packet path in the test computer: AF_PACKET',
+      'Packet path in the test computer: AF_PACKET',
+    ]);
   });
 
   it('says that the tests cannot be compared, and why one is not on XDP', () => {
     show([xdp, fallback], true);
     expect(lines()).toEqual([
-      'Packet path: XDP (native, zero-copy)',
-      'Packet path: AF_PACKET. XDP could not be set up, so Stem uses the slower AF_PACKET.',
+      'Packet path in the test computer: XDP (native, zero-copy)',
+      'Packet path in the test computer: AF_PACKET. XDP could not be set up, so Stem uses the slower AF_PACKET.',
     ]);
     expect(screen.getByTestId('paths-differ')).toHaveTextContent(
       "Don't compare their delays or their highest rates with each other.",
@@ -77,7 +80,7 @@ describe('the packet path of a test', () => {
   it('says so in Spanish', async () => {
     await i18n.changeLanguage('es');
     show([xdp, fallback], true);
-    expect(lines()[0]).toBe('Ruta de paquetes: XDP (nativo, copia cero)');
+    expect(lines()[0]).toBe('Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)');
     expect(screen.getByTestId('paths-differ')).toHaveTextContent(
       'No compare entre sí sus retardos ni sus tasas máximas.',
     );

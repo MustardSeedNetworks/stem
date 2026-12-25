@@ -16,7 +16,7 @@ export function TestPacketPath({ path, differs }: TestPacketPathProps): ReactEle
   if (!path) return null;
   return (
     <p className="mt-1 text-sm text-text-muted" data-testid="test-packet-path">
-      {t('reflector.packetPath.label')}: {packetPathText(t, path)}
+      {t('results.packetPath', { path: packetPathText(t, path) })}
       {differs && path.fallbackReason ? (
         <span title={path.detail}>
           {'. '}

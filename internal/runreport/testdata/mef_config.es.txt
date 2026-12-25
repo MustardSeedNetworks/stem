@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -35,7 +35,7 @@ Aprobado o fallido: Se aprueba cuando cada escalón está dentro de sus límites
 Norma: Las métricas de MEF 48.1, sección 10.1.3.
 CIR: 100 Mbit/s
 Tiempo por escalón: 60 s
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 
 ### Frente a los límites
 Límite | Permitido | Peor valor medido | Resultado

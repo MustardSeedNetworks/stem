@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -34,7 +34,7 @@ Método: Un flujo ininterrumpido: el 110 % del throughput medido, o la tasa de l
 Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si el equipo que ejecuta Stem hizo una pausa mientras el dispositivo se recuperaba, el ensayo se repite una vez. Si vuelve a ocurrir, el resultado lo dice y no da ningún tiempo.
 Norma: RFC 2544, sección 26.5.
 Ensayos: 3
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 
 
 Tamaño de trama | Throughput, % | Sobrecarga, % | Reducida, % | Media, ms | Mín., ms | Máx., ms | Precisión, ms

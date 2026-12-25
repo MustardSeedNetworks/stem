@@ -55,20 +55,20 @@ func TestTheReportSaysWhichPathEachTestTook(t *testing.T) {
 	}{
 		"the same path": {
 			[]*packetpath.PacketPath{xdpPath(), xdpPath()},
-			[]string{"Packet path: XDP (native, zero-copy)\n"},
+			[]string{"Packet path in the test computer: XDP (native, zero-copy)\n"},
 			false,
 		},
 		"two paths": {
 			[]*packetpath.PacketPath{xdpPath(), &fallback},
 			[]string{
-				"Packet path: XDP (native, zero-copy), AF_PACKET\n",
-				"Packet path: XDP (native, zero-copy)\n", "Packet path: AF_PACKET\n",
+				"Packet path in the test computer: XDP (native, zero-copy), AF_PACKET\n",
+				"Packet path in the test computer: XDP (native, zero-copy)\n", "Packet path in the test computer: AF_PACKET\n",
 			},
 			true,
 		},
 		"a test without one": {
 			[]*packetpath.PacketPath{xdpPath(), nil},
-			[]string{"Packet path: XDP (native, zero-copy)\n"},
+			[]string{"Packet path in the test computer: XDP (native, zero-copy)\n"},
 			false,
 		},
 	} {

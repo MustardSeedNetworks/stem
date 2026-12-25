@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -33,7 +33,7 @@ No se comprobó la velocidad del enlace en el extremo remoto.
 Método: Un flujo ininterrumpido al throughput medido, durante cinco minutos como máximo, mientras usted reinicia el dispositivo.
 Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una interrupción de menos de 100 ms se informa, pero no se considera un reinicio.
 Norma: RFC 2544, sección 26.6.
-Ruta de paquetes: XDP (nativo, copia cero)
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 
 
 Tamaño de trama | Throughput, % | Reinicio visto | Detenido, ms | Precisión, ms | Tramas enviadas | Tramas perdidas

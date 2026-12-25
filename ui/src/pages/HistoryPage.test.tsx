@@ -192,8 +192,8 @@ describe('HistoryPage — list + detail', () => {
     await renderHistory();
     const paths = await within(detail()).findAllByTestId('test-packet-path');
     expect(paths.map((path) => path.textContent)).toEqual([
-      'Packet path: XDP (native, zero-copy)',
-      'Packet path: AF_PACKET',
+      'Packet path in the test computer: XDP (native, zero-copy)',
+      'Packet path in the test computer: AF_PACKET',
     ]);
     expect(within(detail()).getByTestId('paths-differ')).toBeVisible();
   });

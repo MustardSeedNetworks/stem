@@ -21,7 +21,7 @@ Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
-Packet path: XDP (native, zero-copy)
+Packet path in the test computer: XDP (native, zero-copy)
 Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
@@ -35,7 +35,7 @@ Pass or fail: Passes when the baseline RTT is within your limits.
 Standard: None. It borrows formulas from RFC 6349.
 Target rate: 100 Mbit/s
 Segment size: 1460 bytes
-Packet path: XDP (native, zero-copy)
+Packet path in the test computer: XDP (native, zero-copy)
 
 ### Against the limits
 Limit | Allowed | Worst measured | Result
