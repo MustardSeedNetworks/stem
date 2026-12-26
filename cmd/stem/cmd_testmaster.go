@@ -408,7 +408,7 @@ func testCmd(args []string) error {
 	if flags.iface == "" {
 		return reportFailure(
 			errors.New(
-				"--interface is required\nNext step: name the interface to test from, for example `stem test -i eth0 -t rfc2544_throughput`",
+				"--interface is required\nNext step: name the interface to test from, for example `stem test -i eth0 --peer 192.0.2.10 -t rfc2544_throughput`",
 			),
 		)
 	}

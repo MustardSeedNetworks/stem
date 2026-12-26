@@ -74,8 +74,8 @@ func openHints(goos string) fleet.Hints {
 	switch goos {
 	case "windows":
 		return fleet.Hints{
-			Start:     "Start the service from an elevated prompt with `stem service start`, then run `stem open` again.",
-			InstallCA: "Trust Stem's certificate with `stem install-ca` in an elevated prompt, then run `stem open` again.",
+			Start:     "Start the service with `stem service start` in a terminal opened as administrator, then run `stem open` again.",
+			InstallCA: "Trust Stem's certificate with `stem install-ca` in a terminal opened as administrator, then run `stem open` again.",
 		}
 	case "darwin":
 		return fleet.Hints{

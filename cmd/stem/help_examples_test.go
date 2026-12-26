@@ -161,7 +161,7 @@ func checkHelpExample(t *testing.T, example helpTestExample) {
 }
 
 // TestHelpExamplesRunAsWritten holds every `stem test` example in the CLI and
-// web UI help to the real flag set and module registry. An example an
+// web UI help, and in the program's messages, to the real flag set and module registry. An example an
 // operator copies must not fail with "Unknown test type" or "flag provided
 // but not defined", nor pass a setting the CLI drops for that type (#1435).
 func TestHelpExamplesRunAsWritten(t *testing.T) {
@@ -174,6 +174,11 @@ func TestHelpExamplesRunAsWritten(t *testing.T) {
 
 	for _, example := range append(goExamples, uiExamples...) {
 		checkHelpExample(t, example)
+	}
+	for _, example := range printedCommands(t) {
+		if strings.HasPrefix(example.command, "stem test ") {
+			checkHelpExample(t, example)
+		}
 	}
 }
 

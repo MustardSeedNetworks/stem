@@ -3,10 +3,14 @@
 package main
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"html"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,8 +20,45 @@ import (
 // localesDir holds the texts of the web UI, by language.
 const localesDir = "../../internal/i18n/locales"
 
-// shownCommands returns every `stem ...` command the CLI help and the web UI's
-// texts tell an operator to run, with the place each is from.
+// printedCommands returns the commands that this package's messages quote, such
+// as the next step after an error.
+func printedCommands(t *testing.T) helpTestExamples {
+	t.Helper()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	quoted := regexp.MustCompile("[`']((?:sudo )?stem [a-z][^`']*)[`']")
+	var printed helpTestExamples
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		set := token.NewFileSet()
+		parsed, parseErr := parser.ParseFile(set, file, nil, 0)
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		ast.Inspect(parsed, func(node ast.Node) bool {
+			literal, ok := node.(*ast.BasicLit)
+			if !ok || literal.Kind != token.STRING {
+				return true
+			}
+			text, _ := strconv.Unquote(literal.Value)
+			for _, m := range quoted.FindAllStringSubmatch(text, -1) {
+				printed = append(printed, helpTestExample{source: set.Position(literal.Pos()).String(), command: m[1]})
+			}
+			return true
+		})
+	}
+	if len(printed) == 0 {
+		t.Fatal("found no command in the program's messages; the extraction is broken, not the messages")
+	}
+	return printed
+}
+
+// shownCommands returns every `stem ...` command the CLI help, the program's
+// messages and the web UI's texts tell an operator to run, with the place each is from.
 func shownCommands(t *testing.T) helpTestExamples {
 	t.Helper()
 	var shown helpTestExamples
@@ -35,6 +76,10 @@ func shownCommands(t *testing.T) helpTestExamples {
 		for _, step := range tutorial.Steps {
 			add("tutorial "+id, step.Command)
 		}
+	}
+
+	for _, example := range printedCommands(t) {
+		add(example.source, example.command)
 	}
 
 	files, err := filepath.Glob(filepath.Join(localesDir, "*", "*.json"))
