@@ -44,8 +44,8 @@ var ErrOtherReflector = errors.New("the reflector's certificate is not the one t
 // RefusedError is a reflector's refusal of a session.
 type RefusedError struct {
 	Reason Reason
-	// Limit is the reflector's limit, for a request above it: Mbps, seconds or
-	// streams.
+	// Limit is the reflector's limit, for a request above it, or below it for
+	// ReasonRateLow: Mbps, seconds or streams.
 	Limit float64
 }
 
@@ -59,6 +59,8 @@ func (e *RefusedError) Error() string {
 		return "the reflector is still ending the last test"
 	case ReasonRate:
 		return fmt.Sprintf("the reflector allows at most %g Mbps", e.Limit)
+	case ReasonRateLow:
+		return fmt.Sprintf("the reflector needs a rate of at least %g Mbps", e.Limit)
 	case ReasonLink:
 		return fmt.Sprintf("the reflector's link carries at most %g Mbps", e.Limit)
 	case ReasonLinkUnknown:

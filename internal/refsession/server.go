@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/netip"
 	"sync"
@@ -51,12 +52,20 @@ type Limits struct {
 	Streams  int
 }
 
+// MinRateMbps is the lowest rate that a session can be paced at.
+const MinRateMbps = 0.001
+
+// canPace is whether rate is a number that a session can be paced at. NaN is none.
+func canPace(rate float64) bool { return rate >= MinRateMbps && !math.IsInf(rate, 1) }
+
 func (l Limits) check(r Request) (Reason, float64, bool) {
 	switch {
 	case r.Test != TestTCP && r.Test != TestBroadcast,
-		r.Duration <= 0, r.RateMbps <= 0, r.Streams < 0,
+		r.Duration <= 0, r.Streams < 0,
 		(r.Test == TestTCP) != (r.Streams > 0), (r.Test == TestBroadcast) != oneHost(r.MAC):
 		return ReasonRequest, 0, false
+	case !canPace(r.RateMbps):
+		return ReasonRateLow, MinRateMbps, false
 	case r.RateMbps > l.RateMbps:
 		return ReasonRate, l.RateMbps, false
 	case r.Duration > l.Duration:

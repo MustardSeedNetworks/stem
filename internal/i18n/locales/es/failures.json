@@ -91,6 +91,10 @@
     "message": "Esta prueba envía a la tasa de línea y el reflector permite {{limit, number(useGrouping: false)}} Mbps.",
     "hint": "Cree en el reflector un código de emparejamiento nuevo con un límite de tasa más alto, o sin límite."
   },
+  "refused_rate_low": {
+    "message": "La tasa de la ruta está por debajo de {{limit, number(useGrouping: false; maximumFractionDigits: 3)}} Mbps, la más baja a la que puede enviar el reflector.",
+    "hint": "Introduzca la tasa del enlace más lento de la ruta, o 0 para la tasa de línea."
+  },
   "refused_link": {
     "message": "Esta prueba envía más de lo que admite el enlace de {{limit, number(useGrouping: false)}} Mbps del reflector.",
     "hint": "Introduzca {{limit, number(useGrouping: false)}} Mbps como velocidad de la interfaz de este equipo, o como tasa de la ruta en una prueba TCP, y repítala."

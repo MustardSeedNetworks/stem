@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"math"
 	"net"
 	"net/netip"
 	"os"
@@ -198,15 +199,22 @@ func (s *Session) Local() netip.Addr {
 	return address.Addr().Unmap()
 }
 
+var errPace = errors.New("the session's rate cannot be paced")
+
 // Pace waits until n more bytes are within the rate the session agreed. It lets a
-// tenth of a second's worth go at once, so that waiting costs no throughput.
+// tenth of a second's worth go at once, so that waiting costs no throughput. It
+// refuses a rate that no session can have, and a wait too long for a [time.Duration].
 func (s *Session) Pace(ctx context.Context, n uint64) error {
 	const (
 		burst          = 100 * time.Millisecond
 		bitsPerMegabit = 1e6
 		bitsPerByte    = 8
 	)
-	takes := time.Duration(float64(n) * bitsPerByte / (s.Request.RateMbps * bitsPerMegabit) * float64(time.Second))
+	nanoseconds := float64(n) * bitsPerByte / (s.Request.RateMbps * bitsPerMegabit) * float64(time.Second)
+	if !canPace(s.Request.RateMbps) || nanoseconds >= math.MaxInt64 {
+		return errPace
+	}
+	takes := time.Duration(nanoseconds)
 	s.mu.Lock()
 	now := time.Now()
 	if earliest := now.Add(-burst); s.clear.Before(earliest) {

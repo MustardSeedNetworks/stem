@@ -181,6 +181,7 @@ const (
 	ReasonBusy        Reason = "busy"         // another test master has the session
 	ReasonEnding      Reason = "ending"       // the last session is over, but not yet cleared away
 	ReasonRate        Reason = "rate"         // above the operator's rate limit
+	ReasonRateLow     Reason = "rate_low"     // below what a session can be paced at
 	ReasonLink        Reason = "link"         // above what the reflector's own link carries
 	ReasonLinkUnknown Reason = "link_unknown" // the reflector does not know how fast its link is
 	ReasonDuration    Reason = "duration"     // above the operator's time limit
