@@ -61,7 +61,7 @@ repos:
   # Same major as CI's c-lint job (clang-format-18): another major reformats
   # files CI considers clean.
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v18.1.8
+    rev: v23.1.5
     hooks:
       - id: clang-format
         types_or: [c, c++]
