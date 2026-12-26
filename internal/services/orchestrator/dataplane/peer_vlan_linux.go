@@ -74,7 +74,7 @@ func askOnVLAN(cfg *Config) (resolvedPeer, error) {
 
 	peer := resolvedPeer{
 		localIP: source.As4(), remoteIP: [4]byte(remoteIP.To4()),
-		sourcePort: defaultSourcePort, remotePort: cfg.PeerPort,
+		remotePort: cfg.PeerPort,
 	}
 	if !cfg.VLAN.SourceIsFree() {
 		if err = line.checkFree(peer.localIP); err != nil {

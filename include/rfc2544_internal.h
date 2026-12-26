@@ -216,9 +216,10 @@ int rfc2544_get_service_marks(const rfc2544_ctx_t *ctx, uint32_t service_id, mar
 frame_way_t *way_of_service(rfc2544_ctx_t *ctx, uint32_t service_id);
 /* A received frame without its one or two VLAN tags, however the platform handed it over. */
 const uint8_t *without_tags(const packet_t *pkt, uint32_t *len, vlan_tags_t *tags);
-bool           came_this_way(const frame_way_t *way, const uint8_t *frame, uint32_t len);
+bool           came_this_way(const rfc2544_ctx_t *ctx, const frame_way_t *way, const uint8_t *frame,
+                             uint32_t len);
 /* Both together: NULL for a frame that did not come between the two addresses. */
-const uint8_t *untagged_frame(const frame_way_t *way, const packet_t *pkt, uint32_t *len,
+const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uint32_t *len,
                               vlan_tags_t *tags);
 /* Puts this DSCP value on every frame of the tests to come; a negative one is no choice,
  * and the frames carry 0. */

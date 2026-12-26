@@ -337,7 +337,8 @@ static void y1564_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
             s++;
         }
         uint64_t tx_ts = y1564_get_tx_timestamp(data, len);
-        if (s == count || tx_ts <= warmup_last_tx_ns || !came_this_way(streams[s].way, data, len)) {
+        if (s == count || tx_ts <= warmup_last_tx_ns ||
+            !came_this_way(ctx, streams[s].way, data, len)) {
             continue;
         }
         y1564_stream_t *stream = &streams[s];

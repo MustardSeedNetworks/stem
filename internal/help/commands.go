@@ -173,7 +173,7 @@ func testCommandBasicFlags() []FlagHelp {
 			Long:       "--peer-port",
 			Type:       TypeInteger,
 			Default:    "3842",
-			TechDesc:   "Reflector UDP port",
+			TechDesc:   "Reflector UDP port; the test sends from port 12345, or from a free one if that is taken",
 			LaymanDesc: "UDP port used by the reflector",
 		},
 		{

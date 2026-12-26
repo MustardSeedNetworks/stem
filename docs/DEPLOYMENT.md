@@ -43,7 +43,9 @@
 - Network interface with promiscuous mode support
 - Raw-socket access for test traffic: the packages grant it to the `stem` service account, so the
   service does not run as root (a source build run by hand needs root or `setcap`)
-- Firewall rules allowing UDP traffic for testing
+- Firewall rules on the path allowing UDP traffic for testing: to the reflector's port 3842, and back
+  to port 12345 on this computer. If another program or a second test has port 12345, a test
+  uses a free port instead, so a rule that names 12345 stops it
 
 ---
 
