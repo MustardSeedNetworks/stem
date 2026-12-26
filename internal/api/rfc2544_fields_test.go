@@ -20,9 +20,9 @@ func TestRFC2544RefusesSettingsTheRunCannotHonour(t *testing.T) {
 		wantMessage string
 	}{
 		{"bidirectional", "bidirectional", "true", "does not accept: bidirectional"},
-		{"step below the finest", "stepSize", "0.05", "outside 0.1% to 50%"},
-		{"step above the coarsest", "stepSize", "60", "outside 0.1% to 50%"},
-		{"negative step", "stepSize", "-10", "outside 0.1% to 50%"},
+		{"step below the finest", "stepSize", "0.05", "must be from 0.1 to 50"},
+		{"step above the coarsest", "stepSize", "60", "must be from 0.1 to 50"},
+		{"negative step", "stepSize", "-10", "must be from 0.1 to 50"},
 	}
 
 	for _, tc := range cases {

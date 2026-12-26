@@ -115,6 +115,14 @@
     "message": "La prueba de difusión permite un calentamiento máximo de {{limit, number(useGrouping: false)}} s.",
     "hint": "Acorte el calentamiento. Precede a cada ensayo y todos los ensayos deben caber en una hora."
   },
+  "setting_outside": {
+    "message": "El ajuste {{setting}} debe estar entre {{lowest, number(useGrouping: false)}} y {{highest, number(useGrouping: false)}}{{unit}}.",
+    "hint": "Elija un valor de ese intervalo. Para usar el valor predeterminado, omita el ajuste."
+  },
+  "setting_not_whole": {
+    "message": "El ajuste {{setting}} debe ser un número entero entre {{lowest, number(useGrouping: false)}} y {{highest, number(useGrouping: false)}}{{unit}}.",
+    "hint": "Elija un valor de ese intervalo. Para usar el valor predeterminado, omita el ajuste."
+  },
   "refused_streams": {
     "message": "Esta prueba usa más flujos de los {{limit, number(useGrouping: false)}} que permite el reflector.",
     "hint": "Elija menos flujos."

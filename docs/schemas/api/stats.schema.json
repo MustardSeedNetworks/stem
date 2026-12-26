@@ -198,37 +198,51 @@
           "type": "integer"
         },
         "targetRateMbps": {
-          "type": "number"
+          "type": "number",
+          "maximum": 400000,
+          "minimum": 0
         },
         "minRTTMs": {
-          "type": "number"
+          "type": "number",
+          "maximum": 60000,
+          "minimum": 0,
+          "default": 0
         },
         "maxRTTMs": {
-          "type": "number"
+          "type": "number",
+          "maximum": 60000,
+          "minimum": 0.001,
+          "default": 100
         },
         "rwndSize": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 16777216,
+          "minimum": 1024,
+          "default": 65535
         },
         "duration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 3600,
+          "minimum": 1,
+          "default": 30
         },
         "parallelStreams": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 64,
+          "minimum": 1,
+          "default": 1
         },
         "mss": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 8960,
+          "minimum": 536,
+          "default": 1460
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "targetRateMbps",
-        "minRTTMs",
-        "maxRTTMs",
-        "rwndSize",
-        "duration",
-        "parallelStreams",
-        "mss"
+        "minRTTMs"
       ]
     },
     "ProbeTestConfig": {
@@ -249,18 +263,22 @@
           "type": "integer"
         },
         "count": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 10000,
+          "minimum": 1,
+          "default": 10
         },
         "intervalMs": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 60000,
+          "minimum": 1,
+          "default": 100
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "frameSize",
-        "count",
-        "intervalMs"
+        "frameSize"
       ]
     },
     "RFC2544TestConfig": {
@@ -278,7 +296,10 @@
           "type": "integer"
         },
         "duration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 3600,
+          "minimum": 1,
+          "default": 60
         },
         "frameSizes": {
           "items": {
@@ -293,30 +314,41 @@
           "type": "array"
         },
         "resolution": {
-          "type": "number"
+          "type": "number",
+          "maximum": 10,
+          "minimum": 0.01,
+          "default": 0.1
         },
         "maxLoss": {
-          "type": "number"
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0,
+          "default": 0
         },
         "warmup": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 600,
+          "minimum": 0,
+          "default": 2
         },
         "trials": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 100,
+          "minimum": 1,
+          "default": 3
         },
         "stepSize": {
-          "type": "number"
+          "type": "number",
+          "maximum": 50,
+          "minimum": 0.1,
+          "default": 10
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "duration",
-        "resolution",
         "maxLoss",
-        "warmup",
-        "trials",
-        "stepSize"
+        "warmup"
       ]
     },
     "RFC2889TestConfig": {
@@ -337,20 +369,28 @@
           "type": "integer"
         },
         "duration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 3600,
+          "minimum": 1,
+          "default": 60
         },
         "warmup": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 600,
+          "minimum": 0,
+          "default": 2
         },
         "acceptableLoss": {
-          "type": "number"
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0,
+          "default": 0
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
         "frameSize",
-        "duration",
         "warmup",
         "acceptableLoss"
       ]
@@ -358,33 +398,52 @@
     "RFC6349TestConfig": {
       "properties": {
         "bottleneckMbps": {
-          "type": "number"
+          "type": "number",
+          "maximum": 400000,
+          "minimum": 0,
+          "default": 0
         },
         "streams": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 64,
+          "minimum": 1,
+          "default": 1
         },
         "duration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 300,
+          "minimum": 1,
+          "default": 31
         },
         "windowBytes": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 1073741824,
+          "minimum": 0,
+          "default": 0
         },
         "maxTransferTimeRatio": {
-          "type": "number"
+          "type": "number",
+          "maximum": 1000,
+          "minimum": 0,
+          "default": 0
         },
         "minEfficiencyPct": {
-          "type": "number"
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0,
+          "default": 0
         },
         "maxBufferDelayPct": {
-          "type": "number"
+          "type": "number",
+          "maximum": 100000,
+          "minimum": 0,
+          "default": 0
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
         "bottleneckMbps",
-        "streams",
-        "duration",
         "windowBytes",
         "maxTransferTimeRatio",
         "minEfficiencyPct",
@@ -601,32 +660,44 @@
           "type": "integer"
         },
         "duration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 3600,
+          "minimum": 1,
+          "default": 60
         },
         "warmup": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 600,
+          "minimum": 0,
+          "default": 5
         },
         "frameSize": {
           "type": "integer"
         },
         "maxLatencyNs": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 1000000000,
+          "minimum": 1,
+          "default": 1000000
         },
         "maxMeanDeviationNs": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 1000000000,
+          "minimum": 1,
+          "default": 100000
         },
         "maxLossPct": {
-          "type": "number"
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0,
+          "default": 0
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "duration",
         "warmup",
         "frameSize",
-        "maxLatencyNs",
-        "maxMeanDeviationNs",
         "maxLossPct"
       ]
     },
@@ -821,24 +892,34 @@
           "type": "integer"
         },
         "ratePct": {
-          "type": "number"
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0.01,
+          "default": 100
         },
         "duration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 86400,
+          "minimum": 1,
+          "default": 60
         },
         "warmup": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 600,
+          "minimum": 0,
+          "default": 2
         },
         "streamId": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 0,
+          "default": 1
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
         "frameSize",
-        "ratePct",
-        "duration",
         "warmup",
         "streamId"
       ]
@@ -879,10 +960,15 @@
           "type": "integer"
         },
         "cir": {
-          "type": "number"
+          "type": "number",
+          "maximum": 400000,
+          "minimum": 1
         },
         "eir": {
-          "type": "number"
+          "type": "number",
+          "maximum": 400000,
+          "minimum": 0,
+          "default": 0
         },
         "policing": {
           "type": "boolean"
@@ -906,30 +992,40 @@
           "type": "array"
         },
         "configStepDuration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 300,
+          "minimum": 1,
+          "default": 15
         },
         "perfTestDuration": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 86400,
+          "minimum": 1,
+          "default": 900
         },
         "flrThreshold": {
-          "type": "number"
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0,
+          "default": 0.01
         },
         "fdThreshold": {
-          "type": "number"
+          "type": "number",
+          "maximum": 60000,
+          "minimum": 0.001,
+          "default": 10
         },
         "fdvThreshold": {
-          "type": "number"
+          "type": "number",
+          "maximum": 60000,
+          "minimum": 0.001,
+          "default": 5
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "cir",
-        "configStepDuration",
-        "perfTestDuration",
-        "flrThreshold",
-        "fdThreshold",
-        "fdvThreshold"
+        "flrThreshold"
       ]
     }
   },

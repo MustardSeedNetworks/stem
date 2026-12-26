@@ -234,15 +234,24 @@ func isTrafficGenTest(testType string) bool {
 	return testType == "custom_stream" || testType == "trafficgen"
 }
 
+// setGiven leaves a setting out that the plan left out, so that the module's default
+// applies. No setting that comes through here can be 0 (setting_limits.json).
+func setGiven[T comparable](params map[string]any, key string, value T) {
+	var leftOut T
+	if value != leftOut {
+		params[key] = value
+	}
+}
+
 // populateRFC2544Params populates the params map with RFC 2544 config.
 func populateRFC2544Params(modCfg *modtypes.TestConfig, c *RFC2544TestConfig) {
 	modCfg.Duration = c.Duration
-	modCfg.Params["duration"] = c.Duration
-	modCfg.Params["resolution"] = c.Resolution
+	setGiven(modCfg.Params, "duration", c.Duration)
+	setGiven(modCfg.Params, "resolution", c.Resolution)
 	modCfg.Params["max_loss"] = c.MaxLoss
 	modCfg.Params["warmup"] = c.Warmup
-	modCfg.Params["trials"] = c.Trials
-	modCfg.Params["step_pct"] = c.StepSize
+	setGiven(modCfg.Params, "trials", c.Trials)
+	setGiven(modCfg.Params, "step_pct", c.StepSize)
 }
 
 // populateRFC2889Params populates the params map with RFC 2889 config.
@@ -250,7 +259,7 @@ func populateRFC2889Params(modCfg *modtypes.TestConfig, c *RFC2889TestConfig) {
 	modCfg.FrameSize = c.FrameSize
 	modCfg.Duration = int(c.Duration)
 	modCfg.Params["frame_size"] = c.FrameSize
-	modCfg.Params["duration_sec"] = c.Duration
+	setGiven(modCfg.Params, "duration_sec", c.Duration)
 	modCfg.Params["warmup_sec"] = c.Warmup
 	modCfg.Params["acceptable_loss_pct"] = c.AcceptableLoss
 }
@@ -259,7 +268,7 @@ func populateRFC2889Params(modCfg *modtypes.TestConfig, c *RFC2889TestConfig) {
 func populateTCPParams(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
 	modCfg.Duration = int(c.Duration)
 	modCfg.Params["bottleneck_mbps"] = c.BottleneckMbps
-	modCfg.Params["streams"] = c.Streams
+	setGiven(modCfg.Params, "streams", c.Streams)
 	modCfg.Params["window_bytes"] = c.WindowBytes
 	modCfg.Params["max_transfer_time_ratio"] = c.MaxTransferTimeRatio
 	modCfg.Params["min_efficiency_pct"] = c.MinEfficiencyPct
@@ -269,44 +278,46 @@ func populateTCPParams(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
 // populatePathCheckParams populates the params map with path check config.
 func populatePathCheckParams(modCfg *modtypes.TestConfig, c *PathCheckTestConfig) {
 	modCfg.Duration = int(c.Duration)
-	modCfg.Params["target_rate_mbps"] = c.TargetRateMbps
+	if c.TargetRateMbps != nil {
+		modCfg.Params["target_rate_mbps"] = *c.TargetRateMbps
+	}
 	modCfg.Params["min_rtt_ms"] = c.MinRTTMs
-	modCfg.Params["max_rtt_ms"] = c.MaxRTTMs
-	modCfg.Params["rwnd_size"] = c.RWNDSize
-	modCfg.Params["duration_sec"] = c.Duration
-	modCfg.Params["parallel_streams"] = c.ParallelStreams
-	modCfg.Params["mss"] = c.MSS
+	setGiven(modCfg.Params, "max_rtt_ms", c.MaxRTTMs)
+	setGiven(modCfg.Params, "rwnd_size", c.RWNDSize)
+	setGiven(modCfg.Params, "duration_sec", c.Duration)
+	setGiven(modCfg.Params, "parallel_streams", c.ParallelStreams)
+	setGiven(modCfg.Params, "mss", c.MSS)
 }
 
 // populateY1564Params populates the params map with Y.1564 config.
 func populateY1564Params(modCfg *modtypes.TestConfig, c *Y1564TestConfig) {
 	modCfg.Duration = int(c.PerfTestDuration)
-	modCfg.Params["cir"] = c.CIR
+	setGiven(modCfg.Params, "cir", c.CIR)
 	modCfg.Params["eir"] = c.EIR
 	modCfg.Params["policing"] = c.Policing
-	modCfg.Params["config_duration_sec"] = c.ConfigStepDuration
-	modCfg.Params["perf_duration_sec"] = c.PerfTestDuration
+	setGiven(modCfg.Params, "config_duration_sec", c.ConfigStepDuration)
+	setGiven(modCfg.Params, "perf_duration_sec", c.PerfTestDuration)
 	modCfg.Params["flr_threshold_pct"] = c.FLRThreshold
-	modCfg.Params["fd_threshold_ms"] = c.FDThreshold
-	modCfg.Params["fdv_threshold_ms"] = c.FDVThreshold
+	setGiven(modCfg.Params, "fd_threshold_ms", c.FDThreshold)
+	setGiven(modCfg.Params, "fdv_threshold_ms", c.FDVThreshold)
 }
 
 // populateProbeParams populates the params map with the probe config.
 func populateProbeParams(modCfg *modtypes.TestConfig, c *ProbeTestConfig) {
 	modCfg.FrameSize = c.FrameSize
-	modCfg.Params["count"] = c.Count
-	modCfg.Params["interval_ms"] = c.IntervalMs
+	setGiven(modCfg.Params, "count", c.Count)
+	setGiven(modCfg.Params, "interval_ms", c.IntervalMs)
 }
 
 // populateTSNParams populates the params map with TSN config.
 func populateTSNParams(modCfg *modtypes.TestConfig, c *TSNTestConfig) {
 	modCfg.Duration = int(c.Duration)
 	modCfg.FrameSize = c.FrameSize
-	modCfg.Params["duration_sec"] = c.Duration
+	setGiven(modCfg.Params, "duration_sec", c.Duration)
 	modCfg.Params["warmup_sec"] = c.Warmup
 	modCfg.Params["frame_size"] = c.FrameSize
-	modCfg.Params["max_latency_ns"] = c.MaxLatencyNs
-	modCfg.Params["max_mean_deviation_ns"] = c.MaxMeanDeviationNs
+	setGiven(modCfg.Params, "max_latency_ns", c.MaxLatencyNs)
+	setGiven(modCfg.Params, "max_mean_deviation_ns", c.MaxMeanDeviationNs)
 	modCfg.Params["max_loss_pct"] = c.MaxLossPct
 }
 
@@ -315,8 +326,8 @@ func populateTrafficGenParams(modCfg *modtypes.TestConfig, c *TrafficGenTestConf
 	modCfg.Duration = int(c.Duration)
 	modCfg.FrameSize = c.FrameSize
 	modCfg.Params["frame_size"] = c.FrameSize
-	modCfg.Params["rate_pct"] = c.RatePct
-	modCfg.Params["duration_sec"] = c.Duration
+	setGiven(modCfg.Params, "rate_pct", c.RatePct)
+	setGiven(modCfg.Params, "duration_sec", c.Duration)
 	modCfg.Params["warmup_sec"] = c.Warmup
 	modCfg.Params["stream_id"] = c.StreamID
 }

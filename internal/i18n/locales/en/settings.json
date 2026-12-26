@@ -306,6 +306,11 @@
     }
   },
   "testConfig": {
+    "range": {
+      "number": "Enter a number from {{lowest, number}} to {{highest, number}}{{unit}}.",
+      "whole": "Enter a whole number from {{lowest, number}} to {{highest, number}}{{unit}}.",
+      "orZero": "Or enter 0 to leave this setting out."
+    },
     "common": {
       "summary": "Test Summary",
       "selectedTests": "Selected tests",

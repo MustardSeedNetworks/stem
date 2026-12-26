@@ -304,12 +304,11 @@ func buildRFC2889Config(cfg *modtypes.TestConfig) *dataplane.RFC2889Config {
 }
 
 func buildPathCheckConfig(cfg *modtypes.TestConfig) *dataplane.PathCheckConfig {
-	mss := cmp.Or(modtypes.GetUint32Param(cfg.Params, "mss", 0), defaultPathCheckMSS)
+	mss := segmentSize(cfg)
 	return &dataplane.PathCheckConfig{
-		TargetRateMbps: modtypes.GetFloat64Param(cfg.Params, "target_rate_mbps",
-			cfg.DefaultMbps(defaultPathCheckTargetRate, segmentWireShare(mss, cfg.VLAN.Bytes()))),
-		MinRTTMs: modtypes.GetFloat64Param(cfg.Params, "min_rtt_ms", defaultPathCheckMinRTTMs),
-		MaxRTTMs: modtypes.GetFloat64Param(cfg.Params, "max_rtt_ms", defaultPathCheckMaxRTTMs),
+		TargetRateMbps: modtypes.GetFloat64Param(cfg.Params, "target_rate_mbps", DefaultTargetRate(cfg)),
+		MinRTTMs:       modtypes.GetFloat64Param(cfg.Params, "min_rtt_ms", defaultPathCheckMinRTTMs),
+		MaxRTTMs:       modtypes.GetFloat64Param(cfg.Params, "max_rtt_ms", defaultPathCheckMaxRTTMs),
 		// 0 is "unset" for these four.
 		RWNDSize: cmp.Or(modtypes.GetUint32Param(cfg.Params, "rwnd_size", 0), defaultPathCheckRWND),
 		DurationSec: cmp.Or(modtypes.SafeIntToUint32(cfg.Duration),

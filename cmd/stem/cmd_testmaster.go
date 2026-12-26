@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"golang.org/x/text/language"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
@@ -125,7 +128,7 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 	trials := fs.Int("trials", defaultTrials, "Number of trials, for rfc2544_back_to_back and rfc2544_system_recovery")
 
 	// Y.1564 options.
-	cir := fs.Float64("cir", 0, "Committed Information Rate (Mbps)")
+	cir := fs.Float64("cir", 0, "Committed Information Rate (Mbps); 100, or less on a slow link, when left out")
 	eir := fs.Float64("eir", 0, "Excess Information Rate (Mbps), for y1564_config and y1564")
 	policing := fs.Bool("policing", false, "Check that a policer caps the service, for y1564_config and y1564")
 	fdThreshold := fs.Float64("fd-threshold", defaultFDThreshold, "Mean round-trip delay limit (ms)")
@@ -161,6 +164,9 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 			frameSizesSet = true
 		}
 	})
+	if err := checkFlagLimits(fs); err != nil {
+		return nil, err
+	}
 
 	frameMix, mixErr := parseFrameMix(*imix)
 	if mixErr != nil {
@@ -278,6 +284,44 @@ func buildStartRequest(
 	}, nil
 }
 
+func checkFlagLimits(fs *flag.FlagSet) error {
+	var err error
+	fs.Visit(func(f *flag.Flag) { err = cmp.Or(err, checkFlagLimit(f)) })
+	return err
+}
+
+// checkFlagLimit refuses a number that the daemon would refuse. A 0 has to stop here:
+// in a request it is a setting that was left out.
+func checkFlagLimit(f *flag.Flag) error {
+	var block, setting string
+	switch f.Name {
+	case "resolution", "warmup", "trials":
+		block, setting = "rfc2544", f.Name
+	case "max-loss":
+		block, setting = "rfc2544", "maxLoss"
+	case "cir", "eir":
+		block, setting = "y1564", f.Name
+	case "fd-threshold":
+		block, setting = "y1564", "fdThreshold"
+	case "fdv-threshold":
+		block, setting = "y1564", "fdvThreshold"
+	case "flr-threshold":
+		block, setting = "y1564", "flrThreshold"
+	default:
+		return nil
+	}
+	limit := modtypes.SettingLimits()[block][setting]
+	value, err := strconv.ParseFloat(f.Value.String(), 64)
+	if err == nil && limit.Allows(value) {
+		return nil
+	}
+	text, err := limit.Failure("--" + f.Name).Text(language.AmericanEnglish)
+	if err != nil {
+		return fmt.Errorf("word the limit of --%s: %w", f.Name, err)
+	}
+	return fmt.Errorf("%s\nNext step: %s", text.Message, text.Hint)
+}
+
 // stepConfig is the one config block testType reads, filled from the flags.
 // The daemon validates every block a step carries, so a block for another
 // standard is not inert: a Y.1564 block holding the RFC 2544 sizes refused the
@@ -309,6 +353,12 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 			Trials:     trials,
 		}}
 	case api.IsServiceActivationTest(testType):
+		// Each step of the configuration test is short; the performance test is what
+		// a long duration is for.
+		stepSeconds := seconds
+		if modtypes.UsesSetting(testType, "perfTestDuration") {
+			stepSeconds = min(seconds, uint32(modtypes.SettingLimits()["y1564"]["configStepDuration"].Max))
+		}
 		var y1564Sizes []uint32
 		if flags.frameSizesSet {
 			y1564Sizes = frameSizes
@@ -329,7 +379,7 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 			FDThreshold:        flags.fdThreshold,
 			FDVThreshold:       flags.fdvThreshold,
 			FLRThreshold:       flags.flrThreshold,
-			ConfigStepDuration: seconds,
+			ConfigStepDuration: stepSeconds,
 			PerfTestDuration:   seconds,
 		}}
 	default:

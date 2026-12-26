@@ -117,7 +117,7 @@ func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req CampaignRequest
-	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
+	if !decodeTests(w, r, &req) {
 		return
 	}
 	made, err := s.makeCampaign(r, req)

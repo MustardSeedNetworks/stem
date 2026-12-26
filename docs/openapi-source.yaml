@@ -275,7 +275,11 @@ operations:
       The mix runs after the fixed sizes and reports as one more row, with
       `frameSize` 0, `mix` "IMIX" or "EMIX", and `avgFrameSize`. EMIX sizes
       must be at least 70 bytes, the Y.1564 payload's minimum, so Simple IMIX
-      is refused there. Refused with 409 while an update waits to be installed.
+      is refused there. A setting that is left out, or null, is its default, and a
+      number outside its range is refused, 0 included. `cir` and `targetRateMbps`
+      default to 100, or to what the link carries when that is less. The run's
+      record holds the values it ran with. Refused with 409 while an update waits
+      to be installed.
     tags: [Testing]
   POST /api/v1/test/stop:
     summary: Stop the run in flight

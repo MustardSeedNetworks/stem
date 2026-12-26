@@ -309,7 +309,7 @@ func pathRTT() dp.PathRTTResult {
 
 func pathConfig() api.TestConfig {
 	return api.TestConfig{PathCheck: &api.PathCheckTestConfig{
-		TargetRateMbps: 100, MaxRTTMs: 50, RWNDSize: 262144, Duration: 30, ParallelStreams: 1, MSS: 1460,
+		TargetRateMbps: new(100.0), MaxRTTMs: 50, RWNDSize: 262144, Duration: 30, ParallelStreams: 1, MSS: 1460,
 	}}
 }
 

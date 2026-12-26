@@ -232,6 +232,62 @@ func checkLoads(steps []RunPlanStep, iface string, link linkspeed.Speed) error {
 	return nil
 }
 
+// settleRates writes the rate of each step that leaves it to Stem, so that the run's
+// record and its report hold what was sent. It is the one rate that fits every frame
+// size of the step, as on the page. A plan that waits for its time keeps it open: the
+// link may be another one by then.
+func settleRates(steps []RunPlanStep, iface string, link linkspeed.Speed) {
+	// So that a rate of exactly some hundredths stays that.
+	const hundredths, rounding = 100, 1e-9
+	plan := &runPlan{Link: link}
+	for i, step := range steps {
+		rate, open := openRate(step)
+		if !open {
+			continue
+		}
+		lowest := math.Inf(1)
+		for _, run := range stepExecutions(step) {
+			lowest = min(lowest, rate(plan.moduleConfig(iface, step, run)))
+		}
+		lowest = math.Floor(lowest*hundredths*(1+rounding)) / hundredths
+		config := TestConfig{}
+		if step.Config != nil {
+			config = *step.Config
+		}
+		if isPathCheckTest(step.TestType) {
+			path := valueOf(config.PathCheck)
+			path.TargetRateMbps = &lowest
+			config.PathCheck = &path
+		} else {
+			service := valueOf(config.Y1564)
+			service.CIR = lowest
+			config.Y1564 = &service
+		}
+		steps[i].Config = &config
+	}
+}
+
+// openRate is how to work out the rate of a step that leaves it to Stem.
+func openRate(step RunPlanStep) (func(*modtypes.TestConfig) float64, bool) {
+	config := valueOf(step.Config)
+	switch {
+	case IsServiceActivationTest(step.TestType):
+		return servicetest.DefaultCIR, valueOf(config.Y1564).CIR == 0
+	case isPathCheckTest(step.TestType) && modtypes.UsesSetting(step.TestType, "targetRateMbps"):
+		return certify.DefaultTargetRate, valueOf(config.PathCheck).TargetRateMbps == nil
+	default:
+		return nil, false
+	}
+}
+
+func valueOf[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
+}
+
 // offeredLoad is the load a step's settings or their defaults ask for. The tests
 // that are not here search or sweep up to the link's own speed and no further.
 func offeredLoad(testType string, cfg *modtypes.TestConfig) (modtypes.Load, bool) {

@@ -306,6 +306,11 @@
     }
   },
   "testConfig": {
+    "range": {
+      "number": "Introduzca un número entre {{lowest, number}} y {{highest, number}}{{unit}}.",
+      "whole": "Introduzca un número entero entre {{lowest, number}} y {{highest, number}}{{unit}}.",
+      "orZero": "O introduzca 0 para prescindir de este ajuste."
+    },
     "common": {
       "summary": "Resumen de la prueba",
       "selectedTests": "Pruebas seleccionadas",

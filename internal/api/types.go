@@ -238,16 +238,16 @@ type MarkSettings struct {
 type RFC2544TestConfig struct {
 	MarkSettings
 
-	Duration   int      `json:"duration"`            // seconds
+	Duration   int      `json:"duration,omitzero"`   // seconds
 	FrameSizes []uint32 `json:"frameSizes,omitzero"` // frame sizes to test
 	// Imix adds one mixed-size stream, measured after FrameSizes as a row
 	// labelled IMIX (rfc2544_throughput and rfc2544_latency only).
 	Imix       []modtypes.FrameMixEntry `json:"imix,omitempty"`
-	Resolution float64                  `json:"resolution"` // binary search resolution %
-	MaxLoss    float64                  `json:"maxLoss"`    // max acceptable loss %
-	Warmup     int                      `json:"warmup"`     // warmup seconds
-	Trials     int                      `json:"trials"`     // trials per test point
-	StepSize   float64                  `json:"stepSize"`   // frame loss load step %; 0 is the default, 10
+	Resolution float64                  `json:"resolution,omitzero"` // binary search resolution %
+	MaxLoss    float64                  `json:"maxLoss"`             // max acceptable loss %
+	Warmup     int                      `json:"warmup"`              // warmup seconds
+	Trials     int                      `json:"trials,omitzero"`     // trials per test point
+	StepSize   float64                  `json:"stepSize,omitzero"`   // frame loss load step %; 0 is the default, 10
 }
 
 // RFC2889TestConfig matches frontend RFC2889Config.
@@ -255,7 +255,7 @@ type RFC2889TestConfig struct {
 	MarkSettings
 
 	FrameSize      uint32  `json:"frameSize"`
-	Duration       uint32  `json:"duration"`
+	Duration       uint32  `json:"duration,omitzero"`
 	Warmup         uint32  `json:"warmup"`
 	AcceptableLoss float64 `json:"acceptableLoss"`
 }
@@ -263,9 +263,9 @@ type RFC2889TestConfig struct {
 // RFC6349TestConfig is the TCP throughput test's settings.
 type RFC6349TestConfig struct {
 	BottleneckMbps float64 `json:"bottleneckMbps"` // the slowest link on the path; 0 is the line rate
-	Streams        uint32  `json:"streams"`
-	Duration       uint32  `json:"duration"`    // each way
-	WindowBytes    uint32  `json:"windowBytes"` // 0 leaves it to the operating system
+	Streams        uint32  `json:"streams,omitzero"`
+	Duration       uint32  `json:"duration,omitzero"` // each way
+	WindowBytes    uint32  `json:"windowBytes"`       // 0 leaves it to the operating system
 	// Limits. RFC 6349 sets none, and a 0 is not judged.
 	MaxTransferTimeRatio float64 `json:"maxTransferTimeRatio"`
 	MinEfficiencyPct     float64 `json:"minEfficiencyPct"`
@@ -276,20 +276,22 @@ type RFC6349TestConfig struct {
 type PathCheckTestConfig struct {
 	MarkSettings
 
-	TargetRateMbps  float64 `json:"targetRateMbps"` // segment payload; 0 is what the line carries
-	MinRTTMs        float64 `json:"minRTTMs"`
-	MaxRTTMs        float64 `json:"maxRTTMs"`
-	RWNDSize        uint32  `json:"rwndSize"`
-	Duration        uint32  `json:"duration"`
-	ParallelStreams uint32  `json:"parallelStreams"`
-	MSS             uint32  `json:"mss"`
+	// TargetRateMbps counts segment payload. 0 is what the line carries. Left out, it is
+	// 100, or less on a link that carries less.
+	TargetRateMbps  *float64 `json:"targetRateMbps,omitempty"`
+	MinRTTMs        float64  `json:"minRTTMs"`
+	MaxRTTMs        float64  `json:"maxRTTMs,omitzero"`
+	RWNDSize        uint32   `json:"rwndSize,omitzero"`
+	Duration        uint32   `json:"duration,omitzero"`
+	ParallelStreams uint32   `json:"parallelStreams,omitzero"`
+	MSS             uint32   `json:"mss,omitzero"`
 }
 
 // Y1564TestConfig matches frontend Y1564Config.
 type Y1564TestConfig struct {
 	MarkSettings
 
-	CIR float64 `json:"cir"` // Committed Information Rate Mbps
+	CIR float64 `json:"cir,omitzero"` // Committed Information Rate Mbps
 	// EIR and Policing apply to the configuration test: the rates above the CIR
 	// (Y.1564 clause 8, B.2 and C.2).
 	EIR      float64 `json:"eir,omitempty"` // Excess Information Rate Mbps; 0 for none
@@ -302,11 +304,11 @@ type Y1564TestConfig struct {
 	// Emix adds one mixed-size service stream, measured after FrameSizes as a
 	// row labelled EMIX. Every size must be at least 70 bytes.
 	Emix               []modtypes.FrameMixEntry `json:"emix,omitempty"`
-	ConfigStepDuration uint32                   `json:"configStepDuration"` // seconds
-	PerfTestDuration   uint32                   `json:"perfTestDuration"`   // seconds
-	FLRThreshold       float64                  `json:"flrThreshold"`       // Frame Loss Ratio %
-	FDThreshold        float64                  `json:"fdThreshold"`        // Frame Delay ms
-	FDVThreshold       float64                  `json:"fdvThreshold"`       // Frame Delay Variation ms
+	ConfigStepDuration uint32                   `json:"configStepDuration,omitzero"` // seconds
+	PerfTestDuration   uint32                   `json:"perfTestDuration,omitzero"`   // seconds
+	FLRThreshold       float64                  `json:"flrThreshold"`                // Frame Loss Ratio %
+	FDThreshold        float64                  `json:"fdThreshold,omitzero"`        // Frame Delay ms
+	FDVThreshold       float64                  `json:"fdvThreshold,omitzero"`       // Frame Delay Variation ms
 }
 
 // ProbeTestConfig matches frontend ProbeConfig.
@@ -314,19 +316,19 @@ type ProbeTestConfig struct {
 	MarkSettings
 
 	FrameSize  uint32 `json:"frameSize"`
-	Count      uint32 `json:"count"`      // frames to send
-	IntervalMs uint32 `json:"intervalMs"` // one frame every this long
+	Count      uint32 `json:"count,omitzero"`      // frames to send
+	IntervalMs uint32 `json:"intervalMs,omitzero"` // one frame every this long
 }
 
 // TSNTestConfig matches frontend TSNConfig.
 type TSNTestConfig struct {
 	MarkSettings
 
-	Duration           uint32  `json:"duration"`
+	Duration           uint32  `json:"duration,omitzero"`
 	Warmup             uint32  `json:"warmup"`
 	FrameSize          uint32  `json:"frameSize"`
-	MaxLatencyNs       uint32  `json:"maxLatencyNs"`
-	MaxMeanDeviationNs uint32  `json:"maxMeanDeviationNs"`
+	MaxLatencyNs       uint32  `json:"maxLatencyNs,omitzero"`
+	MaxMeanDeviationNs uint32  `json:"maxMeanDeviationNs,omitzero"`
 	MaxLossPct         float64 `json:"maxLossPct"` // 0, the default, allows no loss
 }
 
@@ -335,8 +337,8 @@ type TrafficGenTestConfig struct {
 	MarkSettings
 
 	FrameSize uint32  `json:"frameSize"`
-	RatePct   float64 `json:"ratePct"`
-	Duration  uint32  `json:"duration"`
+	RatePct   float64 `json:"ratePct,omitzero"`
+	Duration  uint32  `json:"duration,omitzero"`
 	Warmup    uint32  `json:"warmup"`
 	StreamID  uint32  `json:"streamId"`
 }

@@ -965,18 +965,38 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 30
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 maxRTTMs:
+                    default: 100
+                    maximum: 60000
+                    minimum: 0.001
                     type: number
                 minRTTMs:
+                    default: 0
+                    maximum: 60000
+                    minimum: 0
                     type: number
                 mss:
+                    default: 1460
+                    maximum: 8960
+                    minimum: 536
                     type: integer
                 parallelStreams:
+                    default: 1
+                    maximum: 64
+                    minimum: 1
                     type: integer
                 rwndSize:
+                    default: 65535
+                    maximum: 1.6777216e+07
+                    minimum: 1024
                     type: integer
                 targetRateMbps:
+                    maximum: 400000
+                    minimum: 0
                     type: number
                 vlanId:
                     type: integer
@@ -985,13 +1005,7 @@ components:
                 vlanSource:
                     type: string
             required:
-                - targetRateMbps
                 - minRTTMs
-                - maxRTTMs
-                - rwndSize
-                - duration
-                - parallelStreams
-                - mss
             type: object
         PathCheckTestConfigInput:
             additionalProperties: false
@@ -999,18 +1013,38 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 30
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 maxRTTMs:
+                    default: 100
+                    maximum: 60000
+                    minimum: 0.001
                     type: number
                 minRTTMs:
+                    default: 0
+                    maximum: 60000
+                    minimum: 0
                     type: number
                 mss:
+                    default: 1460
+                    maximum: 8960
+                    minimum: 536
                     type: integer
                 parallelStreams:
+                    default: 1
+                    maximum: 64
+                    minimum: 1
                     type: integer
                 rwndSize:
+                    default: 65535
+                    maximum: 1.6777216e+07
+                    minimum: 1024
                     type: integer
                 targetRateMbps:
+                    maximum: 400000
+                    minimum: 0
                     type: number
                 vlanId:
                     type: integer
@@ -1164,12 +1198,18 @@ components:
         ProbeTestConfig:
             properties:
                 count:
+                    default: 10
+                    maximum: 10000
+                    minimum: 1
                     type: integer
                 dscp:
                     type: integer
                 frameSize:
                     type: integer
                 intervalMs:
+                    default: 100
+                    maximum: 60000
+                    minimum: 1
                     type: integer
                 vlanId:
                     type: integer
@@ -1179,19 +1219,23 @@ components:
                     type: string
             required:
                 - frameSize
-                - count
-                - intervalMs
             type: object
         ProbeTestConfigInput:
             additionalProperties: false
             properties:
                 count:
+                    default: 10
+                    maximum: 10000
+                    minimum: 1
                     type: integer
                 dscp:
                     type: integer
                 frameSize:
                     type: integer
                 intervalMs:
+                    default: 100
+                    maximum: 60000
+                    minimum: 1
                     type: integer
                 vlanId:
                     type: integer
@@ -1205,6 +1249,9 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 frameSizes:
                     items:
@@ -1215,12 +1262,24 @@ components:
                         $ref: '#/components/schemas/FrameMixEntry'
                     type: array
                 maxLoss:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 resolution:
+                    default: 0.1
+                    maximum: 10
+                    minimum: 0.01
                     type: number
                 stepSize:
+                    default: 10
+                    maximum: 50
+                    minimum: 0.1
                     type: number
                 trials:
+                    default: 3
+                    maximum: 100
+                    minimum: 1
                     type: integer
                 vlanId:
                     type: integer
@@ -1229,14 +1288,13 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 2
+                    maximum: 600
+                    minimum: 0
                     type: integer
             required:
-                - duration
-                - resolution
                 - maxLoss
                 - warmup
-                - trials
-                - stepSize
             type: object
         RFC2544TestConfigInput:
             additionalProperties: false
@@ -1244,6 +1302,9 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 frameSizes:
                     items:
@@ -1254,12 +1315,24 @@ components:
                         $ref: '#/components/schemas/FrameMixEntryInput'
                     type: array
                 maxLoss:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 resolution:
+                    default: 0.1
+                    maximum: 10
+                    minimum: 0.01
                     type: number
                 stepSize:
+                    default: 10
+                    maximum: 50
+                    minimum: 0.1
                     type: number
                 trials:
+                    default: 3
+                    maximum: 100
+                    minimum: 1
                     type: integer
                 vlanId:
                     type: integer
@@ -1268,6 +1341,9 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 2
+                    maximum: 600
+                    minimum: 0
                     type: integer
             type: object
         RFC2889BroadcastResult:
@@ -1371,10 +1447,16 @@ components:
         RFC2889TestConfig:
             properties:
                 acceptableLoss:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 frameSize:
                     type: integer
@@ -1385,10 +1467,12 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 2
+                    maximum: 600
+                    minimum: 0
                     type: integer
             required:
                 - frameSize
-                - duration
                 - warmup
                 - acceptableLoss
             type: object
@@ -1396,10 +1480,16 @@ components:
             additionalProperties: false
             properties:
                 acceptableLoss:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 frameSize:
                     type: integer
@@ -1410,28 +1500,50 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 2
+                    maximum: 600
+                    minimum: 0
                     type: integer
             type: object
         RFC6349TestConfig:
             properties:
                 bottleneckMbps:
+                    default: 0
+                    maximum: 400000
+                    minimum: 0
                     type: number
                 duration:
+                    default: 31
+                    maximum: 300
+                    minimum: 1
                     type: integer
                 maxBufferDelayPct:
+                    default: 0
+                    maximum: 100000
+                    minimum: 0
                     type: number
                 maxTransferTimeRatio:
+                    default: 0
+                    maximum: 1000
+                    minimum: 0
                     type: number
                 minEfficiencyPct:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 streams:
+                    default: 1
+                    maximum: 64
+                    minimum: 1
                     type: integer
                 windowBytes:
+                    default: 0
+                    maximum: 1.073741824e+09
+                    minimum: 0
                     type: integer
             required:
                 - bottleneckMbps
-                - streams
-                - duration
                 - windowBytes
                 - maxTransferTimeRatio
                 - minEfficiencyPct
@@ -1441,18 +1553,39 @@ components:
             additionalProperties: false
             properties:
                 bottleneckMbps:
+                    default: 0
+                    maximum: 400000
+                    minimum: 0
                     type: number
                 duration:
+                    default: 31
+                    maximum: 300
+                    minimum: 1
                     type: integer
                 maxBufferDelayPct:
+                    default: 0
+                    maximum: 100000
+                    minimum: 0
                     type: number
                 maxTransferTimeRatio:
+                    default: 0
+                    maximum: 1000
+                    minimum: 0
                     type: number
                 minEfficiencyPct:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 streams:
+                    default: 1
+                    maximum: 64
+                    minimum: 1
                     type: integer
                 windowBytes:
+                    default: 0
+                    maximum: 1.073741824e+09
+                    minimum: 0
                     type: integer
             type: object
         ReadinessCheck:
@@ -2111,14 +2244,26 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 frameSize:
                     type: integer
                 maxLatencyNs:
+                    default: 1e+06
+                    maximum: 1e+09
+                    minimum: 1
                     type: integer
                 maxLossPct:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 maxMeanDeviationNs:
+                    default: 100000
+                    maximum: 1e+09
+                    minimum: 1
                     type: integer
                 vlanId:
                     type: integer
@@ -2127,13 +2272,13 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 5
+                    maximum: 600
+                    minimum: 0
                     type: integer
             required:
-                - duration
                 - warmup
                 - frameSize
-                - maxLatencyNs
-                - maxMeanDeviationNs
                 - maxLossPct
             type: object
         TSNTestConfigInput:
@@ -2142,14 +2287,26 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 3600
+                    minimum: 1
                     type: integer
                 frameSize:
                     type: integer
                 maxLatencyNs:
+                    default: 1e+06
+                    maximum: 1e+09
+                    minimum: 1
                     type: integer
                 maxLossPct:
+                    default: 0
+                    maximum: 100
+                    minimum: 0
                     type: number
                 maxMeanDeviationNs:
+                    default: 100000
+                    maximum: 1e+09
+                    minimum: 1
                     type: integer
                 vlanId:
                     type: integer
@@ -2158,6 +2315,9 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 5
+                    maximum: 600
+                    minimum: 0
                     type: integer
             type: object
         Tag:
@@ -2432,12 +2592,21 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 86400
+                    minimum: 1
                     type: integer
                 frameSize:
                     type: integer
                 ratePct:
+                    default: 100
+                    maximum: 100
+                    minimum: 0.01
                     type: number
                 streamId:
+                    default: 1
+                    maximum: 65535
+                    minimum: 0
                     type: integer
                 vlanId:
                     type: integer
@@ -2446,11 +2615,12 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 2
+                    maximum: 600
+                    minimum: 0
                     type: integer
             required:
                 - frameSize
-                - ratePct
-                - duration
                 - warmup
                 - streamId
             type: object
@@ -2460,12 +2630,21 @@ components:
                 dscp:
                     type: integer
                 duration:
+                    default: 60
+                    maximum: 86400
+                    minimum: 1
                     type: integer
                 frameSize:
                     type: integer
                 ratePct:
+                    default: 100
+                    maximum: 100
+                    minimum: 0.01
                     type: number
                 streamId:
+                    default: 1
+                    maximum: 65535
+                    minimum: 0
                     type: integer
                 vlanId:
                     type: integer
@@ -2474,6 +2653,9 @@ components:
                 vlanSource:
                     type: string
                 warmup:
+                    default: 2
+                    maximum: 600
+                    minimum: 0
                     type: integer
             type: object
         Why:
@@ -2703,30 +2885,50 @@ components:
                 cbs:
                     type: integer
                 cir:
+                    maximum: 400000
+                    minimum: 1
                     type: number
                 configStepDuration:
+                    default: 15
+                    maximum: 300
+                    minimum: 1
                     type: integer
                 dscp:
                     type: integer
                 ebs:
                     type: integer
                 eir:
+                    default: 0
+                    maximum: 400000
+                    minimum: 0
                     type: number
                 emix:
                     items:
                         $ref: '#/components/schemas/FrameMixEntry'
                     type: array
                 fdThreshold:
+                    default: 10
+                    maximum: 60000
+                    minimum: 0.001
                     type: number
                 fdvThreshold:
+                    default: 5
+                    maximum: 60000
+                    minimum: 0.001
                     type: number
                 flrThreshold:
+                    default: 0.01
+                    maximum: 100
+                    minimum: 0
                     type: number
                 frameSizes:
                     items:
                         type: integer
                     type: array
                 perfTestDuration:
+                    default: 900
+                    maximum: 86400
+                    minimum: 1
                     type: integer
                 policing:
                     type: boolean
@@ -2737,12 +2939,7 @@ components:
                 vlanSource:
                     type: string
             required:
-                - cir
-                - configStepDuration
-                - perfTestDuration
                 - flrThreshold
-                - fdThreshold
-                - fdvThreshold
             type: object
         Y1564TestConfigInput:
             additionalProperties: false
@@ -2750,30 +2947,50 @@ components:
                 cbs:
                     type: integer
                 cir:
+                    maximum: 400000
+                    minimum: 1
                     type: number
                 configStepDuration:
+                    default: 15
+                    maximum: 300
+                    minimum: 1
                     type: integer
                 dscp:
                     type: integer
                 ebs:
                     type: integer
                 eir:
+                    default: 0
+                    maximum: 400000
+                    minimum: 0
                     type: number
                 emix:
                     items:
                         $ref: '#/components/schemas/FrameMixEntryInput'
                     type: array
                 fdThreshold:
+                    default: 10
+                    maximum: 60000
+                    minimum: 0.001
                     type: number
                 fdvThreshold:
+                    default: 5
+                    maximum: 60000
+                    minimum: 0.001
                     type: number
                 flrThreshold:
+                    default: 0.01
+                    maximum: 100
+                    minimum: 0
                     type: number
                 frameSizes:
                     items:
                         type: integer
                     type: array
                 perfTestDuration:
+                    default: 900
+                    maximum: 86400
+                    minimum: 1
                     type: integer
                 policing:
                     type: boolean
@@ -6399,7 +6616,7 @@ paths:
     /api/v1/test/start:
         post:
             description: |-
-                Each step measures every size in its frameSizes. An RFC 2544 throughput or latency step may also carry `imix`, and a Y.1564 step `emix`: a list of `{size, weight}` entries (1 to 16 distinct sizes, 64 to 9216 bytes, weights 1 to 1000) sent as one mixed-size stream in that ratio. Simple IMIX is `[{"size":64,"weight":7},{"size":570,"weight":4},{"size":1518,"weight":1}]`. The mix runs after the fixed sizes and reports as one more row, with `frameSize` 0, `mix` "IMIX" or "EMIX", and `avgFrameSize`. EMIX sizes must be at least 70 bytes, the Y.1564 payload's minimum, so Simple IMIX is refused there. Refused with 409 while an update waits to be installed.
+                Each step measures every size in its frameSizes. An RFC 2544 throughput or latency step may also carry `imix`, and a Y.1564 step `emix`: a list of `{size, weight}` entries (1 to 16 distinct sizes, 64 to 9216 bytes, weights 1 to 1000) sent as one mixed-size stream in that ratio. Simple IMIX is `[{"size":64,"weight":7},{"size":570,"weight":4},{"size":1518,"weight":1}]`. The mix runs after the fixed sizes and reports as one more row, with `frameSize` 0, `mix` "IMIX" or "EMIX", and `avgFrameSize`. EMIX sizes must be at least 70 bytes, the Y.1564 payload's minimum, so Simple IMIX is refused there. A setting that is left out, or null, is its default, and a number outside its range is refused, 0 included. `cir` and `targetRateMbps` default to 100, or to what the link carries when that is less. The run's record holds the values it ran with. Refused with 409 while an update waits to be installed.
 
                 API tokens: scope `run`.
             operationId: postApiV1TestStart

@@ -44,6 +44,8 @@ const (
 	AddressTaken       Code = "address_taken"
 	RecordedBefore     Code = "recorded_before"
 	NoLink             Code = "no_link"
+	SettingOutside     Code = "setting_outside"
+	SettingNotWhole    Code = "setting_not_whole"
 )
 
 // Plain is a code whose texts name no value.
@@ -160,6 +162,19 @@ func OverBroadcastTrial(limit, warmup float64) Failure {
 // OverBroadcastWarmup is a warm-up above limit seconds, which leaves no time for a trial.
 func OverBroadcastWarmup(limit float64) Failure {
 	return Failure{BroadcastWarmup, map[string]any{"limit": limit}}
+}
+
+// OutsideLimit is a test's setting that is not a number, or not a whole number, from
+// lowest to highest. The unit may be empty.
+func OutsideLimit(setting string, whole bool, lowest, highest float64, unit string) Failure {
+	code := SettingOutside
+	if whole {
+		code = SettingNotWhole
+	}
+	if unit != "" {
+		unit = "\u00a0" + unit
+	}
+	return Failure{code, map[string]any{"setting": setting, "lowest": lowest, "highest": highest, "unit": unit}}
 }
 
 // OverStreams is a reflector that takes no more than streams.

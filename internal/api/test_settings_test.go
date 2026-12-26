@@ -34,8 +34,8 @@ func TestTestSettingsRefuseWhatATestCannotHonor(t *testing.T) {
 			`{"pathCheck":{"maxRTTMs":9,"minRTTMs":-1}}`, "minRTTMs",
 		},
 		{
-			"path with no maximum RTT", "pathcheck_rtt",
-			`{"pathCheck":{"minRTTMs":1}}`, "maxRTTMs",
+			"path minimum RTT above the usual maximum", "pathcheck_rtt",
+			`{"pathCheck":{"minRTTMs":101}}`, "maxRTTMs",
 		},
 		{
 			"path maximum RTT below the minimum", "pathcheck_rtt",

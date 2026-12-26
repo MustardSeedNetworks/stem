@@ -5,8 +5,6 @@ package api
 import (
 	"fmt"
 
-	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -103,28 +101,6 @@ func checkMixTest(testType, label string) error {
 	default:
 		return fmt.Errorf("%s cannot run EMIX: it runs with the Y.1564 tests", testType)
 	}
-}
-
-// The frame loss step the sweep accepts, in percent of line rate. The finest
-// is what the dataplane's result buffer is sized for (maxFrameLossPoints).
-const (
-	minFrameLossStep = 0.1
-	maxFrameLossStep = 50.0
-)
-
-// validateFrameLossStep refuses a frame loss step the sweep cannot run. 0 is
-// "unset": the test applies its own default.
-func validateFrameLossStep(step RunPlanStep) error {
-	if step.Config == nil || step.Config.RFC2544 == nil {
-		return nil
-	}
-	size := step.Config.RFC2544.StepSize
-	if size == 0 || (size >= minFrameLossStep && size <= maxFrameLossStep) {
-		return nil
-	}
-	return apierr.Invalid("stepSize",
-		fmt.Sprintf("The frame loss step size %g%% is outside %g%% to %g%%.", size, minFrameLossStep, maxFrameLossStep),
-		"Choose a step within that range, or leave it out for the default of 10%.")
 }
 
 // checkFrameSize treats 0 as "unset": the module applies its own default,

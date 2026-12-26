@@ -21,9 +21,9 @@ describe('RFC6349ConfigForm', () => {
   });
 
   it.each([
-    [/^Most transfer time ratio/, '0.9', 'The ratio must be 0 or at least 1'],
-    [/^TCP window/, '100', 'The window must be 0 or at least 4096 bytes'],
-    [/^Streams/, '65', 'Streams must be at most 64'],
+    [/^Most transfer time ratio/, '0.9', /^Enter a number from 1 to 1000\. Or enter 0/],
+    [/^TCP window/, '100', /^Enter a whole number from 4096 to 1073741824.bytes\. Or enter 0/],
+    [/^Streams/, '65', 'Enter a whole number from 1 to 64.'],
   ])('refuses %s of %s at the field, and keeps it from the run', async (label, value, message) => {
     const setConfig = renderForm();
     const field = screen.getByLabelText(label);

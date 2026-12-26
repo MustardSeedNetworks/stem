@@ -13,6 +13,8 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/help"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 )
 
 // uiHelpDir holds the web UI's copy of the help topics and tutorials.
@@ -234,6 +236,9 @@ func TestHelpParameterFlagsSetTheirSetting(t *testing.T) {
 				continue
 			case reflect.DeepEqual(set, unset):
 				t.Errorf("%s: %s %s leaves %s at %v", source, p.Flag, p.Example, p.Setting, unset)
+			}
+			if p.Setting == "y1564.cir" {
+				unset = servicetest.DefaultCIR(&modtypes.TestConfig{}) // The daemon's: it knows the link.
 			}
 			def, _, err := stepSetting(id, p.Setting, p.Flag+"="+p.Default)
 			if err != nil || !reflect.DeepEqual(def, unset) {

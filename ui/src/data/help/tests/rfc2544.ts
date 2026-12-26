@@ -136,7 +136,7 @@ point A to point B and back. Lower numbers are better:
         name: 'Duration',
         setting: 'rfc2544.duration',
         type: 'integer (seconds)',
-        defaultValue: '120',
+        defaultValue: '60',
         required: false,
         techDesc: 'Test duration for statistical accuracy',
         laymanDesc: 'How long to collect measurements',

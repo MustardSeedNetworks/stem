@@ -39,6 +39,8 @@ func everyFailure() []i18n.Failure {
 		i18n.OverBroadcastTrial(180, 2),
 		i18n.OverBroadcastWarmup(181),
 		i18n.OverStreams(8),
+		i18n.OutsideLimit("resolution", false, 0.01, 10, "%"),
+		i18n.OutsideLimit("trials", true, 1, 100, ""),
 		i18n.OverWindow(false, 212992, 4194304),
 		i18n.OverWindow(true, 212992, 4194304),
 		i18n.AnswersOnPort(4000, 3842),

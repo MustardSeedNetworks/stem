@@ -17,7 +17,7 @@ func phasesOf(testType string) []phase {
 	}
 	resolution := setting{block: "rfc2544", name: "resolution", unit: "percent", zero: defaultSetting}
 	trials := setting{block: "rfc2544", name: "trials", unit: "none", zero: defaultSetting}
-	targetRate := setting{block: "pathCheck", name: "targetRateMbps", unit: "mbps", zero: defaultSetting}
+	targetRate := setting{block: "pathCheck", name: "targetRateMbps", unit: "mbps", zero: "setting.lineRate"}
 	segment := setting{block: "pathCheck", name: "mss", unit: "bytes", zero: defaultSetting}
 	switch testType {
 	case "rfc2544_throughput":
