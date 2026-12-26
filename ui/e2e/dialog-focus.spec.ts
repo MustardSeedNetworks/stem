@@ -28,6 +28,7 @@ test('Escape and Tab still work in the update dialog after a refused password', 
     pendingAction: null,
     runActive: false,
     waitingFor: null,
+    updater: null,
   };
   await skipSetupWizard(page);
   await page.route('**/api/v1/update', (route) => route.fulfill({ json: state }));

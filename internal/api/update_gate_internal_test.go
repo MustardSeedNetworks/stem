@@ -3,7 +3,6 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -286,10 +285,10 @@ func TestTheEndOfARunGivesTheUpdateItsTime(t *testing.T) {
 func TestTheWorkersRaiseARequestLeftAtStart(t *testing.T) {
 	s, _ := gateServer(t)
 	started := make(chan struct{}, 1)
-	s.startUpdate = func(context.Context) error {
+	s.starter = &fakeStarter{start: func() error {
 		started <- struct{}{}
 		return nil
-	}
+	}}
 	ask(t, s, install())
 	workers := newBackgroundComponents(s)
 	workers.Start(t.Context())

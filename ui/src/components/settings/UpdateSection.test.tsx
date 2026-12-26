@@ -44,6 +44,7 @@ function state(overrides: Partial<UpdateState> = {}): UpdateState {
     pendingAction: null,
     runActive: false,
     waitingFor: null,
+    updater: null,
     ...overrides,
   };
 }
@@ -375,6 +376,60 @@ describe('UpdateSection', () => {
     expect(await screen.findByTestId('settings-update-install-error')).toHaveTextContent(
       'No newer release is available to install.',
     );
+  });
+
+  it.each([
+    [
+      { state: 'missing', name: 'stem-update.path' },
+      /is missing \(stem-update\.path\)\. Install the newest/,
+    ],
+    [
+      { state: 'off', name: 'stem-update.path', fix: 'sudo enable-it', shell: 'posix' },
+      /is switched off \(stem-update\.path\).*In a terminal.*sudo enable-it/,
+    ],
+    [
+      {
+        state: 'failed',
+        name: 'Stem Update',
+        fix: 'schtasks /Run',
+        log: 'schtasks /Query',
+        shell: 'powershell-admin',
+      },
+      /To see why:.*administrator.*schtasks \/Query.*start it again:.*schtasks \/Run/,
+    ],
+  ] as const)('gives a refused install one message, and what helps: %o', async (updater, text) => {
+    let current = available;
+    daemon({
+      [UPDATE_ENDPOINT]: () => jsonResponse(current),
+      [UPDATE_CHANGELOG_ENDPOINT]: changelog,
+      '/api/v1/auth/step-up': () =>
+        jsonResponse({ token: 'step-up-token', expiresAt: '2026-12-16T12:05:00Z' }),
+      [UPDATE_INSTALL_ENDPOINT]: () => {
+        current = { ...available, updater };
+        return jsonResponse({ error: { code: 'conflict', message: 'refused' } }, 409);
+      },
+    });
+    render(<UpdateSection />);
+    await userEvent.click(await screen.findByTestId('settings-update-install'));
+    await userEvent.type(screen.getByTestId('settings-update-install-password'), 'admin-pass');
+    await userEvent.click(screen.getByTestId('settings-update-install-confirm'));
+
+    expect(await screen.findByTestId('settings-update-updater-down')).toHaveTextContent(text);
+    expect(screen.queryByTestId('settings-update-install-dialog')).toBeNull();
+    expect(screen.queryByText('refused')).toBeNull();
+    // It is asked anew at the next press, so nobody has to reload the page.
+    expect(screen.getByTestId('settings-update-install')).toBeEnabled();
+  });
+
+  it('says nothing about the updater while there is nothing to install or undo', async () => {
+    daemon({
+      [UPDATE_ENDPOINT]: () =>
+        jsonResponse(state({ updater: { state: 'missing', name: 'stem-update.path' } })),
+    });
+    render(<UpdateSection />);
+
+    await screen.findByRole('radio', { name: /^Off/ });
+    expect(screen.queryByTestId('settings-update-updater-down')).toBeNull();
   });
 
   it('Roll back warns what is discarded and sends the step-up token', async () => {

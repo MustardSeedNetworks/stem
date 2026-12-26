@@ -72,6 +72,7 @@ func updateServerWith(t *testing.T, src release.Source) (*Server, string) {
 		t.Fatal(err)
 	}
 	s.updates = checker
+	s.starter = &fakeStarter{}
 	s.updates.NewSource = func(string, string, *http.Client) (release.Source, error) { return src, nil }
 	return s, bearer
 }

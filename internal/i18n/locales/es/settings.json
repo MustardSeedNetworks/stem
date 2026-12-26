@@ -134,6 +134,17 @@
       "log": "Las últimas líneas que {{version}} escribió en su registro",
       "logFailed": "No se pudieron cargar esas líneas del registro: {{reason}}"
     },
+    "updater": {
+      "title": "En este momento no se pueden instalar actualizaciones desde esta página",
+      "missing": "Falta el componente de Stem que instala las actualizaciones ({{name}}). Vuelva a instalar el paquete más reciente de Stem en el equipo de Stem.",
+      "off": "El componente de Stem que instala las actualizaciones está desactivado ({{name}}). Para activarlo:",
+      "failed": "El componente de Stem que instala las actualizaciones no se inició ({{name}}). No se cambió nada.",
+      "log": "Para ver el motivo:",
+      "again": "Después, inicie de nuevo ese componente:",
+      "terminal": "En una terminal del equipo de Stem, ejecute:",
+      "powershell": "En PowerShell como administrador en el equipo de Stem, ejecute:",
+      "retry": "Cuando esté resuelto, repita aquí la instalación o la vuelta a la versión anterior."
+    },
     "cutShort": "Una actualización quedó interrumpida",
     "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo stem update\" en él (en Windows, \"stem update\" como administrador).",
     "rollback": "Volver a {{version}}",

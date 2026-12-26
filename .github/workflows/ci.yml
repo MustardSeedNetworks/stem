@@ -264,12 +264,13 @@ jobs:
       vet-command: "true"
       darwin-test-command: |
         go test -race ./cmd/stem/ -run InstallCA
+        STEM_TEST_UPDATER=missing go test ./internal/updatepolicy -run '^TestTheUpdaterOnThisHost$' -count=1 -v
         ./scripts/test-macos-untrust.sh
       windows-test-command: |
         go test ./internal/auth -run 'TestStore_' -v
         go test ./internal/apitoken
           go test ./internal/report ./internal/runreport
-          go test ./internal/updatepolicy
+          STEM_TEST_UPDATER=missing go test ./internal/updatepolicy
           go test ./internal/support -run 'TestARestoredSecret' -v
         go test ./cmd/stem -v
         go test ./internal/api -run '^TestSetupTokenNeverServed$' -v

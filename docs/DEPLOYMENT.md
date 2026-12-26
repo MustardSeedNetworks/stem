@@ -922,6 +922,13 @@ any network call. Each attempt's outcome shows under Updates.
 | macOS `.pkg` / tarball | `/Library/LaunchDaemons/com.stem.update.plist` | the same daemon (`WatchPaths`) | `/usr/local/stem/logs/update.log` |
 | Windows `.msi` | the `Stem Update` task, registered by the MSI | the service starts the same task | the task's history |
 
+**Updates cannot be installed from this page at the moment.** Settings > Updates says
+so when what starts the updater is missing, switched off or failed, so nothing would
+take the request. Stem leaves none behind, and refuses to roll back the same way. If it
+is missing, install the newest package again. Otherwise the page shows the command for
+this host, such as `sudo systemctl enable --now stem-update.path`. `sudo stem update`
+works either way.
+
 **After a power failure.** An update that lost power is finished, or undone, a few
 minutes after the host starts again, whatever the update mode is. A trigger of its
 own runs `stem update --settle`: `stem-update-boot.timer` on Linux, two minutes

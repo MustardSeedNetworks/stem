@@ -235,6 +235,16 @@
               "type": "null"
             }
           ]
+        },
+        "updater": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UpdaterDown"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -248,7 +258,42 @@
         "undone",
         "pendingAction",
         "runActive",
-        "waitingFor"
+        "waitingFor",
+        "updater"
+      ]
+    },
+    "UpdaterDown": {
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "missing",
+            "off",
+            "failed"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "log": {
+          "type": "string"
+        },
+        "shell": {
+          "type": "string",
+          "enum": [
+            "posix",
+            "powershell-admin"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "state",
+        "name"
       ]
     }
   },
