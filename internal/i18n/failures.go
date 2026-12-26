@@ -80,6 +80,7 @@ const (
 	SessionRevoked     Plain = "session_revoked"
 	SessionStopped     Plain = "session_stopped"
 	SessionExceeded    Plain = "session_exceeded"
+	SessionLink        Plain = "session_link"
 	AnswersNetAlly     Plain = "answers_netally"
 	AnswersOthers      Plain = "answers_others"
 )

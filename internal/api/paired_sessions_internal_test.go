@@ -951,6 +951,7 @@ func TestAFailedSessionSaysWhatToDo(t *testing.T) {
 		"was stopped":                sessionEnded(refsession.ReasonIdle),
 		"agreed rate or time":        sessionEnded(refsession.ReasonExpired),
 		"was lost":                   sessionEnded(refsession.ReasonDisconnect),
+		"link became too slow":       sessionEnded(refsession.ReasonLink),
 	} {
 		failure := classifyRunFailure(fmt.Errorf("step: %w", err))
 		if !strings.Contains(failure.Message, want) || failure.Hint == "" {

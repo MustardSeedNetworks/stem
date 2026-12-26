@@ -151,6 +151,10 @@
     "message": "The paired reflector was stopped during the test.",
     "hint": "Start it on its Reflector page, then run the test again."
   },
+  "session_link": {
+    "message": "During the test the reflector's link became too slow for it, or its speed was no longer known.",
+    "hint": "Check the reflector's cable and its link speed, then run the test again."
+  },
   "session_exceeded": {
     "message": "The reflector ended the test because it passed the agreed rate or time.",
     "hint": "Run the test again. If it happens again, run `stem support-bundle` and report it."

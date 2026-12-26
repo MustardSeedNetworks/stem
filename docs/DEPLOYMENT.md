@@ -46,6 +46,7 @@
 - Firewall rules on the path allowing UDP traffic for testing: to the reflector's port 3842, and back
   to port 12345 on this computer. If another program or a second test has port 12345, a test
   uses a free port instead, so a rule that names 12345 stops it
+- For paired tests, also TCP 3842 to the reflector, and UDP 3843 for two-way tests
 
 ---
 

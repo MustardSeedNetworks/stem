@@ -17,7 +17,7 @@ const FIREWALL = [
   { tool: 'firewalld', command: 'sudo firewall-cmd --permanent --add-port=3842/tcp' },
   { tool: 'ufw', command: 'sudo ufw allow 3842/tcp' },
 ];
-const off: Pairing = { paired: false, port: 3842, firewall: FIREWALL };
+const off: Pairing = { paired: false, port: 3842, twoWayPort: 3843, firewall: FIREWALL };
 const on: Pairing = { ...off, paired: true, fingerprint: 'AB:CD', since: '2026-12-22T10:00:00Z' };
 
 const byId = (id: string) => screen.getByTestId(id);
@@ -51,6 +51,7 @@ describe('ReflectorPairing', () => {
     expect(makePairingCode).toHaveBeenCalledWith('192.0.2.10', 50, 'my password');
     expect(await screen.findByTestId('reflector-pairing-code')).toHaveTextContent(CODE);
     expect(byId('reflector-pairing-firewall')).toHaveTextContent('sudo ufw allow 3842/tcp');
+    expect(byId('reflector-pairing-firewall')).toHaveTextContent(/UDP port 3843 for two-way tests/);
 
     expect(byId('reflector-pairing')).toHaveTextContent('50 Mbps');
 
@@ -95,6 +96,16 @@ describe('ReflectorPairing', () => {
     await makeACode();
 
     await waitFor(() => expect(screen.queryByTestId('reflector-pairing-restored')).toBeNull());
+  });
+
+  it.each([
+    ['ending', /Other two-way tests are refused until it has/],
+    ['restart', /until you restart Stem under Settings > Daemon/],
+  ] as const)('says what an earlier two-way test holds up: %s', async (twoWay, text) => {
+    vi.mocked(readPairing).mockResolvedValue({ ...on, twoWay });
+    render(<ReflectorPairing supported={true} />);
+
+    expect(await screen.findByTestId('reflector-pairing-two-way')).toHaveTextContent(text);
   });
 
   it('names the test master using the reflector, and turns pairing off', async () => {

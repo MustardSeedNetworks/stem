@@ -66,6 +66,16 @@
         "port": {
           "type": "integer"
         },
+        "twoWayPort": {
+          "type": "integer"
+        },
+        "twoWay": {
+          "type": "string",
+          "enum": [
+            "ending",
+            "restart"
+          ]
+        },
         "firewall": {
           "items": {
             "$ref": "#/$defs/FirewallCommand"
@@ -81,6 +91,7 @@
       "required": [
         "paired",
         "port",
+        "twoWayPort",
         "firewall"
       ]
     },

@@ -56,7 +56,7 @@ func everyFailure() []i18n.Failure {
 		i18n.LinkDropped, i18n.PortGone, i18n.PortOff, i18n.LinkLost,
 		i18n.ProgramRemoved, i18n.DeviceChanged, i18n.NoIPv4, i18n.Refused, i18n.RefusedCode,
 		i18n.RefusedBusy, i18n.RefusedEnding, i18n.RefusedIdle, i18n.RefusedLinkUnknown, i18n.SessionLost,
-		i18n.SessionRevoked, i18n.SessionStopped, i18n.SessionExceeded, i18n.AnswersNetAlly, i18n.AnswersOthers,
+		i18n.SessionRevoked, i18n.SessionStopped, i18n.SessionExceeded, i18n.SessionLink, i18n.AnswersNetAlly, i18n.AnswersOthers,
 	} {
 		failures = append(failures, plain.Failure())
 	}

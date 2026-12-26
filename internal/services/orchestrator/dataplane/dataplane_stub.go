@@ -7,6 +7,7 @@
 package dataplane
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -782,4 +783,28 @@ func WatchPort(string) func() error { return func() error { return nil } }
 // RunProbeTest sends UDP probes (stub).
 func (c *Context) RunProbeTest(_ *ProbeConfig) (*ProbeResult, error) {
 	return nil, ErrNotSupported
+}
+
+// FarEnd is the reflector's half of a two-way trial (stub).
+type FarEnd struct{}
+
+// OpenFarEnd opens nothing in this build (stub).
+func OpenFarEnd(*FarEndConfig) (*FarEnd, error) { return nil, ErrNotSupported }
+
+// Run runs no trial (stub).
+func (f *FarEnd) Run(context.Context, *TwoWayTrial) (*TwoWayOutcome, error) {
+	return nil, ErrNotSupported
+}
+
+// Progress is of no trial (stub).
+func (f *FarEnd) Progress() (uint64, uint64) { return 0, 0 }
+
+// Close has nothing to let go of (stub).
+func (f *FarEnd) Close() error { return nil }
+
+// Released is closed at once: nothing is held (stub).
+func (f *FarEnd) Released() <-chan struct{} {
+	released := make(chan struct{})
+	close(released)
+	return released
 }
