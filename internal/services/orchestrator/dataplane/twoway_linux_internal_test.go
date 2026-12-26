@@ -41,6 +41,8 @@ func openTestFarEnd(t *testing.T) *FarEnd {
 	if err != nil {
 		t.Fatalf("open the far end: %v", err)
 	}
+	// A test that ends before it closes the far end must not keep the port from the next one.
+	t.Cleanup(func() { _ = far.Close() })
 	return far
 }
 
