@@ -177,7 +177,7 @@ func TestSettingsRestorePutsTheUpdateModeBack(t *testing.T) {
 	}
 	w := restoreBackup(t, s, `{"product":"stem","version":1,"updates":"off",
 		"reflector":{"profile":"all","signatureFilter":["all"],"ouiFilter":"","portFilter":0}}`)
-	if w.Code < http.StatusBadRequest || !strings.Contains(w.Body.String(), "could not be saved") {
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "could not be saved") {
 		t.Fatalf("restore = %d %s, want it to say that the settings could not be saved", w.Code, w.Body)
 	}
 	if got := updateMode(t, s); got != update.ModeAutomatic {
