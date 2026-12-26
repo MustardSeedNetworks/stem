@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 const (
@@ -71,6 +72,9 @@ func (t *Test) step(way Direction) float64 {
 type Outcome struct {
 	// Asked is the trial at the rates entered.
 	Asked *Trial
+	// AtAsked is what that trial showed of each direction, whatever the search after it did:
+	// inconclusive when nobody can say whether the network carried it.
+	AtAsked [2]modtypes.Verdict
 	// Held is the trial in which both directions kept to their limits together, or nil.
 	Held *Trial
 	// Shared is that one direction carried more once the other was lowered. The two rates are
@@ -78,10 +82,10 @@ type Outcome struct {
 	Shared bool
 	// Nothing is the directions that carry nothing at any rate. There is no Held then.
 	Nothing [2]bool
-	// Doubt is why there is no result, and About the directions that it is about.
+	// Doubt is why no rates were found that hold together, and About the directions that it is about.
 	Doubt Doubt
 	About [2]bool
-	// Doubted is the last trial of a test without a result.
+	// Doubted is the trial that the Doubt is about.
 	Doubted *Trial
 	// Trials is how many were run, repeated ones too.
 	Trials int
@@ -103,7 +107,7 @@ func Run(ctx context.Context, test Test, run Runner) (*Outcome, error) {
 	if err := s.try(ctx); err != nil {
 		return nil, err
 	}
-	s.out.Asked = s.last.trial
+	s.out.Asked, s.out.AtAsked = s.last.trial, s.last.verdict
 	for range rounds {
 		for _, way := range [2]Direction{Up, Down} {
 			if s.over() {
@@ -133,10 +137,11 @@ type search struct {
 	last   judged
 }
 
-// judged is a trial and which directions kept to their limits in it.
+// judged is a trial, which directions kept to their limits in it, and the verdict on each.
 type judged struct {
-	trial *Trial
-	held  [2]bool
+	trial   *Trial
+	held    [2]bool
+	verdict [2]modtypes.Verdict
 }
 
 // over is whether there is nothing more to try.
@@ -179,6 +184,14 @@ func (s *search) judge(trial *Trial) {
 	for way := range trial.Ways {
 		held, doubt := trial.Ways[way].holds(s.test.Asked[way].LossPct)
 		s.last.held[way] = held
+		switch {
+		case held:
+			s.last.verdict[way] = modtypes.VerdictPass
+		case doubt == "":
+			s.last.verdict[way] = modtypes.VerdictFail
+		default:
+			s.last.verdict[way] = modtypes.VerdictInconclusive
+		}
 		if doubt == "" || s.out.Doubt != "" && s.out.Doubt != doubt {
 			continue
 		}

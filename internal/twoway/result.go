@@ -18,11 +18,9 @@ type Result struct {
 	// found are one of several pairs that the path carries.
 	SharedCapacity bool `json:"sharedCapacity"`
 	Trials         int  `json:"trials"`
-
-	doubt Doubt
-	about Direction
-	// doubted is the direction that the doubt is about, in the trial that it is about.
-	doubted *Rate
+	// NotFound is why no rates were found that hold together. A test that failed at the rates
+	// entered has failed all the same.
+	NotFound *i18n.Why `json:"notFound,omitempty"`
 }
 
 // Course is one direction of a test.
@@ -33,6 +31,8 @@ type Course struct {
 	// their limits together. Held is nil when there is none.
 	Asked Rate  `json:"asked"`
 	Held  *Rate `json:"held,omitempty"`
+	// AtAsked is whether the network carried this direction at the rate entered.
+	AtAsked modtypes.Verdict `json:"atAsked"`
 	// Nothing is that no rate kept the loss within its limit.
 	Nothing bool `json:"nothing,omitempty"`
 }
@@ -59,7 +59,7 @@ func (o *Outcome) Result(test Test) *Result {
 	course := func(way Direction) Course {
 		c := Course{
 			MaxLossPct: test.Asked[way].LossPct, Nothing: o.Nothing[way],
-			Asked: *o.Asked.Ways[way].rate(test.FrameSize),
+			Asked: *o.Asked.Ways[way].rate(test.FrameSize), AtAsked: o.AtAsked[way],
 		}
 		if o.Held != nil {
 			c.Held = o.Held.Ways[way].rate(test.FrameSize)
@@ -68,13 +68,10 @@ func (o *Outcome) Result(test Test) *Result {
 	}
 	r := &Result{
 		FrameSize: test.FrameSize, Seconds: test.Seconds, Up: course(Up), Down: course(Down),
-		SharedCapacity: o.Shared, Trials: o.Trials, doubt: o.Doubt,
+		SharedCapacity: o.Shared, Trials: o.Trials,
 	}
-	if o.Doubted != nil {
-		if !o.About[Up] {
-			r.about = Down
-		}
-		r.doubted = o.Doubted.Ways[r.about].rate(test.FrameSize)
+	if o.Doubt != "" {
+		r.NotFound = new(o.why(test.FrameSize))
 	}
 	return r
 }
@@ -96,26 +93,26 @@ func (r *Rate) at() float64 {
 	return r.Mbps
 }
 
-// Judge passes a test only when one trial held both directions to their limits at the rates
-// entered. A network that carried less fails it, and one that nobody could judge does neither.
+// Judge answers whether the path carries the rates entered. It passes only when one trial held
+// both directions to their limits there. A direction that clearly lost too much there fails it,
+// whatever kept the search after it from finding a lower rate. The rest has no verdict.
 func (r *Result) Judge() modtypes.Judgement {
 	courses := [2]*Course{Up: &r.Up, Down: &r.Down}
-	switch {
-	case r.doubt != "":
-		return modtypes.Inconclusive(r.why())
-	case r.Up.Nothing || r.Down.Nothing:
-		for d, c := range courses {
-			if c.Nothing {
-				return modtypes.Fail(Direction(d).way().TwoWay(i18n.TwoWayNothing))
-			}
+	for d, c := range courses {
+		if c.Nothing {
+			return modtypes.Fail(Direction(d).way().TwoWay(i18n.TwoWayNothing))
 		}
-	case r.Up.Held == nil || r.Down.Held == nil:
-		return modtypes.NotMeasured(i18n.NoVerdict.Why())
 	}
 	for d, c := range courses {
-		if c.Asked.LossPct > c.MaxLossPct {
+		if c.AtAsked == modtypes.VerdictFail {
 			return modtypes.Fail(Direction(d).way().Lost(c.Asked.LossPct, c.MaxLossPct, c.Asked.at()))
 		}
+	}
+	switch {
+	case r.NotFound != nil:
+		return modtypes.Inconclusive(*r.NotFound)
+	case r.Up.AtAsked != modtypes.VerdictPass || r.Down.AtAsked != modtypes.VerdictPass:
+		return modtypes.NotMeasured(i18n.NoVerdict.Why())
 	}
 	return modtypes.Pass()
 }
@@ -127,11 +124,17 @@ func (d Direction) way() i18n.Way {
 	return i18n.Down
 }
 
-func (r *Result) why() i18n.Why {
-	way := r.about.way()
-	switch r.doubt {
+// why is the Doubt as the operator is told it.
+func (o *Outcome) why(frameSize int) i18n.Why {
+	about := Up
+	if !o.About[Up] {
+		about = Down
+	}
+	way := about.way()
+	switch o.Doubt {
 	case SentTooLittle:
-		return way.SentLess(r.doubted.SentMbps, r.doubted.Mbps)
+		sender := &o.Doubted.Ways[about]
+		return way.SentLess(sender.SentMbps(frameSize), sender.Mbps)
 	case SentUnevenly:
 		return way.TwoWay(i18n.TwoWayBursts)
 	case ReceiverDropped:

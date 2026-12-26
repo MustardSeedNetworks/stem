@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/stem/internal/i18n"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
@@ -67,11 +67,14 @@ func TestASenderThatFellShortIsNamedWithItsRate(t *testing.T) {
 			w.Received = w.Sent
 		}
 	}
-	got := p.result(t).Judge()
-	sent, _ := got.Reason.Values["sent"].(float64)
-	target, _ := got.Reason.Values["target"].(float64)
-	if got.Reason.Code != "two_way_sent_less_up" || math.Abs(target-80) > 1 || math.Abs(sent-40) > 1 {
-		t.Errorf("%+v, want 40 of 80 Mbps", got.Reason)
+	why := p.result(t).NotFound
+	if why == nil {
+		t.Fatal("no reason for the missing rates")
+	}
+	sent, _ := why.Values["sent"].(float64)
+	target, _ := why.Values["target"].(float64)
+	if why.Code != "two_way_sent_less_up" || math.Abs(target-80) > 1 || math.Abs(sent-40) > 1 {
+		t.Errorf("%+v, want 40 of 80 Mbps", why)
 	}
 }
 
@@ -96,30 +99,70 @@ func TestALossIsNamedAtTheRateThatWasSent(t *testing.T) {
 	}
 }
 
-func TestATestWithoutTimeOrRestHasNoVerdict(t *testing.T) {
-	few := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: seconds, Trials: 2}
-	p := path{up: 63, down: 100}
-	out, err := twoway.Run(t.Context(), few, p.run)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := out.Result(few).
-		Judge(); got.Verdict != modtypes.VerdictInconclusive ||
-		!got.Reason.Is(i18n.TwoWayNoTime) {
-		t.Errorf("%+v, want %s", got, i18n.TwoWayNoTime)
-	}
+// A path that clearly lost too much at the rates entered has failed, whatever kept the search
+// after it from an end. The result then says both.
+func TestAFailureStaysOneWhenTheSearchAfterItHasNoEnd(t *testing.T) {
 	last := 100.0
-	p = path{up: 90, down: 90}
-	p.alter = func(trial *twoway.Trial) {
-		if now := trial.Ways[down].Mbps; now != last {
-			last, p.down = now, p.down*0.99
-			trial.Ways[up].Received = 0
+	unsteady := &path{up: 90, down: 90}
+	unsteady.before = func(trial refsession.Trial) {
+		if trial.DownMbps != last {
+			last = trial.DownMbps
+			unsteady.up *= 0.9
+		} else if trial.UpMbps < unsteady.up {
+			unsteady.down *= 0.9
 		}
 	}
-	if got := p.result(t).Judge(); got.Verdict != modtypes.VerdictInconclusive || !got.Reason.Is(i18n.TwoWayUnsteady) {
-		t.Errorf("%+v, want %s", got, i18n.TwoWayUnsteady)
+	lower := func(alter func(*twoway.Way)) func(*twoway.Trial) {
+		return func(trial *twoway.Trial) {
+			if w := &trial.Ways[up]; w.Mbps < 100 {
+				alter(w)
+			}
+		}
 	}
-	if got := (&twoway.Result{}).Judge(); got.Verdict == modtypes.VerdictPass || got.Verdict == modtypes.VerdictFail {
+	short := func(w *twoway.Way) { w.Sent, w.NotSent, w.Received = w.Sent/2, w.Sent/2, w.Sent/2 }
+	unknown := func(w *twoway.Way) { w.Dropped = nil }
+	for name, tc := range map[string]struct {
+		path   *path
+		trials int
+		why    string
+	}{
+		"unsteady":                    {unsteady, 0, "two_way_unsteady"},
+		"no time":                     {&path{up: 63, down: 100}, 2, "two_way_no_time"},
+		"a sender falls short lower":  {&path{up: 80, down: 100, alter: lower(short)}, 0, "two_way_sent_less_up"},
+		"drops not known lower":       {&path{up: 80, down: 100, alter: lower(unknown)}, 0, "two_way_drops_unknown_up"},
+		"the other way in doubt":      {&path{up: 80, down: 100, alter: downUnknown}, 0, "two_way_drops_unknown_down"},
+		"no time to repeat the first": {&path{up: 80, down: 100, alter: downUnknown}, 1, "two_way_no_time"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: seconds, Trials: tc.trials}
+			out, err := twoway.Run(t.Context(), test, tc.path.run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := out.Result(test)
+			if got := r.Judge(); got.Verdict != modtypes.VerdictFail || got.Reason.Code != "two_way_loss_up" {
+				t.Errorf("%+v, want a failure because of the loss up", got)
+			}
+			if r.NotFound == nil || string(r.NotFound.Code) != tc.why || r.Up.Held != nil {
+				t.Errorf("the rates are missing because of %+v, want %q", r.NotFound, tc.why)
+			}
+		})
+	}
+}
+
+func downUnknown(trial *twoway.Trial) { trial.Ways[down].Dropped = nil }
+
+// A loss that a computer may have caused is above the limit too, and is no failure.
+func TestADoubtAtTheRatesEnteredHasNoVerdict(t *testing.T) {
+	p := path{up: 100, down: 90}
+	p.alter = func(trial *twoway.Trial) { *trial.Ways[down].Dropped = trial.Ways[down].Lost() }
+	r := p.result(t)
+	if got := r.Judge(); got.Verdict != modtypes.VerdictInconclusive || r.Down.Asked.LossPct <= r.Down.MaxLossPct ||
+		r.Down.AtAsked != modtypes.VerdictInconclusive || r.Up.AtAsked != modtypes.VerdictPass {
+		t.Errorf("%+v of %+v, want no verdict, though up held", got, r)
+	}
+	got := (&twoway.Result{}).Judge()
+	if got.Verdict == modtypes.VerdictPass || got.Verdict == modtypes.VerdictFail {
 		t.Errorf("a result with nothing in it is judged %+v", got)
 	}
 }
