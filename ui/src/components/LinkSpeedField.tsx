@@ -47,10 +47,10 @@ export function LinkSpeedField({ iface, onChanged }: LinkSpeedFieldProps): React
   if (speed !== undefined && !editing) {
     return (
       <div className="flex items-center gap-2 text-sm" data-testid="link-speed">
-        <span>
-          {t('linkSpeed.current', { speed: linkSpeedText(tCommon, speed) })}
-          {speed.source === 'virtual' ? ` ${t('linkSpeed.virtual')}` : null}
-        </span>
+        <div>
+          <p>{t('linkSpeed.current', { speed: linkSpeedText(tCommon, speed) })}</p>
+          {speed.source === 'virtual' ? <p>{t('linkSpeed.virtual')}</p> : null}
+        </div>
         <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
           {t('linkSpeed.change')}
         </Button>

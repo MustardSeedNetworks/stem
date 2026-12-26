@@ -89,6 +89,7 @@ func assertNotRun(t *testing.T, b *campaignBench, got campaign.Campaign) {
 	if d := got.Devices[1]; !strings.Contains(d.Reason, "after the campaign was planned") || d.RunID != "" {
 		t.Errorf("not run for %q, with run %q", d.Reason, d.RunID)
 	}
+	b.assertProbes(t, got)
 	if order := b.lab.order(); slices.Contains(order, "probe 192.0.2.2") || slices.Contains(order, "test 192.0.2.2") {
 		t.Errorf("SECURITY: sent %v", order)
 	}
@@ -124,7 +125,9 @@ func TestADevicePairedAfterThePlanProvesItself(t *testing.T) {
 	c := b.schedule(t, at)
 	fingerprint := b.s.PairSavedDeviceForTest(t, b.ids[1], refsession.State{}, refsession.ErrOtherReflector)
 	b.s.StartDueCampaignsForTest(at)
-	d := b.ended(t, c.ID).Devices[1]
+	got := b.ended(t, c.ID)
+	b.assertProbes(t, got)
+	d := got.Devices[1]
 	if d.State != campaign.Failed || d.Identity != campaign.Certificate || d.Fingerprint != fingerprint ||
 		slices.Contains(b.lab.order(), "probe 192.0.2.2") {
 		t.Errorf("SECURITY: %+v after %v", d, b.lab.order())
@@ -154,6 +157,7 @@ func TestADeviceWhoseReflectorAllowsLessIsNotRun(t *testing.T) {
 			if tt.reason != "" {
 				want, state = modtypes.VerdictInconclusive, campaign.NotRun
 			}
+			b.assertProbes(t, got)
 			d := got.Devices[1]
 			if got.Status != campaign.Completed || got.Verdict != want || d.State != state ||
 				!strings.Contains(d.Reason, tt.reason) {

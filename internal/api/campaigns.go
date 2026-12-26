@@ -321,6 +321,9 @@ func (r *campaignRun) visit(ctx context.Context, d *campaign.DeviceResult) error
 		first.Config.marks(first.TestType),
 		r.by,
 	)
+	if found.FramesSent > 0 {
+		d.Probes++
+	}
 	switch {
 	case ctx.Err() != nil:
 		return context.Cause(ctx)

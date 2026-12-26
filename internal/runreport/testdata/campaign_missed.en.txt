@@ -32,7 +32,6 @@ The devices were tested one after the other, with the same test plan. A device t
 [inconclusive] NOT RUN | Stem was not running at the start time, or the computer slept or its clock was changed.
 Name: Oslo
 Address and UDP port: 192.0.2.20:3842
-Probes before the test: 0
 
 ## What these tests do not show
 

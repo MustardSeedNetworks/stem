@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"golang.org/x/text/language"
@@ -126,6 +127,10 @@ func checkText(t *testing.T, lang string, failure i18n.Failure, text i18n.Text) 
 	t.Helper()
 	if text.Message == "" || text.Hint == "" {
 		t.Errorf("%s: %s lacks a message or a hint: %+v", lang, failure.Code, text)
+	}
+	// Pages and reports put the hint right behind the message.
+	if !strings.HasSuffix(text.Message, ".") || !strings.HasSuffix(text.Hint, ".") {
+		t.Errorf("%s: a text of %s does not end with a full stop: %+v", lang, failure.Code, text)
 	}
 	if strange := report.Unprintable(text.Message + text.Hint); len(strange) > 0 {
 		t.Errorf("%s: the texts of %s have characters that a report cannot print: %q", lang, failure.Code, strange)

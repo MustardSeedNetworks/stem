@@ -48,6 +48,14 @@ describe('LinkSpeedField', () => {
     expect(enterLinkSpeed).toHaveBeenCalledWith('eth0', 0);
   });
 
+  it('keeps the note on a virtual card apart from the speed', () => {
+    render(
+      <LinkSpeedField iface={iface({ mbps: 10000, source: 'virtual' })} onChanged={vi.fn()} />,
+    );
+    expect(screen.getByText('Link speed: 10000 Mbps, reported by a virtual card')).toBeVisible();
+    expect(screen.getByText(/^A virtual card reports a speed of its own making\./)).toBeVisible();
+  });
+
   it('shows why an entry was refused, and lets the change be given up', async () => {
     vi.mocked(enterLinkSpeed).mockRejectedValue(new Error('refused'));
     render(

@@ -3,7 +3,7 @@
   "atMost": "≤ {{value}}",
   "campaign.addressOnly": "De un dispositivo que aparece abajo sin certificado del reflector solo se conoce la dirección: las pruebas no demuestran qué reflector respondió allí.",
   "campaign.allPassed": "Todos los dispositivos se probaron y se aprobaron.",
-  "campaign.attempts": "Sondeos antes de la prueba",
+  "campaign.probes": "Sondeos antes de la prueba",
   "campaign.column.address": "Dirección y puerto UDP",
   "campaign.column.device": "Dispositivo",
   "campaign.details": "Datos de la campaña",

@@ -208,6 +208,29 @@ func reasonOf(j modtypes.Judgement) string {
 	return j.Reason.String()
 }
 
+// The last lines of a run without a verdict say why, whether nothing could judge a test
+// or this computer was too slow for it.
+func TestARunWithoutAVerdictSaysWhy(t *testing.T) {
+	for _, why := range []i18n.Why{i18n.NoCriteria.Why(), i18n.ServiceSentBelow(7.36, 7.5, true, 22)} {
+		t.Run(string(why.Code), func(t *testing.T) {
+			_, iface := realDaemonClient(t, judgingExecutor{modtypes.Inconclusive(why)})
+			var err error
+			said := captureStderr(t, func() {
+				captureStdout(t, func() {
+					err = testCmd([]string{"-i", iface, "--peer", "192.0.2.1", "-t", "tsn_latency", "-d", "1"})
+				})
+			})
+			if got := exitCodeOf(err); got != runInconclusive {
+				t.Errorf("exit = %d, want %d", got, runInconclusive)
+			}
+			want := "finished without a verdict.\n  tsn_latency: " + why.String() + "\n"
+			if !strings.Contains(said, want) {
+				t.Errorf("stderr =\n%s\nwant it to have\n%s", said, want)
+			}
+		})
+	}
+}
+
 // A script reads the exit status, the JSON or the CSV. All three carry the
 // module's verdict, and only an explicit pass exits 0 (#2494).
 func TestEveryCLISurfaceCarriesTheVerdict(t *testing.T) {

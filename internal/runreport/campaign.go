@@ -148,8 +148,10 @@ func (t *texts) device(
 		Fields: []report.Field{
 			{Label: t.say("campaign.name"), Value: t.stored(d.Name)},
 			{Label: t.say("campaign.column.address"), Value: t.stored(d.Address) + ":" + strconv.Itoa(int(d.Port))},
-			{Label: t.say("campaign.attempts"), Value: strconv.Itoa(d.Attempts)},
 		},
+	}
+	if d.Probes > 0 {
+		entry.field(t.say("campaign.probes"), strconv.Itoa(d.Probes))
 	}
 	if !d.StartedAt.IsZero() {
 		entry.field(t.say("run.started"), moment(d.StartedAt))
