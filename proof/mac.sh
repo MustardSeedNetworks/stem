@@ -2,6 +2,7 @@
 # sudo mac.sh PRODUCT PORT OLD RELEASES : how the packages leave launchd's jobs. For a throwaway Mac only.
 set -u
 p=$1 port=$2 old=$3 rel=$4 s=com.$1 ran=0 bad=0
+trust=$s.trust; [ "$p" != niac ] || trust="trust-cert"
 dir=/usr/local/$p; wd=(); [ "$p" != seed ] || wd=(--workdir "$dir")
 ok() { # WHAT GOT WANT
     ran=$((ran + 1)); if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else bad=$((bad + 1)); echo "FAIL $1: got '$2', want '$3'"; tail -25 /tmp/last 2>/dev/null; launchctl print "system/$s" 2>&1 | head -30; fi
@@ -12,7 +13,12 @@ runs() { # the version that answers within a minute, or none
     local v _; for _ in $(seq "${1:-60}"); do v=$(curl -sk --max-time 3 "https://127.0.0.1:$port/__version" | sed -nE 's/.*"version":[ ]*"v?([^"]*)".*/\1/p'); [ -z "$v" ] || { echo "$v"; return; }; sleep 1; done; echo none
 }
 now() { echo "$(runs "${1:-60}") $(loaded "$s") $(off "$s")"; }
-put() { installer -pkg "$rel/v$1/$p-$1-darwin-arm64.pkg" -target / >/tmp/last 2>&1; echo $?; }
+# Without the choice to trust the certificate: that waits for somebody at the screen.
+cat >/tmp/choices.plist <<X
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><array><dict><key>choiceIdentifier</key><string>$trust</string><key>choiceAttribute</key><string>selected</string><key>attributeSetting</key><integer>0</integer></dict></array></plist>
+X
+put() { installer -pkg "$rel/v$1/$p-$1-darwin-arm64.pkg" -applyChoiceChangesXML /tmp/choices.plist -target / >/tmp/last 2>&1; echo $?; }
 fresh() { # a Mac that never had it, then the version before
     echo "== $1"
     [ ! -x "$dir/uninstall.sh" ] || "$dir/uninstall.sh" --purge >/tmp/last 2>&1 || cat /tmp/last
