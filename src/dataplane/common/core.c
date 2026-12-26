@@ -648,6 +648,9 @@ const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uin
 
 void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept)
 {
+    if (!ctx) {
+        return;
+    }
     rfc2544_kept_program_t *before = ctx->kept_program;
     ctx->kept_program              = rfc2544_kept_program_hold(kept);
     rfc2544_kept_program_release(before);

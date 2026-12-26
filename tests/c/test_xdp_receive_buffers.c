@@ -251,6 +251,7 @@ static int configure_test(rfc2544_ctx_t *ctx, uint16_t source_port, bool force_p
  * packet path did. */
 static int open_test(rfc2544_kept_program_t *kept, uint16_t source_port, stem_packet_path_t *path)
 {
+    memset(path, 0, sizeof(*path));
     rfc2544_ctx_t *ctx = NULL;
     int            ret = rfc2544_init(&ctx, "lo");
     if (ret != 0) {
