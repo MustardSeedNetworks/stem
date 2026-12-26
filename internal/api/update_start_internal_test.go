@@ -4,7 +4,7 @@ package api
 
 import (
 	"context"
-	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -25,35 +25,33 @@ import (
 // the action waiting at each start.
 func countStarts(s *Server, err error) *[]update.Action {
 	var starts []update.Action
-	s.starter = &fakeStarter{start: func() error {
+	useStarter(s, &fakeStarter{start: func() error {
 		if req, pending, _ := update.PendingRequest(s.dataDir); pending {
 			starts = append(starts, req.Action)
 		}
 		return err
-	}}
+	}})
 	return &starts
 }
 
 // fakeStarter is the updater's starter on the host. down is why it would not take
-// a request; asked and start, if set, are what happens on a question and on a request.
+// a request; start, if set, is what happens on one.
 type fakeStarter struct {
 	down  error
-	asked func()
 	start func() error
 }
 
-func (f *fakeStarter) Check(context.Context) error {
-	if f.asked != nil {
-		f.asked()
-	}
-	return f.down
-}
+func (f *fakeStarter) Check(context.Context) error { return f.down }
 
 func (f *fakeStarter) Start(context.Context) error {
 	if f.start == nil {
 		return nil
 	}
 	return f.start()
+}
+
+func useStarter(s *Server, starter *fakeStarter) {
+	s.requests = update.NewRequests(s.dataDir, version.GetVersion(), starter, slog.New(slog.DiscardHandler))
 }
 
 // pressable is a daemon on which Install and Roll back can both be pressed.
@@ -96,10 +94,10 @@ func TestAPressThatStartsNothingIsWithdrawn(t *testing.T) {
 	for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
 		t.Run(string(action), func(t *testing.T) {
 			s, press := pressable(t)
-			countStarts(s, errors.New("access denied"))
+			countStarts(s, &update.StarterError{State: update.StarterFailed, Name: updatepolicy.WindowsUpdateTask})
 			w := press(string(action))
-			if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "could not be started") {
-				t.Fatalf("%s = %d %s, want a 500 that says so", action, w.Code, w.Body.String())
+			if w.Code != http.StatusConflict || !says(w, "did not start") {
+				t.Fatalf("%s = %d %s, want a 409 that says so", action, w.Code, w.Body.String())
 			}
 			if _, pending, err := update.PendingRequest(s.dataDir); pending || err != nil {
 				t.Fatalf("the request still waits (%v, %v)", pending, err)
@@ -128,9 +126,7 @@ func TestAPressThatNothingWouldTakeIsRefused(t *testing.T) {
 		for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
 			t.Run(string(down.State)+" "+string(action), func(t *testing.T) {
 				s, press := pressable(t)
-				starts := countStarts(s, nil)
-				ready := s.starter
-				s.starter = &fakeStarter{down: down}
+				useStarter(s, &fakeStarter{down: down})
 				w := press(string(action))
 				if w.Code != http.StatusConflict || !says(w, "Nothing was changed.", down.Name, down.Fix, down.Log) {
 					t.Errorf("%s = %d %s, want 409 with what helps", action, w.Code, w.Body.String())
@@ -140,7 +136,7 @@ func TestAPressThatNothingWouldTakeIsRefused(t *testing.T) {
 				}
 				wantUpdater(t, s, &want)
 
-				s.starter = ready
+				starts := countStarts(s, nil)
 				wantUpdater(t, s, nil)
 				if w = press(string(action)); w.Code != http.StatusAccepted || len(*starts) != 1 {
 					t.Errorf("asked again = %d %s, %d starts", w.Code, w.Body.String(), len(*starts))
@@ -162,57 +158,41 @@ func says(w *httptest.ResponseRecorder, all ...string) bool {
 	return !slices.ContainsFunc(all, func(text string) bool { return !strings.Contains(w.Body.String(), text) })
 }
 
-// The page says that the updater did not start until the next attempt.
-func TestAFailedStartIsShownUntilTheNextAttempt(t *testing.T) {
+// The answer must not say that nothing was changed while the request is still there.
+func TestAPressWhoseRequestIsStillThere(t *testing.T) {
 	s, press := pressable(t)
-	countStarts(s, &update.StarterError{State: update.StarterFailed, Name: updatepolicy.WindowsUpdateTask})
-	if w := press("install"); w.Code != http.StatusConflict {
-		t.Fatalf("install = %d %s, want 409", w.Code, w.Body.String())
-	}
-	if got := updateStateOf(t, s); got.PendingAction != nil || got.Updater == nil || got.Updater.State != "failed" {
-		t.Fatalf("waiting %v, updater %+v; want nothing and the failure", got.PendingAction, got.Updater)
-	}
-	if err := update.SaveStatus(s.dataDir, update.Status{
-		At: time.Now().Add(time.Second), Outcome: update.OutcomeFailed, From: "0.45.1",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if got := updateStateOf(t, s); got.Updater != nil {
-		t.Fatalf("updater = %+v after a later attempt, want none", got.Updater)
+	useStarter(s, &fakeStarter{start: func() error {
+		if err := os.WriteFile(filepath.Join(s.dataDir, update.RequestName), []byte("{"), 0o600); err != nil {
+			t.Error(err)
+		}
+		return &update.StarterError{State: update.StarterFailed, Name: updatepolicy.WindowsUpdateTask}
+	}})
+	if w := press("install"); w.Code != http.StatusInternalServerError || !says(w, "may still take it") {
+		t.Fatalf("install = %d %s, want a 500 that says so", w.Code, w.Body.String())
 	}
 }
 
-// The updater has the request already, so the update is under way whatever the
-// start said.
-func TestAPressStartsAfterAll(t *testing.T) {
+// Windows can take half a minute to start the updater. The page does not wait for that.
+func TestAPressHoldsNoPageUp(t *testing.T) {
 	s, press := pressable(t)
-	s.starter = &fakeStarter{start: func() error {
-		if _, taken, err := update.TakeRequest(s.dataDir); err != nil || !taken {
-			t.Errorf("taken = %v (%v)", taken, err)
+	useStarter(s, &fakeStarter{start: func() error {
+		shown := make(chan error, 1)
+		go func() {
+			_, err := s.updateState(context.WithoutCancel(t.Context()))
+			shown <- err
+		}()
+		select {
+		case err := <-shown:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("the press holds the page up")
 		}
-		return context.DeadlineExceeded
-	}}
+		return nil
+	}})
 	if w := press("install"); w.Code != http.StatusAccepted {
 		t.Fatalf("install = %d %s, want 202", w.Code, w.Body.String())
-	}
-}
-
-// The host can take seconds to say whether the updater is ready, and every open
-// page asks for it. An install must not wait for that.
-func TestTheUpdateStateHoldsNobodyUp(t *testing.T) {
-	s, _, _ := updateServer(t)
-	asked := false
-	s.starter = &fakeStarter{asked: func() {
-		asked = true
-		if !s.updateMu.TryLock() {
-			t.Error("the question holds up an install")
-			return
-		}
-		s.updateMu.Unlock()
-	}}
-	updateStateOf(t, s)
-	if !asked {
-		t.Error("the state does not ask the host")
 	}
 }
 
@@ -232,24 +212,6 @@ func TestARollbackThatNothingTookExpires(t *testing.T) {
 	}
 	if w := press("rollback"); w.Code != http.StatusAccepted {
 		t.Fatalf("asked again = %d %s, want 202", w.Code, w.Body.String())
-	}
-}
-
-// Settings must not say that a request is gone if it could not be withdrawn, and
-// says nothing where the updater had it: its own outcome is the one to show.
-func TestWithdrawWaiting(t *testing.T) {
-	s, _, _ := updateServer(t)
-	s.withdrawWaitingLocked(context.DeadlineExceeded)
-	if st, saved, err := update.LoadStatus(s.dataDir); err != nil || saved {
-		t.Errorf("last attempt = %+v (%v), want none", st, err)
-	}
-	if err := os.WriteFile(filepath.Join(s.dataDir, update.RequestName), []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s.withdrawWaitingLocked(context.DeadlineExceeded)
-	st, _, err := update.LoadStatus(s.dataDir)
-	if err != nil || !strings.Contains(st.Error, "may still take it") {
-		t.Errorf("last attempt = %+v (%v), want the request named as still there", st, err)
 	}
 }
 
@@ -347,7 +309,7 @@ func TestPausingTheReflectorStartsTheUpdater(t *testing.T) {
 // as the last attempt, and the reflector that was paused for it runs again.
 func TestAPauseThatStartsNothingIsReportedAndUndone(t *testing.T) {
 	f := newPauseFixture(t)
-	f.s.starter = &fakeStarter{down: &update.StarterError{State: update.StarterOff, Name: "stem-update.path"}}
+	useStarter(f.s, &fakeStarter{down: &update.StarterError{State: update.StarterOff, Name: "stem-update.path"}})
 	saveInstallRequest(t, f.s)
 	start := time.Now()
 	f.tick(start)
