@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.58.0](https://github.com/MustardSeedNetworks/stem/compare/v0.57.0...v0.58.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **update:** start an update only if it can be undone, and take roots 0.80.0 ([#2790](https://github.com/MustardSeedNetworks/stem/issues/2790))
+* **api:** /api/v1/events answers 404. Read /api/v1/stats and /api/v1/reflector/stats instead.
+* drop code that only serves files and settings of earlier versions ([#2755](https://github.com/MustardSeedNetworks/stem/issues/2755))
+* **update:** keep the service on its own data directory and take roots 0.79.0 ([#2748](https://github.com/MustardSeedNetworks/stem/issues/2748))
+
+### Features
+
+* **dataplane:** count changed bits and lost frames apart ([#2785](https://github.com/MustardSeedNetworks/stem/issues/2785)) ([3eddfb5](https://github.com/MustardSeedNetworks/stem/commit/3eddfb55946375bd5ebc74ae960f4ae0ac277f5b))
+* **dataplane:** count wrong checksums for data integrity ([#2799](https://github.com/MustardSeedNetworks/stem/issues/2799)) ([45e9385](https://github.com/MustardSeedNetworks/stem/commit/45e938529c5a35d63d049723797200e1f0a4a34e))
+* **dataplane:** give each Y.1564 service its own VLAN, DSCP and address ([#2791](https://github.com/MustardSeedNetworks/stem/issues/2791)) ([9b4127e](https://github.com/MustardSeedNetworks/stem/commit/9b4127ea57e2e02f9baefbf075a7171a46ff030e))
+* **dataplane:** load both directions of a link at once ([#2792](https://github.com/MustardSeedNetworks/stem/issues/2792)) ([4c6feec](https://github.com/MustardSeedNetworks/stem/commit/4c6feec78c977f178a8f69cb42dcf426f3aa3f5c))
+* **dataplane:** run the far end of a two-way trial ([#2801](https://github.com/MustardSeedNetworks/stem/issues/2801)) ([fd9699f](https://github.com/MustardSeedNetworks/stem/commit/fd9699f2a367ece21b09dc41cd86dfb0e0d09f72))
+* **dataplane:** send up to eight Y.1564 services at once ([#2741](https://github.com/MustardSeedNetworks/stem/issues/2741)) ([15e1e09](https://github.com/MustardSeedNetworks/stem/commit/15e1e09f972c3df8ca19682e46b0ff2d24750dbb))
+* keep the XDP program on the port for a whole run ([#2759](https://github.com/MustardSeedNetworks/stem/issues/2759)) ([1e9746e](https://github.com/MustardSeedNetworks/stem/commit/1e9746e7378fa38b70e9568d1c020e0672b9252d))
+* **refsession:** agree on two-way trials in a paired session ([#2784](https://github.com/MustardSeedNetworks/stem/issues/2784)) ([0a3371a](https://github.com/MustardSeedNetworks/stem/commit/0a3371a7765b018edd41ae1e87d5544c4269c3fa))
+* say which packet path each test took ([#2751](https://github.com/MustardSeedNetworks/stem/issues/2751)) ([9eeeb6c](https://github.com/MustardSeedNetworks/stem/commit/9eeeb6c965c5ba21c672bfe0c1dea4c9f9760fe8))
+* **twoway:** find the rates that both directions carry together ([#2803](https://github.com/MustardSeedNetworks/stem/issues/2803)) ([f6986bb](https://github.com/MustardSeedNetworks/stem/commit/f6986bb1fe8927e19523c3385023fe4f0ef86495))
+* **ui:** use the shared rail and phone menu ([#2757](https://github.com/MustardSeedNetworks/stem/issues/2757)) ([abf06d7](https://github.com/MustardSeedNetworks/stem/commit/abf06d7a1c3eddf1cad119321329c2025ef1d538))
+* **update:** keep the service on its own data directory and take roots 0.79.0 ([#2748](https://github.com/MustardSeedNetworks/stem/issues/2748)) ([92f9942](https://github.com/MustardSeedNetworks/stem/commit/92f994295d050dee7755e9919e796ec42e7a4e52))
+* **update:** show which update was undone, why, and what comes next ([#2761](https://github.com/MustardSeedNetworks/stem/issues/2761)) ([3e4a5d6](https://github.com/MustardSeedNetworks/stem/commit/3e4a5d6c51d2c6963d5b50b907f97370b11e0432))
+* **update:** start an update only if it can be undone, and take roots 0.80.0 ([#2790](https://github.com/MustardSeedNetworks/stem/issues/2790)) ([5933330](https://github.com/MustardSeedNetworks/stem/commit/5933330b88723ccc2a869084d54686f4d1e92b23))
+
+
+### Bug Fixes
+
+* **api:** count the bytes of every paired session ([#2780](https://github.com/MustardSeedNetworks/stem/issues/2780)) ([8fc7e01](https://github.com/MustardSeedNetworks/stem/commit/8fc7e014af46241bdf405ccfd05be6ae9d2599bd))
+* **api:** run a test setting that is left out with its default ([#2789](https://github.com/MustardSeedNetworks/stem/issues/2789)) ([c3de3de](https://github.com/MustardSeedNetworks/stem/commit/c3de3de91c684515a58d8f4ed0485f521654b681))
+* **cli:** give Windows its own advice when a command needs an administrator ([#2765](https://github.com/MustardSeedNetworks/stem/issues/2765)) ([c9dda08](https://github.com/MustardSeedNetworks/stem/commit/c9dda085c9220ae3236a9dd29e94c4bb0699373a))
+* **cli:** keep stem logs -f going, and complete, when the log rotates ([#2773](https://github.com/MustardSeedNetworks/stem/issues/2773)) ([c75b4d1](https://github.com/MustardSeedNetworks/stem/commit/c75b4d18a2cc9d2716e6d3cb49074a763f8158ca))
+* **cli:** suggest a test command that works ([#2776](https://github.com/MustardSeedNetworks/stem/issues/2776)) ([9e2dd5e](https://github.com/MustardSeedNetworks/stem/commit/9e2dd5e6dad142e4e5d45fddc4825cb98a716885))
+* **dataplane:** count no answers to another test on this computer ([#2794](https://github.com/MustardSeedNetworks/stem/issues/2794)) ([988fad0](https://github.com/MustardSeedNetworks/stem/commit/988fad0f3697e9ba3833e522084d18babaa22aa2))
+* **dataplane:** do not blame the device for a removed XDP program ([#2782](https://github.com/MustardSeedNetworks/stem/issues/2782)) ([8e24aac](https://github.com/MustardSeedNetworks/stem/commit/8e24aac1ebe0468ab10a88e1d325f71973bdf4a3))
+* **dataplane:** judge no device by a test that lost its link ([#2787](https://github.com/MustardSeedNetworks/stem/issues/2787)) ([b66a5f7](https://github.com/MustardSeedNetworks/stem/commit/b66a5f7a0b6c842958b372c51be075ba5f1fac63))
+* **help:** show commands on Windows as they are typed there ([#2771](https://github.com/MustardSeedNetworks/stem/issues/2771)) ([7a535cd](https://github.com/MustardSeedNetworks/stem/commit/7a535cdec1c6e1758913deae1416fdaf59d4389c))
+* make the commands follow the Windows service's settings ([#2802](https://github.com/MustardSeedNetworks/stem/issues/2802)) ([6738292](https://github.com/MustardSeedNetworks/stem/commit/6738292ebe437bd8b2c9893a612666da4df1912c))
+* **refsession:** refuse a session rate too small to pace ([#2778](https://github.com/MustardSeedNetworks/stem/issues/2778)) ([c6002fa](https://github.com/MustardSeedNetworks/stem/commit/c6002fadc967b58c2ce62abdece3fd800a419470))
+* **release:** leave the service as the operator had it after an upgrade ([#2753](https://github.com/MustardSeedNetworks/stem/issues/2753)) ([1e33a7b](https://github.com/MustardSeedNetworks/stem/commit/1e33a7b5d2a6aa00a1c95c1dcc14b5c9ae1b3ca7))
+* **rfc2544:** count what a pause of this computer lets through ([#2796](https://github.com/MustardSeedNetworks/stem/issues/2796)) ([46efff4](https://github.com/MustardSeedNetworks/stem/commit/46efff4b3e1fbfd03e273c8ae22138d4ae45f310))
+* say why a run has no verdict and count only sent probes ([#2762](https://github.com/MustardSeedNetworks/stem/issues/2762)) ([98b46ce](https://github.com/MustardSeedNetworks/stem/commit/98b46ce904536a0fe8698c8084fea20555ec6518))
+* tell the service's data directory by what it is ([#2798](https://github.com/MustardSeedNetworks/stem/issues/2798)) ([8b93601](https://github.com/MustardSeedNetworks/stem/commit/8b93601ff88453ee5184c241ce4654e9f35855f1))
+
+
+### Code Refactoring
+
+* **api:** remove the unused event stream ([#2769](https://github.com/MustardSeedNetworks/stem/issues/2769)) ([31432c6](https://github.com/MustardSeedNetworks/stem/commit/31432c6e5e623ed1fff3ec30a8e687b14c649f52))
+* drop code that only serves files and settings of earlier versions ([#2755](https://github.com/MustardSeedNetworks/stem/issues/2755)) ([99a94f3](https://github.com/MustardSeedNetworks/stem/commit/99a94f3d3cc3c6f2dc709676dd8cdcef4e3f370f))
+
+
+### Continuous Integration
+
+* run the full suite every night and hold releases on a red one ([#2767](https://github.com/MustardSeedNetworks/stem/issues/2767)) ([c3add51](https://github.com/MustardSeedNetworks/stem/commit/c3add5157274ea198265d2eb8f16509f89853b77))
+
 ## [0.57.0](https://github.com/MustardSeedNetworks/stem/compare/v0.56.0...v0.57.0) (2026-12-26)
 
 
