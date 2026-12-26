@@ -52,6 +52,7 @@ func TestATwoWayLoadHasToFitTheLink(t *testing.T) {
 type standInFarEnd struct {
 	run         func(ctx context.Context, trial *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error)
 	closes      func() error
+	released    chan struct{}
 	sent, heard atomic.Uint64
 }
 
@@ -60,6 +61,8 @@ func (f *standInFarEnd) Run(ctx context.Context, trial *dataplane.TwoWayTrial) (
 }
 
 func (f *standInFarEnd) Progress() (uint64, uint64) { return f.sent.Load(), f.heard.Load() }
+
+func (f *standInFarEnd) Released() <-chan struct{} { return f.released }
 
 func (f *standInFarEnd) Close() error {
 	if f.closes == nil {
@@ -93,7 +96,6 @@ func newTwoWayReflector(far *standInFarEnd) *twoWayReflector {
 		},
 		link:          func(*refsession.Session) (string, linkspeed.Speed) { return "eth1", *r.speed.Load() },
 		reflectorPort: func() uint16 { return sessionPort },
-		halt:          func() { r.halted.Store(true) },
 	}
 	return r
 }
@@ -106,6 +108,7 @@ func (r *twoWayReflector) serve(t *testing.T) func(refsession.Request) (*refsess
 		reflector: func() broadcaster { return f },
 		linkMbps:  func(*refsession.Session) float64 { return r.speed.Load().Mbps },
 		twoWay:    r.twoWaySessions,
+		halt:      func() { r.halted.Store(true) },
 		every:     time.Millisecond,
 	}, 1000, func(context.Context, *refsession.Session, net.Conn) {}, r.run)
 	return func(request refsession.Request) (*refsession.Client, error) {
@@ -386,13 +389,14 @@ func TestATrialThatDoesNotEndIsLeftBehind(t *testing.T) {
 		"may still send": {errors.Join(dataplane.ErrStillRuns, dataplane.ErrStillSends), false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			returns := make(chan struct{})
+			returns, released := make(chan struct{}), make(chan struct{})
 			r := newTwoWayReflector(&standInFarEnd{
 				run: func(context.Context, *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error) {
 					<-returns
 					return nil, dataplane.ErrCancelled
 				},
-				closes: func() error { return tc.err },
+				closes:   func() error { return tc.err },
+				released: released,
 			})
 			open := r.serve(t)
 			opens := func(request refsession.Request) bool { return opensNow(t, open, request) }
@@ -412,6 +416,11 @@ func TestATrialThatDoesNotEndIsLeftBehind(t *testing.T) {
 				t.Errorf("a one-way test may run: %t, want %t", !tc.broadcast, tc.broadcast)
 			}
 			close(returns)
+			time.Sleep(50 * time.Millisecond)
+			if opens(twoWayOf(900)) {
+				t.Error("another two-way test ran before the port was free")
+			}
+			close(released)
 			eventually(t, "the trial's end was not noticed", func() bool {
 				return r.ready(refsession.TestTwoWay) == nil
 			})

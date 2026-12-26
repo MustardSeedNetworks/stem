@@ -122,7 +122,9 @@ func (s *Session) run() Reason {
 		go s.endWhenQuiet(twoWayQuiet)
 	}
 	for {
-		_ = s.conn.SetReadDeadline(time.Now().Add(quietLimit))
+		if s.Request.TwoWay == nil { // endWhenQuiet knows better.
+			_ = s.conn.SetReadDeadline(time.Now().Add(quietLimit))
+		}
 		kind, body, err := readMessage(s.conn)
 		if err == nil {
 			s.Heard()

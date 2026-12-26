@@ -167,6 +167,10 @@ func (p *pairedSessions) SessionEnded(session *refsession.Session, why refsessio
 			p.halt()
 		}
 	}
+	if p.twoWay != nil && p.twoWay.takeHalt() {
+		session.Ending("stopping the reflector")
+		p.halt()
+	}
 	p.sessionLog.SessionEnded(session, why)
 }
 

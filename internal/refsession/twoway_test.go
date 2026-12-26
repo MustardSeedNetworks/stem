@@ -398,7 +398,7 @@ func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
 		lasts  time.Duration
 	}{
 		"silent":     {false, 3 * time.Second},
-		"its frames": {true, 5 * time.Second},
+		"its frames": {true, 14 * time.Second}, // Longer than another session may be silent.
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

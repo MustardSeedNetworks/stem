@@ -46,9 +46,10 @@ type TwoWay struct {
 	Seconds int `json:"seconds"`
 }
 
-// TrialTakes is how long a trial of w lasts.
+// TrialTakes is how long a trial of w lasts at most. The reflector's half begins with the
+// test master's first frame, for which it waits as long as a warm-up lasts.
 func (w TwoWay) TrialTakes() time.Duration {
-	return TwoWayWarmup + time.Duration(w.Seconds)*time.Second + TwoWayWarmup + twoWayLate
+	return TwoWayWarmup + TwoWayWarmup + time.Duration(w.Seconds)*time.Second + TwoWayWarmup + twoWayLate
 }
 
 // possible is whether at least one trial of w fits into a session of duration.

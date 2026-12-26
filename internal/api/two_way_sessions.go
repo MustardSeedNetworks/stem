@@ -33,6 +33,8 @@ type farEnd interface {
 	Run(ctx context.Context, trial *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error)
 	Progress() (uint64, uint64)
 	Close() error
+	// Released is closed once nothing is held any more, the port included.
+	Released() <-chan struct{}
 }
 
 // twoWaySessions is the reflector's half of paired two-way tests. It sends a stream of its
@@ -44,13 +46,13 @@ type twoWaySessions struct {
 	link func(*refsession.Session) (string, linkspeed.Speed)
 	// reflectorPort is the UDP port that the running reflector answers on, or 0.
 	reflectorPort func() uint16
-	// halt stops the reflector.
-	halt func()
 
 	mu sync.Mutex
 	// stuck is how many trials were cut off and have not returned, and unstoppable how many
 	// of them can still send.
 	stuck, unstoppable int
+	// haltDue is that the reflector has to stop, once the session is over.
+	haltDue bool
 }
 
 // ready refuses a session while an earlier trial goes on: a two-way one in any case, and any
@@ -62,6 +64,15 @@ func (w *twoWaySessions) ready(test refsession.Test) *refsession.RefusedError {
 		return &refsession.RefusedError{Reason: refsession.ReasonEnding}
 	}
 	return nil
+}
+
+// takeHalt is whether the reflector has to stop now.
+func (w *twoWaySessions) takeHalt() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	due := w.haltDue
+	w.haltDue = false
+	return due
 }
 
 // linkNow is link, or nothing known when the driver does not answer: the end of a session
@@ -216,9 +227,8 @@ type twoWayResult struct {
 func (t *twoWayRun) run(ctx context.Context, listening func()) (*dataplane.TwoWayOutcome, error) {
 	ctx, cancel := context.WithTimeout(ctx, t.session.Request.TwoWay.TrialTakes()+twoWayOvertime)
 	defer cancel()
-	ran, returned := make(chan twoWayResult, 1), make(chan struct{})
+	ran := make(chan twoWayResult, 1)
 	go func() {
-		defer close(returned)
 		outcome, err := t.far.Run(ctx, &t.trial)
 		ran <- twoWayResult{outcome, err}
 	}()
@@ -244,7 +254,7 @@ func (t *twoWayRun) run(ctx context.Context, listening func()) (*dataplane.TwoWa
 		case err := <-closed:
 			t.count()
 			if errors.Is(err, dataplane.ErrStillRuns) {
-				t.leaveBehind(err, returned)
+				t.leaveBehind(err)
 				return nil, err
 			}
 			t.closed(err)
@@ -300,8 +310,9 @@ func (t *twoWayRun) watchLink(ctx context.Context) {
 }
 
 // leaveBehind goes on without a trial that did not end. No other two-way test runs until it
-// has, and the reflector is stopped: nobody knows what the stuck thread holds.
-func (t *twoWayRun) leaveBehind(err error, returned <-chan struct{}) {
+// has let go of all it held, and the reflector is stopped when the session has ended: nobody
+// knows what the stuck thread does.
+func (t *twoWayRun) leaveBehind(err error) {
 	sends := 0
 	if errors.Is(err, dataplane.ErrStillSends) {
 		sends = 1
@@ -309,12 +320,13 @@ func (t *twoWayRun) leaveBehind(err error, returned <-chan struct{}) {
 	t.mu.Lock()
 	t.stuck++
 	t.unstoppable += sends
+	t.haltDue = true
 	t.mu.Unlock()
-	logging.Error("The reflector was stopped: a two-way test did not end with its session",
+	logging.Error("The reflector is being stopped: a two-way test did not end with its session",
 		"event", "reflector.session.failed", "client_ip", t.session.Peer.String(), "still_sends", sends > 0,
 		"error", err)
 	go func() {
-		<-returned
+		<-t.far.Released()
 		t.mu.Lock()
 		t.stuck--
 		t.unstoppable -= sends
@@ -322,5 +334,4 @@ func (t *twoWayRun) leaveBehind(err error, returned <-chan struct{}) {
 		logging.Info("The two-way test that did not end is over", "event", "reflector.session.ended",
 			"client_ip", t.session.Peer.String())
 	}()
-	t.halt()
 }

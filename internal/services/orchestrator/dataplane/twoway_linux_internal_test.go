@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -135,6 +136,39 @@ func TestEachEndOfATwoWayTrialCountsTheOthersFrames(t *testing.T) {
 	}
 	if sent, heard := far.Progress(); sent <= down.outcome.Sent*512 || heard <= down.outcome.Received {
 		t.Errorf("%d bytes and %d frames in all parts, want more than in the measured one", sent, heard)
+	}
+	sent, heard := far.Progress()
+	closeFarEnd(t, far)
+	if sentNow, heardNow := far.Progress(); sentNow != sent || heardNow != heard {
+		t.Errorf("after Close it sent %d bytes and heard %d frames, before it %d and %d", sentNow, heardNow, sent, heard)
+	}
+}
+
+// The far end begins with the first frame it gets, so the session has to give a trial that much
+// longer than its parts take.
+func TestATrialThatBeginsLateEndsInItsTime(t *testing.T) {
+	requireRoot(t)
+	addVethPair(t, 1)
+	far, master := openTestFarEnd(t), twoWayMaster(t)
+	defer closeFarEnd(t, far)
+	trial := twoWayTrial(1, 2)
+	trial.Warmup = refsession.TwoWayWarmup
+	const late = refsession.TwoWayWarmup - 300*time.Millisecond
+	allowed := refsession.TwoWay{Seconds: int(trial.Measured.Seconds())}.TrialTakes()
+	ctx, cancel := context.WithTimeout(t.Context(), allowed)
+	defer cancel()
+	began := time.Now()
+	done := runFarEnd(ctx, far, trial)
+	time.Sleep(late)
+	if _, err := master.RunTwoWayTrial(twoWayKey(), trial); err != nil {
+		t.Fatal(err)
+	}
+	result := <-done
+	if result.err != nil || result.outcome.Received == 0 {
+		t.Fatalf("a trial that began %v late: %+v, %v", late, result.outcome, result.err)
+	}
+	if took := time.Since(began); took < allowed-time.Second {
+		t.Errorf("it took %v of the %v allowed: it did not begin late", took, allowed)
 	}
 }
 
