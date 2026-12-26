@@ -206,8 +206,9 @@ static bool learn_from_loss(burst_search_t *search, const burst_outcome_t *seen)
 }
 
 /* Send a burst until it loses frames or the test master's pauses take next to nothing of
- * what it proves. A pause only helps the device, so a burst that lost frames is too long. One
- * that shows f loses them twice: if it comes back whole after all, its buffers had room. */
+ * what it proves. A pause only helps the device, so a burst that lost frames is too long. A
+ * burst that would set f is sent twice; if the second comes back whole, the first loss was
+ * not the device's limit. */
 static int judge_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames,
                        burst_search_t *search, bool *whole, burst_found_t *found,
                        burst_result_t *result)
