@@ -10,14 +10,12 @@ const FINGERPRINT = Array.from({ length: 32 }, (_, i) =>
 const off: Pairing = {
   paired: false,
   port: 3842,
-  twoWayPort: 3843,
   firewall: [
     {
       tool: 'firewalld',
-      command:
-        'sudo firewall-cmd --permanent --add-port=3842/tcp --add-port=3843/udp && sudo firewall-cmd --reload',
+      command: 'sudo firewall-cmd --permanent --add-port=3842/tcp && sudo firewall-cmd --reload',
     },
-    { tool: 'ufw', command: 'sudo ufw allow 3842/tcp && sudo ufw allow 3843/udp' },
+    { tool: 'ufw', command: 'sudo ufw allow 3842/tcp' },
   ],
 };
 const inUse: Pairing = {

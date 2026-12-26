@@ -61,12 +61,11 @@ type ReflectorPairing struct {
 	// answer to the same code, until it is replaced on one of them.
 	Restored bool `json:"restored,omitempty"`
 	Port     int  `json:"port"`
-	// TwoWayPort is the UDP port that the frames of a two-way test use.
-	TwoWayPort int `json:"twoWayPort"`
 	// TwoWay is what an earlier two-way test that did not end holds up: "ending" is other
 	// two-way tests, and "restart" every paired test and the reflector until Stem restarts.
 	TwoWay string `json:"twoWay,omitempty" jsonschema:"enum=ending,enum=restart"`
-	// Firewall is how to open both ports on this host. Stem cannot do it.
+	// Firewall is how to open the port on this host. Stem cannot do it. The frames of a two-way
+	// test need no open port: Stem reads them before a firewall does.
 	Firewall []FirewallCommand `json:"firewall"`
 	Session  *PairedSession    `json:"session,omitempty"`
 }
@@ -193,7 +192,7 @@ func (s *Server) auditPairing(r *http.Request, event string) {
 }
 
 func (s *Server) reflectorPairing() ReflectorPairing {
-	port, testPort := strconv.Itoa(sessionPort), strconv.Itoa(refsession.TwoWayPort)
+	port := strconv.Itoa(sessionPort)
 	status := s.refSessions.Status()
 	answer := ReflectorPairing{
 		Paired:      status.Paired,
@@ -201,15 +200,13 @@ func (s *Server) reflectorPairing() ReflectorPairing {
 		MaxMbps:     status.MaxMbps,
 		Restored:    status.Restored,
 		Port:        sessionPort,
-		TwoWayPort:  refsession.TwoWayPort,
 		TwoWay:      s.twoWay.held(),
 		Firewall: []FirewallCommand{
 			{
-				Tool: "firewalld",
-				Command: "sudo firewall-cmd --permanent --add-port=" + port + "/tcp --add-port=" + testPort +
-					"/udp && sudo firewall-cmd --reload",
+				Tool:    "firewalld",
+				Command: "sudo firewall-cmd --permanent --add-port=" + port + "/tcp && sudo firewall-cmd --reload",
 			},
-			{Tool: "ufw", Command: "sudo ufw allow " + port + "/tcp && sudo ufw allow " + testPort + "/udp"},
+			{Tool: "ufw", Command: "sudo ufw allow " + port + "/tcp"},
 		},
 	}
 	if status.Paired {

@@ -15,7 +15,6 @@ export interface ReflectorPairing {
   maxMbps?: number;
   restored?: boolean;
   port: number;
-  twoWayPort: number;
   twoWay?: 'ending' | 'restart';
   firewall: FirewallCommand[];
   session?: PairedSession;
