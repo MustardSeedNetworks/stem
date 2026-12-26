@@ -40,7 +40,7 @@ func TestReflectorConfigSurvivesARestart(t *testing.T) {
 		Interface:  "eth0",
 		Autostart:  true,
 	}
-	if err := first.persistReflectorState(); err != nil {
+	if err := first.persistReflectorState(first.saveReflectorState); err != nil {
 		t.Fatalf("persistReflectorState: %v", err)
 	}
 
@@ -127,7 +127,7 @@ func TestShouldAutostartReflector(t *testing.T) {
 // should not be able to rewrite without privilege.
 func TestPersistReflectorStateIsOwnerWritable(t *testing.T) {
 	s, dir := newReflectorStateServer(t)
-	if err := s.persistReflectorState(); err != nil {
+	if err := s.persistReflectorState(s.saveReflectorState); err != nil {
 		t.Fatalf("persistReflectorState: %v", err)
 	}
 	info, err := os.Stat(reflectorStatePath(dir))
@@ -306,7 +306,7 @@ func TestUnreadableReflectorStateIsReportedUntilSavedAgain(t *testing.T) {
 
 			assertStateReported(t, s, dir, tt.why)
 
-			err = s.persistReflectorState()
+			err = s.persistReflectorState(s.replaceReflectorState)
 			if code, body := readyProbe(s); code != tt.after || (err == nil) != (tt.after == http.StatusOK) {
 				t.Errorf("ready after saving (%v) = %d %s, want %d", err, code, body, tt.after)
 			}

@@ -392,8 +392,9 @@ func (s *Server) startReflectorAtBoot(ctx context.Context) {
 }
 
 // takeResumeMarker reads and removes the marker. A marker this daemon does
-// not honour is removed too, and logged: it is from another update, or a
-// rollback restored it from an old state copy.
+// not honor is removed too, and logged: it is from another update, or a
+// rollback restored it from an old state copy. One that cannot be read stays until
+// the next update replaces it.
 func (s *Server) takeResumeMarker(running string, now time.Time) (resumeMarker, bool) {
 	marker, found, err := s.readResumeMarker()
 	if found {
@@ -403,8 +404,11 @@ func (s *Server) takeResumeMarker(running string, now time.Time) (resumeMarker, 
 	}
 	switch {
 	case err != nil:
-		logging.Warn("the reflector resume marker could not be read; it stays as it is and is ignored",
-			"event", "update.resume_marker_stale", "error", err)
+		what := "the reflector resume marker could not be read; it is ignored"
+		if _, starts := s.startAtBoot(); !starts {
+			what += ", so the reflector was not started again; start it by hand"
+		}
+		logging.Warn(what, "event", "update.resume_marker_stale", "error", err)
 		return resumeMarker{}, false
 	case !found:
 		return resumeMarker{}, false
@@ -430,14 +434,14 @@ func (s *Server) resumeMarkerPath() (string, error) {
 
 func resumeMarkerKind() storedfile.Kind { return storedfile.First(maxResumeMarkerBytes) }
 
-// writeResumeMarker writes the marker, unless Stem refuses the one that is there: the
-// reflector is then not paused, and the update waits until a person stops it.
+// writeResumeMarker writes the marker. It holds nothing a person entered, so one that Stem
+// refuses is replaced, and kept beside the new one.
 func (s *Server) writeResumeMarker(marker resumeMarker) error {
 	path, err := s.resumeMarkerPath()
 	if err != nil {
 		return err
 	}
-	return storedfile.Write(resumeMarkerKind(), path, marker, s.stateTrust)
+	return storedfile.Replace(resumeMarkerKind(), path, marker, s.stateTrust)
 }
 
 func (s *Server) readResumeMarker() (resumeMarker, bool, error) {

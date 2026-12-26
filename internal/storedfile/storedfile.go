@@ -4,6 +4,8 @@
 // Each has the number of its format, and belongs to the service's account. One that a
 // later version of Stem wrote, or that is damaged, is refused and stays as it is: no
 // save goes over it, except [Replace], which a person has to ask for.
+//
+// It is [fileformat.Private] with Stem's own checks, and with compact files.
 package storedfile
 
 import (
@@ -11,9 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
@@ -22,10 +22,15 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
+// maxKeptBytes bounds the copy of a refused file, which may be larger than its kind.
+const maxKeptBytes = 64 << 20
+
 // Kind is one kind of file.
 type Kind struct {
 	Format   fileformat.Format
 	MaxBytes int64
+	// Secret keeps out of the errors what a damaged file holds.
+	Secret bool
 }
 
 // First is a kind of file in its first format.
@@ -33,9 +38,31 @@ func First(maxBytes int64) Kind {
 	return Kind{Format: fileformat.Format{Product: "Stem", Number: 1}, MaxBytes: maxBytes}
 }
 
-// Refused reports whether err is about a file that is there and cannot be used.
-func Refused(err error) bool {
-	return errors.Is(err, fileformat.ErrNewer) || errors.Is(err, fileformat.ErrUnreadable)
+// FirstSecret is [First] for a file with a secret in it.
+func FirstSecret(maxBytes int64) Kind {
+	kind := First(maxBytes)
+	kind.Secret = true
+	return kind
+}
+
+// Later reports a file that a later version of Stem wrote.
+func Later(err error) bool { return errors.Is(err, fileformat.ErrNewer) }
+
+// Damaged reports a file whose content cannot be used.
+func Damaged(err error) bool {
+	_, notRead := errors.AsType[*fs.PathError](err)
+	return errors.Is(err, fileformat.ErrUnreadable) && !notRead && !Denied(err)
+}
+
+// Refused reports a file whose content this version cannot use, for either reason.
+func Refused(err error) bool { return Later(err) || Damaged(err) }
+
+// Denied reports a file that Stem's account may not read, or that others could have
+// changed. It says nothing of the content.
+func Denied(err error) bool {
+	return errors.Is(err, fileformat.ErrUnreadable) &&
+		(errors.Is(err, fs.ErrPermission) || errors.Is(err, securedir.ErrUntrustedOwner) ||
+			errors.Is(err, securedir.ErrUnsafeAccess) || errors.Is(err, securedir.ErrReparsePoint))
 }
 
 // Checked is what a file holds when not every value of its type can be used. A file that
@@ -44,35 +71,28 @@ type Checked interface {
 	Check() error
 }
 
-// Read reads the file at path. A missing one is [fs.ErrNotExist], and one that is refused
-// is [fileformat.ErrNewer] or [fileformat.ErrUnreadable].
+// Read reads the file at path. A missing one is [fs.ErrNotExist]; for the others see
+// [Later], [Damaged] and [Denied].
 func Read[T any](kind Kind, path string, trust securedir.Options) (T, error) {
 	var v, none T
 	path, err := canonical(path, trust)
 	if err != nil {
 		return none, err
 	}
-	file, err := securedir.OpenFile(path, os.O_RDONLY, trust)
-	if err != nil {
-		return none, err
-	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, kind.MaxBytes+1))
-	if err != nil {
-		return none, fmt.Errorf("read %s: %w", path, err)
-	}
-	if int64(len(data)) > kind.MaxBytes {
-		return none, fmt.Errorf("%s: %w: it is larger than %d bytes", path, fileformat.ErrUnreadable, kind.MaxBytes)
-	}
-	if err = kind.Format.Decode(data, &v); err != nil {
-		return none, fmt.Errorf("%s: %w", path, err)
-	}
-	if checked, ok := any(v).(Checked); ok {
-		if err = checked.Check(); err != nil {
-			return none, fmt.Errorf("%s: %w: %w", path, fileformat.ErrUnreadable, err)
+	file := fileformat.Private{Format: kind.Format, Path: path, Trust: trust, Limit: kind.MaxBytes}
+	err = file.Read(&v)
+	if checked, ok := any(&v).(Checked); ok && err == nil {
+		if checkErr := checked.Check(); checkErr != nil {
+			err = fmt.Errorf("%s: %w: %w", path, fileformat.ErrUnreadable, checkErr)
 		}
 	}
-	return v, nil
+	switch {
+	case err == nil:
+		return v, nil
+	case kind.Secret && Damaged(err):
+		return none, fmt.Errorf("%s: %w", path, fileformat.ErrUnreadable)
+	}
+	return none, err
 }
 
 // Write writes v to the file at path, unless [Read] would refuse the one that is there.
@@ -80,22 +100,31 @@ func Write[T any](kind Kind, path string, v T, trust securedir.Options) error {
 	if _, err := Read[T](kind, path, trust); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return write(kind, path, v, trust)
+	return save(kind, path, v, trust, func(path string, data []byte) error {
+		return securedir.WriteFile(path, data, trust)
+	})
 }
 
 // Replace is [Write] for a person who enters all that the file holds. A file that is
-// refused is kept beside the new one, under another name.
+// refused is kept beside the new one, under another name. Until the new one is there, the
+// refused one stays in its place.
 func Replace[T any](kind Kind, path string, v T, trust securedir.Options) error {
 	_, err := Read[T](kind, path, trust)
-	switch {
-	case Refused(err):
-		if err = setAside(path, trust, err); err != nil {
-			return err
-		}
-	case err != nil && !errors.Is(err, fs.ErrNotExist):
-		return err
+	if !Refused(err) {
+		return Write(kind, path, v, trust)
 	}
-	return write(kind, path, v, trust)
+	why := "damaged"
+	if Later(err) {
+		why = "written by a later version"
+	}
+	return save(kind, path, v, trust, func(path string, data []byte) error {
+		kept, replaceErr := fileformat.ReplacePrivate(path, data, max(kind.MaxBytes, maxKeptBytes), trust)
+		if kept.Path != "" || kept.Err != nil {
+			logging.Warn("a file that Stem cannot use was replaced", "event", "storedfile.replaced",
+				"path", path, "why", why, "kept", kept.Path, "not_kept", kept.Err)
+		}
+		return replaceErr
+	})
 }
 
 // Encode is the file that holds v, for what writes it by a way of its own.
@@ -114,7 +143,9 @@ func Encode(kind Kind, v any) ([]byte, error) {
 	return compact.Bytes(), nil
 }
 
-func write(kind Kind, path string, v any, trust securedir.Options) error {
+func save(
+	kind Kind, path string, v any, trust securedir.Options, write func(path string, data []byte) error,
+) error {
 	data, err := Encode(kind, v)
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
@@ -122,26 +153,7 @@ func write(kind Kind, path string, v any, trust securedir.Options) error {
 	if path, err = canonical(path, trust); err != nil {
 		return err
 	}
-	return securedir.WriteFile(path, data, trust)
-}
-
-func setAside(path string, trust securedir.Options, why error) error {
-	path, err := canonical(path, trust)
-	if err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(filepath.Dir(path))
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-	kept, err := fileformat.SetAside(root, filepath.Base(path))
-	if err != nil {
-		return fmt.Errorf("keep %s beside the new one: %w", path, err)
-	}
-	logging.Warn("a file that Stem cannot read was replaced and kept under another name",
-		"event", "storedfile.set_aside", "path", path, "kept", kept, "error", why)
-	return nil
+	return write(path, data)
 }
 
 // canonical resolves the links that root owns on the way to path (/var on macOS):

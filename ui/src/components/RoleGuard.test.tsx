@@ -34,6 +34,7 @@ vi.mock('../contexts/RoleContext', async (importOriginal) => {
       isSwitchingRole: false,
       roleSwitchError: null,
       clearRoleSwitchError: vi.fn(),
+      roleNotSaved: false,
     }),
   };
 });

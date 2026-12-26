@@ -106,3 +106,22 @@ func TestAFileOthersCanWriteIsNeitherReadNorReplaced(t *testing.T) {
 	}
 	storedfiletest.Unchanged(t, path, []byte(`{"format":1,"name":"theirs"}`))
 }
+
+type pointerChecked struct {
+	Name string `json:"name"`
+}
+
+func (p *pointerChecked) Check() error { return errors.New("never good, says " + p.Name) }
+
+// A check on the pointer counts like one on the value.
+func TestACheckOnThePointerCounts(t *testing.T) {
+	path, trust := newFile(t)
+	storedfiletest.Put(t, path, []byte(`{"format":1,"name":"PRIVATE"}`))
+	if _, err := storedfile.Read[pointerChecked](storedfile.First(1<<10), path, trust); !storedfile.Damaged(err) {
+		t.Errorf("read = %v, want it refused", err)
+	}
+	_, err := storedfile.Read[pointerChecked](storedfile.FirstSecret(1<<10), path, trust)
+	if !storedfile.Damaged(err) || strings.Contains(err.Error(), "PRIVATE") {
+		t.Errorf("read of a secret = %v, want it refused without its content", err)
+	}
+}

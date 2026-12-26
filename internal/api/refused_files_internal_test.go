@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,6 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
-	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
@@ -132,21 +132,109 @@ func TestAWholeConfigurationReplacesRefusedSettings(t *testing.T) {
 	storedfiletest.SetAside(t, path, content)
 }
 
-// Nothing says what the refused marker is about, so it stays, and no reflector is paused
-// that could not be started again.
-func TestARefusedResumeMarkerStaysAsItIs(t *testing.T) {
+// The file can change under a running daemon, by a copy that is put back for example.
+func TestAChangeLooksAtTheSettingsFileFirst(t *testing.T) {
+	iface := anyHostInterface(t)
+	for name, content := range storedfiletest.Refused(t, []byte(filteredSettings)) {
+		t.Run(name, func(t *testing.T) {
+			s, path := serverWithSettings(t, []byte(filteredSettings))
+			if err := s.refusedSettings(); err != nil {
+				t.Fatal(err)
+			}
+			storedfiletest.Put(t, path, content)
+
+			assertRefused(t, "a filter alone", postTo(s.handleReflectorConfig, `{"portFilter":5000}`))
+			assertRefused(t, "turning start at boot off", postTo(s.handleReflectorAutostart, `{"enabled":false}`))
+			storedfiletest.Unchanged(t, path, content)
+
+			enterSettings(t, s, iface)
+			storedfiletest.SetAside(t, path, content)
+		})
+	}
+}
+
+// The new settings may not get to the disk. The old file then still keeps the reflector off,
+// where a missing one would let the defaults answer.
+func TestAFailedReplacementLeavesTheRefusedSettings(t *testing.T) {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("this account can write to a folder without the permission")
+	}
+	content := []byte(strings.Replace(filteredSettings, `"format":1`, `"format":2`, 1))
+	s, path := serverWithSettings(t, content)
+	folder := filepath.Dir(path)
+	if err := os.Chmod(folder, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o700) })
+	iface := anyHostInterface(t)
+	if w := postTo(
+		s.handleReflectorAutostart,
+		`{"enabled":true,"interface":"`+iface+`","profile":"msn"}`,
+	); w.Code < 400 {
+		t.Errorf("new settings = %d %s, want an error", w.Code, w.Body)
+	}
+	storedfiletest.Unchanged(t, path, content)
+	assertNoStart(t, s, iface, i18n.SettingsNewer)
+}
+
+// It says nothing of the content, so nothing a person enters replaces it.
+func TestSettingsOfAnotherAccountAreNotCalledDamaged(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the permission bits say nothing on Windows")
+	}
+	s, path := serverWithSettings(t, []byte(filteredSettings))
+	if err := os.Chmod(path, 0o666); err != nil { // others could have changed it
+		t.Fatal(err)
+	}
+	iface := anyHostInterface(t)
+	w := postTo(s.handleReflectorAutostart, `{"enabled":true,"interface":"`+iface+`","profile":"msn"}`)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "owner") {
+		t.Errorf("new settings = %d %s, want it to name the account", w.Code, w.Body)
+	}
+	storedfiletest.Unchanged(t, path, []byte(filteredSettings))
+	assertNoStart(t, s, iface, i18n.SettingsUnreadable)
+}
+
+func TestARoleThatIsNotSavedSaysSo(t *testing.T) {
+	for name, content := range map[string]string{
+		"settings in use":  filteredSettings,
+		"settings refused": strings.Replace(filteredSettings, `"format":1`, `"format":2`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := serverWithSettings(t, []byte(content))
+			w := postTo(s.handleModeUpdate, `{"mode":"test_master"}`)
+			var reply ModeUpdateResponse
+			if err := json.Unmarshal(
+				w.Body.Bytes(),
+				&reply,
+			); err != nil ||
+				reply.NotSaved != (name == "settings refused") {
+				t.Errorf("the role = %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+// The marker holds nothing a person entered: it is ignored at the start, and the next
+// update replaces it.
+func TestARefusedResumeMarkerIsReplacedByTheNextUpdate(t *testing.T) {
 	for name, content := range storedfiletest.Refused(t, []byte(pausedReflector)) {
 		t.Run(name, func(t *testing.T) {
 			s := newReflectorUpdateServer(t)
 			path := filepath.Join(s.dataDir, resumeMarkerFile)
 			storedfiletest.Put(t, path, content)
 			if marker, ok := s.takeResumeMarker("1.1.0", time.Date(2026, 12, 26, 0, 1, 0, 0, time.UTC)); ok {
-				t.Errorf("it was honoured: %+v", marker)
-			}
-			if err := s.writeResumeMarker(resumeMarker{UpdateID: "new"}); !storedfile.Refused(err) {
-				t.Errorf("written over: %v", err)
+				t.Errorf("it was honored: %+v", marker)
 			}
 			storedfiletest.Unchanged(t, path, content)
+
+			if err := s.writeResumeMarker(resumeMarker{UpdateID: "new"}); err != nil {
+				t.Fatal(err)
+			}
+			storedfiletest.SetAside(t, path, content)
+			if marker, found, err := s.readResumeMarker(); err != nil || !found || marker.UpdateID != "new" {
+				t.Errorf("read again: %+v, %v, %v", marker, found, err)
+			}
 		})
 	}
 }

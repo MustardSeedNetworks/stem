@@ -64,9 +64,13 @@ func (s *Server) handleReflectorConfigUpdate(w http.ResponseWriter, r *http.Requ
 	}
 	// Without a profile the request changes some of the settings, and Stem does not know
 	// the others.
-	if refused := s.refusedSettings(); refused != nil && cfg.Profile == "" {
-		writeError(w, r, mapStartError(refused))
-		return
+	save := s.saveReflectorState
+	if refused := s.checkSettingsFile(); refused != nil {
+		if cfg.Profile == "" {
+			writeError(w, r, mapStartError(refused))
+			return
+		}
+		save = s.replaceReflectorState
 	}
 
 	changes, dpUpdate, invalid := s.buildReflectorConfigUpdate(&cfg)
@@ -90,7 +94,7 @@ func (s *Server) handleReflectorConfigUpdate(w http.ResponseWriter, r *http.Requ
 	// A failed write is not a failed update: the running reflector has the
 	// new settings. The operator is told it will not survive a restart.
 	response := StatusResponse{Status: "updated"}
-	if persistErr := s.persistReflectorState(); persistErr != nil {
+	if persistErr := s.persistReflectorState(save); persistErr != nil {
 		logging.Error("failed to persist reflector config",
 			"event", "reflector.persist.failed", "error", persistErr)
 		response.Warning = "The configuration is in effect but was not saved, so a restart will lose it. " +
@@ -239,7 +243,7 @@ func (s *Server) handleReflectorAutostart(w http.ResponseWriter, r *http.Request
 	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
 	s.statsMu.RUnlock()
 
-	refused := s.refusedSettings()
+	refused := s.checkSettingsFile()
 	save := s.saveReflectorState
 	if refused != nil {
 		if !req.Enabled {

@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 // maxDeviceRequestBody caps the body that adds or changes a device.
@@ -195,6 +196,14 @@ func (s *Server) deviceError(err error) error {
 		return apierr.Wrap(err, apierr.Conflict,
 			fmt.Sprintf("There are already %d devices, the most Stem keeps.", device.MaxDevices),
 			"Remove one that is no longer tested, then add this one again.")
+	case errors.Is(err, device.ErrUnusable) && storedfile.Denied(err):
+		return apierr.Wrap(
+			err,
+			apierr.Unavailable,
+			"Stem may not use the file with its device list, so the list cannot be used or changed.",
+			"Make the account Stem runs as the owner of "+filepath.Join(s.dataDir, device.FileName)+
+				" again, then restart Stem.",
+		)
 	case errors.Is(err, device.ErrUnusable):
 		return apierr.Wrap(
 			err,

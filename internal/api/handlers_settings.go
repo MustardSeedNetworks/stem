@@ -127,7 +127,8 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 	s.statsMu.RUnlock()
 
 	// Settings that Stem refused stay as they are, so the role then holds until a restart.
-	if state.Mode != req.Mode && s.refusedSettings() == nil {
+	notSaved := s.refusedSettings() != nil
+	if state.Mode != req.Mode && !notSaved {
 		state.Mode = req.Mode
 		if err := s.saveReflectorState(state); err != nil {
 			writeError(w, r, storageError(err, "The role"))
@@ -142,6 +143,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 			Status:   "unchanged",
 			Mode:     req.Mode,
 			Previous: oldMode,
+			NotSaved: notSaved,
 		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 		return
@@ -169,6 +171,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 		Status:   "updated",
 		Mode:     req.Mode,
 		Previous: oldMode,
+		NotSaved: notSaved,
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }

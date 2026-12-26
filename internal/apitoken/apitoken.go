@@ -138,7 +138,7 @@ type storedToken struct {
 	SHA256 string `json:"sha256"`
 }
 
-func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+func fileKind() storedfile.Kind { return storedfile.FirstSecret(maxFileBytes) }
 
 type tokenFile struct {
 	Tokens []storedToken `json:"tokens"`

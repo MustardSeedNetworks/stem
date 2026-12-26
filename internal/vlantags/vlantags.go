@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
@@ -66,6 +67,18 @@ var ErrServiceTags = errors.New("the card takes 802.1ad tags out of received fra
 // ErrVirtual is an interface without a card, such as a bridge or a container's: there the
 // kernel leaves a tag beside the frame, whatever the settings say.
 var ErrVirtual = errors.New("a virtual interface has VLAN tags beside the frames")
+
+// errFile is the file of the changed cards, which cannot be used.
+var errFile = errors.New("the file of the changed network cards cannot be used")
+
+// WhyKept is why XDP was given up when [Keeper.Keep] failed with err, or nothing could be
+// asked to stop the card.
+func WhyKept(err error) packetpath.Reason {
+	if errors.Is(err, errFile) {
+		return packetpath.ReasonVLANFile
+	}
+	return packetpath.ReasonVLANStripping
+}
 
 var errInterfaceName = errors.New("not an interface name")
 
@@ -368,7 +381,7 @@ func (f cardFile) Check() error {
 
 func (k *Keeper) write(changed map[string]string) error {
 	if err := storedfile.Write(fileKind(), k.path(), cardFile{Cards: changed}, k.trust); err != nil {
-		return fmt.Errorf("save the changed network cards: %w", err)
+		return fmt.Errorf("%w: %w", errFile, err)
 	}
 	return nil
 }
@@ -381,7 +394,7 @@ func (k *Keeper) read() (map[string]string, error) {
 		return map[string]string{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the changed network cards: %w", err)
+		return nil, fmt.Errorf("%w: %w", errFile, err)
 	}
 	if content.Cards == nil {
 		return map[string]string{}, nil

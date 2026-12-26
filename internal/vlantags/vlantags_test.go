@@ -19,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
@@ -344,6 +345,10 @@ func TestARefusedFileStaysAndNoCardChanges(t *testing.T) {
 			card.strips = true
 			if _, err := keeper.Keep(t.Context(), port); !storedfile.Refused(err) || !card.strips {
 				t.Errorf("a test: %v, strips %v; want it refused and the card as it was", err, card.strips)
+			}
+			_, err := keeper.Keep(t.Context(), port)
+			if why := vlantags.WhyKept(err); why != packetpath.ReasonVLANFile {
+				t.Errorf("the reason for the slower path is %q", why)
 			}
 			storedfiletest.Unchanged(t, path, content)
 		})

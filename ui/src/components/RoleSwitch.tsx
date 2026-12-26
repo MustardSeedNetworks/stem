@@ -10,6 +10,7 @@
  * dismiss control. Translation keys live under role.switchError.*.
  */
 
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import type { RailProductSlotProps } from '@mustardseednetworks/ui-shared/RailProductSlot';
@@ -21,7 +22,8 @@ import { ActionErrorNotice } from './ActionErrorNotice';
 
 export function useRoleSwitch(): { productSlot: RailProductSlotProps; overlay: ReactElement } {
   const { t } = useTranslation();
-  const { role, setRole, isSwitchingRole, roleSwitchError, clearRoleSwitchError } = useRole();
+  const { role, setRole, isSwitchingRole, roleSwitchError, clearRoleSwitchError, roleNotSaved } =
+    useRole();
   const [pendingRole, setPendingRole] = useState<StemRole | null>(null);
 
   const labels: Record<StemRole, string> = {
@@ -72,6 +74,11 @@ export function useRoleSwitch(): { productSlot: RailProductSlotProps; overlay: R
               {t('role.switchError.dismiss')}
             </Button>
           </div>
+        ) : null}
+        {roleNotSaved ? (
+          <Alert tone="warning">
+            <p data-testid="role-not-saved">{t('role.notSaved')}</p>
+          </Alert>
         ) : null}
         <ConfirmDialog
           open={pendingRole !== null}

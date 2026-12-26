@@ -15,7 +15,6 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
-	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -23,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 // writeError logs err's cause under the request ID and writes the fleet error
@@ -131,15 +131,20 @@ func storageError(err error, what string) error {
 	if e, ok := errors.AsType[*apierr.Error](err); ok {
 		return e
 	}
-	if errors.Is(err, fileformat.ErrNewer) {
+	if storedfile.Later(err) {
 		return apierr.Wrap(err, apierr.Precondition,
 			what+" could not be saved: a later version of Stem wrote the file, so it stays as it is.",
 			"Install that version again, or see `stem logs` for the file. Stem makes a new one once it is moved away.")
 	}
-	if errors.Is(err, fileformat.ErrUnreadable) {
+	if storedfile.Damaged(err) {
 		return apierr.Wrap(err, apierr.Precondition,
 			what+" could not be saved: the file is damaged, so it stays as it is.",
 			"See `stem logs` for the file. Stem makes a new one once it is moved away.")
+	}
+	if storedfile.Denied(err) {
+		return apierr.Wrap(err, apierr.Precondition,
+			what+" could not be saved: Stem's account may not use the file, or others can change it.",
+			"See `stem logs` for the file, make the account Stem runs as its owner again, then retry.")
 	}
 	if e := classify.Cause(err); e != nil {
 		return e

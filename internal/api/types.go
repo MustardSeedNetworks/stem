@@ -77,6 +77,9 @@ type ModeUpdateResponse struct {
 	Status   string `json:"status"`
 	Mode     string `json:"mode"`
 	Previous string `json:"previous"`
+	// NotSaved means that the role holds only until Stem restarts, because Stem cannot use
+	// the file with the reflector's settings.
+	NotSaved bool `json:"notSaved,omitempty"`
 }
 
 // SettingsResponse for settings queries.

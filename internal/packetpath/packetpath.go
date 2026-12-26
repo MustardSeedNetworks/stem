@@ -48,6 +48,7 @@ const (
 	ReasonJumboMTU              Reason = "jumbo_mtu"
 	ReasonLibraryMissing        Reason = "library_missing"
 	ReasonVLANStripping         Reason = "vlan_stripping"
+	ReasonVLANFile              Reason = "vlan_file_unreadable"
 	ReasonSetupFailed           Reason = "setup_failed"
 )
 
@@ -89,7 +90,7 @@ type PacketPath struct {
 	InKernelReflect bool    `json:"inKernelReflect"`
 	Queues          int     `json:"queues"`
 	Realtime        bool    `json:"realtime"`
-	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu,enum=library_missing,enum=vlan_stripping,enum=setup_failed"`
+	FallbackReason  *Reason `json:"fallbackReason"  jsonschema:"nullable,enum=unprivileged_container,enum=missing_capability,enum=kernel_too_old,enum=driver_rejected,enum=interface_busy,enum=memlock_limit,enum=not_built,enum=jumbo_mtu,enum=library_missing,enum=vlan_stripping,enum=vlan_file_unreadable,enum=setup_failed"`
 	Detail          string  `json:"detail"`
 	// NotPromiscuous says that the system refused the reflector promiscuous mode: the card
 	// may drop the frames of a VLAN that has no interface on this computer.
@@ -134,10 +135,8 @@ func FromFacts(f Facts, initialUserNS bool) PacketPath {
 }
 
 // CardStripsTags is the status of a dataplane that gave XDP up, because the card takes
-// VLAN tags out of received frames and could not be stopped.
-func CardStripsTags(s PacketPath) PacketPath {
-	return withReason(s, ReasonVLANStripping, 0)
-}
+// VLAN tags out of received frames and could not be stopped, for the reason why.
+func CardStripsTags(s PacketPath, why Reason) PacketPath { return withReason(s, why, 0) }
 
 func reasonFor(stage Stage, errno syscall.Errno, initialUserNS bool) Reason {
 	denied := errno == syscall.EPERM || errno == syscall.EACCES
@@ -206,6 +205,8 @@ func reasonDetail(r Reason, errno syscall.Errno) string {
 		return "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)."
 	case ReasonVLANStripping:
 		return "Stem cannot make sure that the interface leaves VLAN tags in received frames, so it uses AF_PACKET to keep the tags."
+	case ReasonVLANFile:
+		return "Stem cannot use the file in which it notes the network cards that it changed (vlan-stripping.json), so it changes none and uses AF_PACKET to keep the VLAN tags. The deployment guide says what to do."
 	case ReasonDriverRejected:
 		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
 	case ReasonSetupFailed:

@@ -21,6 +21,7 @@ const reasons: Record<Reason, string> = {
   not_built: 'no XDP packet path',
   jumbo_mtu: 'keep jumbo frames',
   vlan_stripping: 'keep the tags',
+  vlan_file_unreadable: 'vlan-stripping.json',
   library_missing: 'libxdp is not installed',
 };
 

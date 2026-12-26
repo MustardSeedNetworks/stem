@@ -222,7 +222,7 @@ func newCertificate() ([]byte, []byte, error) {
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}), nil
 }
 
-func fileKind() storedfile.Kind { return storedfile.First(maxStateSize) }
+func fileKind() storedfile.Kind { return storedfile.FirstSecret(maxStateSize) }
 
 // replace writes a pairing that a person makes. One that cannot be read is kept beside it.
 func replace[T any](s *Store, name string, state T) error {
@@ -251,7 +251,7 @@ func read[T any](s *Store, name string) (T, error) {
 		return state, nil
 	case errors.Is(err, fs.ErrNotExist):
 		return state, ErrNotPaired
-	case errors.Is(err, fileformat.ErrUnreadable):
+	case storedfile.Damaged(err):
 		return state, errDamaged
 	default:
 		return state, fmt.Errorf("read the pairing: %w", err)

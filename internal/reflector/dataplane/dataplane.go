@@ -146,10 +146,10 @@ type Dataplane struct {
 	watchStop chan struct{}
 	watchDone chan struct{}
 	// releaseTags lets the card take VLAN tags out of the frames again; nil when it was
-	// not asked to stop. cardStripsTags is that it could not be stopped, or that there is
-	// nothing to stop it with.
+	// not asked to stop. cardStripsTags is why it could not be stopped, empty when it
+	// was or had not to be.
 	releaseTags    func()
-	cardStripsTags bool
+	cardStripsTags packetpath.Reason
 	// otherAddress is where frames for the reflector's port went that were not for its own
 	// address, "" while there was none.
 	otherAddress string
@@ -280,8 +280,11 @@ func (dp *Dataplane) startSession() error {
 	if dp.stops > 0 {
 		return errStoppedWhileStarting
 	}
-	dp.cardStripsTags = dp.cfg.Tags == nil
-	if err := dp.startC(dp.cfg.ForceAFPacket || dp.cardStripsTags); err != nil {
+	dp.cardStripsTags = ""
+	if dp.cfg.Tags == nil {
+		dp.cardStripsTags = packetpath.ReasonVLANStripping
+	}
+	if err := dp.startC(dp.cfg.ForceAFPacket || dp.cardStripsTags != ""); err != nil {
 		return err
 	}
 	if dp.facts().Path != packetpath.PathXDP {
@@ -306,7 +309,7 @@ func (dp *Dataplane) startSession() error {
 	if dp.stops > 0 {
 		return errStoppedWhileStarting
 	}
-	dp.cardStripsTags = true
+	dp.cardStripsTags = vlantags.WhyKept(err)
 	if err = dp.startC(true); err != nil {
 		return err
 	}
@@ -586,8 +589,8 @@ func (dp *Dataplane) PacketPath() (packetpath.PacketPath, bool) {
 		return packetpath.PacketPath{}, false
 	}
 	path := packetpath.FromFacts(dp.facts(), dp.initialUserNS)
-	if dp.cardStripsTags {
-		path = packetpath.CardStripsTags(path)
+	if dp.cardStripsTags != "" {
+		path = packetpath.CardStripsTags(path, dp.cardStripsTags)
 	}
 	path.NotPromiscuous = bool(dp.ctx.promiscuous_refused)
 	if dp.onlyOtherAddress() {
