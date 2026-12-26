@@ -99,6 +99,10 @@
     "message": "This test sends more than the reflector's {{limit, number(useGrouping: false)}} Mbps link carries.",
     "hint": "Enter {{limit, number(useGrouping: false)}} Mbps as the speed of this computer's interface, or as the path's rate in a TCP test, then run it again."
   },
+  "refused_link_shared": {
+    "message": "The reflector's link is half duplex and carries {{limit, number(useGrouping: false)}} Mbps both ways together, which is less than this test sends.",
+    "hint": "Connect the reflector at full duplex, or choose lower rates."
+  },
   "refused_link_unknown": {
     "message": "The reflector does not know how fast its link is.",
     "hint": "On the reflector, enter the link speed beside the interface on the Reflector page, or run `stem interface speed`. Then run the test again."

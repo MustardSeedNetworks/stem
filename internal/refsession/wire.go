@@ -192,6 +192,7 @@ const (
 	ReasonRate        Reason = "rate"         // above the operator's rate limit
 	ReasonRateLow     Reason = "rate_low"     // below what a session can be paced at
 	ReasonLink        Reason = "link"         // above what the reflector's own link carries
+	ReasonLinkShared  Reason = "link_shared"  // above what its half duplex link carries both ways together
 	ReasonLinkUnknown Reason = "link_unknown" // the reflector does not know how fast its link is
 	ReasonDuration    Reason = "duration"     // above the operator's time limit
 	ReasonStreams     Reason = "streams"      // above the stream limit

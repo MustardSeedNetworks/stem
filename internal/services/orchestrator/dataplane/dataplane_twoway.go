@@ -49,6 +49,9 @@ type FarEnd struct {
 	closed bool
 	// returned is closed once Run has returned, and nil before it was called.
 	returned chan struct{}
+	// released is closed once nothing is held any more. sent and heard are what Progress was then.
+	released    chan struct{}
+	sent, heard uint64
 }
 
 // farEndStopsWithin is far more than a trial needs to see that it is cancelled.
@@ -75,7 +78,10 @@ func OpenFarEnd(cfg *FarEndConfig) (*FarEnd, error) {
 	if err != nil {
 		return nil, errors.Join(err, port.Close(), nowhere.Close())
 	}
-	f := &FarEnd{ctx: c, port: port, nowhere: nowhere, cancel: c.Cancel, stopsWithin: farEndStopsWithin}
+	f := &FarEnd{
+		ctx: c, port: port, nowhere: nowhere, cancel: c.Cancel, stopsWithin: farEndStopsWithin,
+		released: make(chan struct{}),
+	}
 	f.closeOnce = sync.OnceValue(f.close)
 	far := C.twoway_far_end_t{port: C.uint16_t(cfg.Port), line_rate_bps: C.uint64_t(cfg.LineRateBps)}
 	copyC(far.local_ip[:], local.AsSlice())
@@ -111,8 +117,11 @@ func (f *FarEnd) Run(ctx context.Context, trial *TwoWayTrial) (*TwoWayOutcome, e
 	const test = "wait for the test master"
 	ret := C.twoway_await_master(c.ctx, C.uint32_t(trial.Number), C.uint32_t(trial.Warmup.Milliseconds()))
 	err := c.testError(test, ret)
+	tagged := c.ctx.way.vlan_tag != 0
 	c.mu.Unlock()
 	switch {
+	case err == nil && tagged && !trial.TagFits:
+		return nil, ErrTagDoesNotFit
 	case err == nil:
 		return c.runTwoWay(C.TWOWAY_DOWN, trial)
 	case errors.Is(err, ErrCancelled) || c.portError() != nil:
@@ -132,7 +141,7 @@ func (f *FarEnd) Progress() (uint64, uint64) {
 	f.ctx.ctxMu.RLock()
 	defer f.ctx.ctxMu.RUnlock()
 	if f.ctx.ctx == nil {
-		return 0, 0
+		return f.sent, f.heard
 	}
 	var progress C.twoway_progress_t
 	C.twoway_progress(f.ctx.ctx, &progress)
@@ -154,10 +163,10 @@ func (f *FarEnd) CutOff() error {
 }
 
 // Close ends a Run that still goes on and lets go of the port and the socket. If Run does
-// not end, Close takes its socket and returns ErrStillRuns; the rest is let go once Run has
-// returned. Until then nothing here waits for the context's locks, so CutOff always works;
-// after that, CutOff and Cancel find no context under the same lock and do nothing. A second
-// Close waits for the first and returns the same.
+// not end, Close takes its socket and returns ErrStillRuns, with ErrStillSends if that fails;
+// the rest is let go once Run has returned. Until then nothing here waits for the context's
+// locks, so CutOff always works; after that, CutOff and Cancel find no context under the same
+// lock and do nothing. A second Close waits for the first and returns the same.
 func (f *FarEnd) Close() error { return f.closeOnce() }
 
 func (f *FarEnd) close() error {
@@ -174,7 +183,10 @@ func (f *FarEnd) close() error {
 		return f.release()
 	case <-time.After(f.stopsWithin):
 	}
-	err := errors.Join(ErrStillRuns, f.CutOff())
+	err := ErrStillRuns
+	if cut := f.CutOff(); cut != nil {
+		err = errors.Join(ErrStillRuns, ErrStillSends, cut)
+	}
 	go func() {
 		<-returned
 		if late := f.release(); late != nil {
@@ -185,7 +197,13 @@ func (f *FarEnd) close() error {
 	return err
 }
 
+// Released is closed once nothing is held any more, the port included: when Close has
+// returned nil, or when a Run that was cut off has returned.
+func (f *FarEnd) Released() <-chan struct{} { return f.released }
+
 func (f *FarEnd) release() error {
+	defer close(f.released)
+	f.sent, f.heard = f.Progress() // Readers come to these over the context's lock.
 	f.ctx.Close()
 	return errors.Join(f.port.Close(), f.nowhere.Close())
 }

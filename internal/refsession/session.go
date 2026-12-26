@@ -37,6 +37,9 @@ type Session struct {
 	writing sync.Mutex
 	streams sync.WaitGroup
 
+	// heard is when the test master last gave a sign of life, counted from Started.
+	heard atomic.Int64
+
 	// step is what the end of the session is busy with.
 	step atomic.Value
 
@@ -114,10 +117,17 @@ func (s *Session) run() Reason {
 	if s.send(msgWelcome, welcome{SessionID: s.ID, Key: s.Key[:], Ends: s.Ends}) != nil {
 		s.end(ReasonDisconnect)
 	}
+	s.Heard()
+	if s.Request.TwoWay != nil {
+		go s.endWhenQuiet(twoWayQuiet)
+	}
 	for {
-		_ = s.conn.SetReadDeadline(time.Now().Add(quietLimit))
+		if s.Request.TwoWay == nil { // endWhenQuiet knows better.
+			_ = s.conn.SetReadDeadline(time.Now().Add(quietLimit))
+		}
 		kind, body, err := readMessage(s.conn)
 		if err == nil {
+			s.Heard()
 			err = s.answer(kind, body)
 		}
 		if err != nil {

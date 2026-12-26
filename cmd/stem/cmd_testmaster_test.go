@@ -224,6 +224,16 @@ func TestTestCmdRefusesUnknownTestTypes(t *testing.T) {
 	}
 }
 
+func TestARequestThatCannotBeBuiltSaysWhy(t *testing.T) {
+	var err error
+	said := captureStderr(t, func() {
+		err = testCmd([]string{"-i", "eth0", "--peer", "192.0.2.10", "-t", "rfc6349_throughput", "--vlan", "5"})
+	})
+	if err == nil || !strings.Contains(said, "leave --vlan and --dscp out") {
+		t.Errorf("error %v, said %q; want the reason and what to change", err, said)
+	}
+}
+
 // buildStartRequest is where a mistyped mapping silently changes what the
 // operator measured — the run plan the daemon executes comes from here.
 func TestBuildStartRequestCarriesTheFlagsItIsGiven(t *testing.T) {

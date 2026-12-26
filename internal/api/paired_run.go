@@ -390,6 +390,8 @@ func refusalFailure(refused *refsession.RefusedError) i18n.Failure {
 		return i18n.UnderRate(refused.Limit)
 	case refsession.ReasonLink:
 		return i18n.OverLink(refused.Limit)
+	case refsession.ReasonLinkShared:
+		return i18n.OverSharedLink(refused.Limit)
 	case refsession.ReasonLinkUnknown:
 		return i18n.RefusedLinkUnknown.Failure()
 	case refsession.ReasonDuration:
@@ -423,7 +425,7 @@ func sessionEnded(why refsession.Reason) error {
 		failure = i18n.SessionExceeded
 	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
 		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonEnding, refsession.ReasonRate,
-		refsession.ReasonRateLow, refsession.ReasonLink, refsession.ReasonLinkUnknown,
+		refsession.ReasonRateLow, refsession.ReasonLink, refsession.ReasonLinkShared, refsession.ReasonLinkUnknown,
 		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
 	}
 	return &failureError{
