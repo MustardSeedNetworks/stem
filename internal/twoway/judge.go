@@ -21,7 +21,8 @@ func (d Direction) other() Direction { return Down - d }
 type Doubt string
 
 const (
-	// SentTooLittle is a sender that did not keep its rate.
+	// SentTooLittle is a sender that did not keep its rate, when the network did not clearly
+	// lose too much even so.
 	SentTooLittle Doubt = "sent_too_little"
 	// SentUnevenly is loss that the sender may have caused by sending in bursts.
 	SentUnevenly Doubt = "sent_unevenly"
@@ -86,28 +87,34 @@ func (w *Way) DeliveredMbps(frameSize int) float64 {
 // Frames that one of the two computers may have cost are never held against the network, and
 // never taken for a pass either.
 func (w *Way) holds(allowedPct float64) (bool, Doubt) {
-	const percent = 100
-	due := w.Sent + w.NotSent
-	if w.Sent == 0 || percent*float64(w.Sent) < minSentPct*float64(due) {
+	switch {
+	case w.Sent == 0:
 		return false, SentTooLittle
-	}
-	if !w.Overlapped && w.Received > 0 { // Without any frame, the direction carries nothing.
+	case !w.Overlapped && w.Received > 0: // Without any frame, the direction carries nothing.
 		return false, NotTogether
-	}
-	if w.Dropped == nil {
+	case w.Dropped == nil:
 		return false, DropsUnknown
 	}
-	lost := w.Lost()
-	if w.sharePct(lost) <= allowedPct {
+	lossBeside := func(own uint64) float64 { return w.sharePct(w.Lost() - min(w.Lost(), own)) }
+	switch {
+	case lossBeside(*w.Dropped+w.Uneven) > allowedPct:
+		// The network's own loss. It did not carry what was sent, so nor what was asked for.
+		return false, ""
+	case w.fellShort():
+		return false, SentTooLittle
+	case w.LossPct() <= allowedPct:
 		return true, ""
-	}
-	if own := min(lost, *w.Dropped); w.sharePct(lost-own) <= allowedPct {
+	case lossBeside(*w.Dropped) <= allowedPct:
 		return false, ReceiverDropped
-	}
-	if own := min(lost, *w.Dropped+w.Uneven); w.sharePct(lost-own) <= allowedPct {
+	default:
 		return false, SentUnevenly
 	}
-	return false, ""
+}
+
+// fellShort is whether the sender did not keep its rate.
+func (w *Way) fellShort() bool {
+	const percent = 100
+	return percent*float64(w.Sent) < minSentPct*float64(w.Sent+w.NotSent)
 }
 
 // Trial is one trial, both directions at once.

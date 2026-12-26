@@ -156,6 +156,10 @@ func TestATrialThatShowsNothingIsRepeatedThenDoubted(t *testing.T) {
 		want  twoway.Doubt
 	}{
 		"sent 1.1 % too little":          {func(w *twoway.Way) { w.NotSent = w.Sent * 12 / 1000 }, 0, twoway.SentTooLittle},
+		"sent too little, within limits": {func(w *twoway.Way) { w.NotSent = w.Sent }, 0, twoway.SentTooLittle},
+		"sent too little, in bursts": {
+			func(w *twoway.Way) { w.NotSent, w.Uneven = w.Sent, w.Lost() }, 0.01, twoway.SentTooLittle,
+		},
 		"sent nothing":                   {func(w *twoway.Way) { *w = twoway.Way{Dropped: some(0)} }, 0, twoway.SentTooLittle},
 		"own drops not known":            {func(w *twoway.Way) { w.Dropped = nil }, 0, twoway.DropsUnknown},
 		"own drops not known, and loss":  {func(w *twoway.Way) { w.Dropped = nil }, 0.01, twoway.DropsUnknown},
@@ -202,6 +206,26 @@ func TestASpoiledTrialDoesNotSpoilTheTest(t *testing.T) {
 	}
 	if out := p.test(t, rates(100, 100)); !out.Passed() || out.Trials != 1+twoway.Repeats {
 		t.Errorf("%+v, want a pass in the last repeat", out)
+	}
+}
+
+// A network that loses too much of what a slow computer sends does not carry the rate asked for.
+// The search goes on to one that the computer keeps.
+func TestASlowComputerStillFindsWhatTheNetworkCarries(t *testing.T) {
+	const most = 60
+	p := path{up: 40, down: 100}
+	p.alter = func(trial *twoway.Trial) {
+		w := &trial.Ways[up]
+		if w.Mbps <= most {
+			return
+		}
+		w.Sent = uint64(framesAt(most))
+		w.NotSent = uint64(framesAt(w.Mbps)) - w.Sent
+	}
+	out := p.test(t, rates(100, 100))
+	holdsAbout(t, out, 40, 100)
+	if asked := out.Asked.Ways[up]; asked.NotSent == 0 || asked.Sent == 0 {
+		t.Errorf("%+v, want what the computer did not send in the first trial", asked)
 	}
 }
 
