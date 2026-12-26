@@ -130,15 +130,15 @@ bool integrity_read(const integrity_tally_t *tally, const uint8_t *frame, uint32
     return true;
 }
 
-own_drops_t drops_between(own_drops_t before, own_drops_t after)
+port_count_t counted_between(port_count_t before, port_count_t after)
 {
     if (!before.known || !after.known || after.frames < before.frames) {
-        return (own_drops_t){.known = false};
+        return (port_count_t){.known = false};
     }
-    return (own_drops_t){.known = true, .frames = after.frames - before.frames};
+    return (port_count_t){.known = true, .frames = after.frames - before.frames};
 }
 
-loss_verdict_t judge_loss(uint64_t missing, own_drops_t own, uint64_t *lost)
+loss_verdict_t judge_loss(uint64_t missing, port_count_t own, uint64_t *lost)
 {
     *lost = 0;
     if (missing == 0) {

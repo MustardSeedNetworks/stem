@@ -9,9 +9,13 @@
 #include <errno.h>
 
 #include <arpa/inet.h>
+#include <linux/ethtool.h>
+#include <linux/sockios.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 
+#include <net/if.h>
 #include <unistd.h>
 
 #include "fake_clock.h"
@@ -478,7 +482,9 @@ static void lost_frames(void)
     expect("lost", "wrong bits", r.bits_wrong, 0);
     expect("lost", "verdict", r.loss, LOSS_ON_THE_WAY);
     expect("lost", "on the way", r.lost, dropped);
-    expect("lost", "dropped here", r.dropped_here, 0);
+    expect("lost", "dropped here", r.dropped_here.frames, 0);
+    expect("lost", "dropped here known", r.dropped_here.known, true);
+    expect("lost, no card", "checksum errors known", r.checksum_errors.known, false);
 
     /* What it sends ahead of the rate afterwards is not what it dropped. */
     stalls = true;
@@ -512,14 +518,14 @@ static void lost_frames(void)
 
 static void drops_during_a_trial(void)
 {
-    const own_drops_t before  = {true, 40};
-    const own_drops_t after   = {true, 47};
-    const own_drops_t unknown = {false, 50};
-    expect("a trial", "known", drops_between(before, after).known, true);
-    expect("a trial", "dropped", drops_between(before, after).frames, 7);
-    expect("no count before", "known", drops_between(unknown, after).known, false);
-    expect("no count after", "known", drops_between(before, unknown).known, false);
-    expect("a card set up again", "known", drops_between(after, before).known, false);
+    const port_count_t before  = {true, 40};
+    const port_count_t after   = {true, 47};
+    const port_count_t unknown = {false, 50};
+    expect("a trial", "known", counted_between(before, after).known, true);
+    expect("a trial", "dropped", counted_between(before, after).frames, 7);
+    expect("no count before", "known", counted_between(unknown, after).known, false);
+    expect("no count after", "known", counted_between(before, unknown).known, false);
+    expect("a card set up again", "known", counted_between(after, before).known, false);
 }
 
 static void counters_by_name(void)
@@ -540,9 +546,26 @@ static void counters_by_name(void)
     }
 }
 
+static void checksum_counters_by_name(void)
+{
+    /* igb, i40e, mlx5, bnxt, tg3, nfp and mvneta; then what is not a received frame's checksum */
+    static const char *const ours[]   = {"rx_crc_errors",      "port.rx_crc_errors",
+                                         "rx_crc_errors_phy",  "rx_fcs_err_frames",
+                                         "rx_fcs_errors",      "mac.rx_frame_check_sequence_errors",
+                                         "crc_errors_received"};
+    static const char *const others[] = {"rx_errors", "rx_csum_offload_errors", "fcoe_bad_fccrc",
+                                         "tx_fcs_errors", "rx_dropped"};
+    for (size_t i = 0; i < sizeof(ours) / sizeof(ours[0]); i++) {
+        expect(ours[i], "is a checksum error", is_checksum_error_counter(ours[i]), true);
+    }
+    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+        expect(others[i], "is a checksum error", is_checksum_error_counter(others[i]), false);
+    }
+}
+
 static void write_counter(const char *dir, const char *name, const char *text)
 {
-    char path[300];
+    char path[400];
     snprintf(path, sizeof(path), "%s/%s", dir, name);
     FILE *f = fopen(path, "w");
     if (!f || fputs(text, f) < 0 || fclose(f) != 0) {
@@ -576,11 +599,99 @@ static void add_port(const char *port, const char *missed)
 
 static void expect_drops(const char *port, bool known, uint64_t frames)
 {
-    const own_drops_t drops = port_drops(sysfs, port);
+    const port_count_t drops = port_drops(sysfs, port);
     expect(port, "known", drops.known, known);
     if (known) {
         expect(port, "dropped", drops.frames, frames);
     }
+}
+
+/* The cards whose drivers answer here */
+typedef struct {
+    const char *port;
+    uint32_t    count;
+    const char *names[3];
+    uint64_t    values[3];
+} fake_card_t;
+
+static const fake_card_t cards[] = {
+    {"card0", 3, {"rx_missed_errors", "rx_crc_errors", "rx_long_length_errors"}, {4, 9, 70}},
+    {"card1", 3, {"rx_crc_errors", "rx_crc_errors_phy", "rx_dropped"}, {5, 6, 0}},
+    {"silent0", 2, {"rx_packets", "rx_errors"}, {1000, 3}},
+};
+
+int __real_ioctl(int fd, unsigned long op, void *arg);
+int __wrap_ioctl(int fd, unsigned long op, void *arg);
+
+int __wrap_ioctl(int fd, unsigned long op, void *arg)
+{
+    if (op != SIOCETHTOOL) {
+        return __real_ioctl(fd, op, arg);
+    }
+    const struct ifreq *ifr  = arg;
+    const fake_card_t  *card = NULL;
+    for (size_t i = 0; i < sizeof(cards) / sizeof(cards[0]); i++) {
+        if (strcmp(cards[i].port, ifr->ifr_name) == 0) {
+            card = &cards[i];
+        }
+    }
+    if (!card) {
+        return __real_ioctl(fd, op, arg);
+    }
+    void    *request = ifr->ifr_data;
+    uint32_t cmd;
+    memcpy(&cmd, request, sizeof(cmd));
+    if (cmd == ETHTOOL_GDRVINFO) {
+        struct ethtool_drvinfo *info = request;
+        info->n_stats                = card->count;
+    } else if (cmd == ETHTOOL_GSTRINGS) {
+        struct ethtool_gstrings *names = request;
+        names->len                     = card->count;
+        for (uint32_t i = 0; i < card->count; i++) {
+            snprintf((char *)names->data + (size_t)i * ETH_GSTRING_LEN, ETH_GSTRING_LEN, "%s",
+                     card->names[i]);
+        }
+    } else if (cmd == ETHTOOL_GSTATS) {
+        struct ethtool_stats *stats = request;
+        stats->n_stats              = card->count;
+        memcpy(stats->data, card->values, card->count * sizeof(card->values[0]));
+    } else {
+        return -1;
+    }
+    return 0;
+}
+
+static void expect_checksum_errors(const char *port, bool known, uint64_t frames)
+{
+    const port_count_t errors = checksum_errors(sysfs, port);
+    expect(port, "checksum errors known", errors.known, known);
+    if (known) {
+        expect(port, "checksum errors", errors.frames, frames);
+    }
+}
+
+/* Only cards have a cable; what stands on them has their errors. */
+static void checksum_errors_of_a_port(void)
+{
+    add_port("card0", "4\n");
+    make("card0", "device");
+    expect_checksum_errors("card0", true, 9);
+    expect_drops("card0", true, 7);
+    add_port("card1", "0\n");
+    make("card1", "device");
+    expect_checksum_errors("card1", true, 6);
+
+    expect_checksum_errors("virtual2", false, 0);
+    expect_checksum_errors("silent0", false, 0);
+    expect_checksum_errors("none0", false, 0);
+
+    add_port("bond1", "0\n");
+    make("bond1", "lower_card0");
+    make("bond1", "lower_card1");
+    make("bond1", "lower_virtual2");
+    expect_checksum_errors("bond1", true, 15);
+    make("bond1", "lower_silent0");
+    expect_checksum_errors("bond1", false, 0);
 }
 
 static void counters_of_a_port(void)
@@ -662,6 +773,8 @@ static void counters_of_a_port(void)
     }
     expect_drops("bridge2", false, 0);
 
+    checksum_errors_of_a_port();
+
     const pid_t child = fork();
     if (child == 0) {
         execlp("rm", "rm", "-r", sysfs, (char *)NULL);
@@ -686,6 +799,7 @@ int main(void)
     lost_frames();
     drops_during_a_trial();
     counters_by_name();
+    checksum_counters_by_name();
     counters_of_a_port();
     if (failures > 0) {
         return EXIT_FAILURE;

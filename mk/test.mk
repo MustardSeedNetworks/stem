@@ -200,7 +200,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_duplicates tests/c/test_duplicates.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_integrity tests/c/test_integrity.c \
-		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) -Wl,--wrap=ioctl $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_vlan_marks tests/c/test_vlan_marks.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_dscp tests/c/test_dscp.c \
@@ -352,7 +352,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_duplicates_asan \
 		tests/c/test_duplicates.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_integrity_asan \
-		tests/c/test_integrity.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
+		tests/c/test_integrity.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -Wl,--wrap=ioctl -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_vlan_marks_asan \
 		tests/c/test_vlan_marks.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_dscp_asan \
