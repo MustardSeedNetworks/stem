@@ -10,7 +10,6 @@ package auth
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
@@ -55,7 +54,7 @@ func PathsFor(dataDir string) (Paths, error) {
 // account (#2377). Any other directory trusts the identity this process runs
 // as.
 func Trust(dataDir string) (securedir.Options, error) {
-	if isServiceDataDir(dataDir, daemonconn.PackagedDataDir()) {
+	if isServiceDataDir(dataDir, daemonconn.InstalledDataDirs) {
 		return securedir.Options{}, nil
 	}
 	trust, err := credstore.ProcessTrust()
@@ -65,22 +64,20 @@ func Trust(dataDir string) (securedir.Options, error) {
 	return trust, nil
 }
 
-// isServiceDataDir reports whether dataDir is serviceDir. Directories that
-// exist are compared by identity, so case, 8.3 names and links all resolve; one
-// that has not been created yet is compared by name.
-func isServiceDataDir(dataDir, serviceDir string) bool {
-	if filepath.Clean(dataDir) == filepath.Clean(serviceDir) {
+// isServiceDataDir reports whether dataDir is one of the service's, whatever way it
+// is written. When it cannot tell, it is: a user whose own directory that is gets
+// refused at once, while the other mistake would keep the service from starting.
+func isServiceDataDir(dataDir string, installed func() ([]string, error)) bool {
+	dirs, err := installed()
+	if err != nil {
 		return true
 	}
-	got, err := os.Stat(dataDir)
-	if err != nil {
-		return false
+	for _, dir := range dirs {
+		if securedir.MayBeSameFile(dataDir, dir) {
+			return true
+		}
 	}
-	want, err := os.Stat(serviceDir)
-	if err != nil {
-		return false
-	}
-	return os.SameFile(got, want)
+	return false
 }
 
 // OpenStore opens the credential store at paths.Store. A store that exists

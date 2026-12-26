@@ -13,6 +13,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 )
 
@@ -32,7 +33,7 @@ func Product() update.Product {
 		Repository:     "MustardSeedNetworks/stem",
 		LaunchdLabel:   "com.stem",
 		DarwinBinary:   "/usr/local/stem/stem",
-		WindowsService: "Stem",
+		WindowsService: daemonconn.WindowsServiceName,
 		// upgrade-code and install-dir-name in release.yml.
 		WindowsPackage: update.WindowsPackage{
 			UpgradeCode: "99B66717-EB8F-47E6-A974-F3F57F1FE4F5",
