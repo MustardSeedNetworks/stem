@@ -30,8 +30,8 @@ func (s *Server) dataplaneAvailable() (bool, string) {
 	return defaultDataplaneAvailability()
 }
 
-// requireDataplane returns a refusal (422) carrying the capability's reason when
-// this binary has no dataplane. Requests that can only end
+// requireDataplane returns a refusal (422) when this binary has no dataplane, which only a
+// build without one can cause. Requests that can only end
 // in a dataplane failure are refused before they change any state, so a
 // refused reflector start saves no configuration and no autostart.
 func (s *Server) requireDataplane(action string) error {
@@ -40,9 +40,7 @@ func (s *Server) requireDataplane(action string) error {
 		return nil
 	}
 	logging.Warn(action+" rejected: dataplane unavailable", "reason", reason)
-	refusal := *errNoDataplane()
-	refusal.Message = reason
-	return &refusal
+	return errNoDataplane()
 }
 
 // refuseWithoutDataplane answers a request with requireDataplane's refusal and

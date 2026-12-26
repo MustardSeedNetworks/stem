@@ -39,12 +39,18 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	if s.needsInitialSetup() {
 		issued, err := s.setupCode()
 		if err != nil {
-			writeError(w, r, setupcode.Unavailable("stem", err))
+			writeError(w, r, errSetupCodeUnwritten(err))
 			return
 		}
 		resp = setupcode.PendingStatus(issued)
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
+}
+
+// errSetupCodeUnwritten names the two ways out: the cause that the log records, or a claim of
+// the install without a code.
+func errSetupCodeUnwritten(err error) *apierr.Error {
+	return refuse(apierr.Unavailable, i18n.RefusedSetupCodeUnwritten, nil).WithCause(err)
 }
 
 // setupCode returns the outstanding setup code, writing a new one when there
@@ -89,7 +95,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.setupCode(); err != nil {
-		writeError(w, r, setupcode.Unavailable("stem", err))
+		writeError(w, r, errSetupCodeUnwritten(err))
 		return
 	}
 

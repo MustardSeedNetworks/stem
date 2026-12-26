@@ -55,6 +55,10 @@
     "message": "The request carried no session.",
     "hint": "Sign in again, then retry."
   },
+  "not_saved_full": {
+    "message": "The change could not be saved because the disk of the computer Stem runs on is full.",
+    "hint": "Free some space on that disk and try again."
+  },
   "passkey_missing": {
     "message": "That passkey is not registered on this account.",
     "hint": "Reload the page: it may already have been removed."
@@ -166,6 +170,10 @@
   "setup_code_expired_unnamed": {
     "message": "The setup code has expired; a new one has been written.",
     "hint": "Read the setup code on the daemon's host, then try again."
+  },
+  "setup_code_unwritten": {
+    "message": "Setup is unavailable: Stem could not write the one-time setup code.",
+    "hint": "See `stem logs` for the cause, fix it and try again; no restart is needed. Or stop the service and run `stem setup --generate-password` on the computer Stem runs on."
   },
   "setup_code_wrong": {
     "message": "The setup code is not correct.",

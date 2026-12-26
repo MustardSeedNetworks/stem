@@ -111,6 +111,9 @@ func TestRefusalsHaveACode(t *testing.T) {
 	bare := map[string]int{}
 	var english []string
 	for _, found := range callsIn(t, func(call *ast.CallExpr) bool {
+		if name, ok := selects(call.Fun, "setupcode"); ok && name == "Unavailable" {
+			return true // roots' own words
+		}
 		name, ok := selects(call.Fun, "apierr")
 		return ok && slices.Contains([]string{"New", "Wrap", "Invalid"}, name)
 	}) {

@@ -57,6 +57,7 @@ const (
 	RefusedSetupCodeExpired           Refusal = "setup_code_expired"
 	RefusedSetupCodeExpiredPowershell Refusal = "setup_code_expired_powershell"
 	RefusedSetupCodeExpiredUnnamed    Refusal = "setup_code_expired_unnamed"
+	RefusedSetupCodeUnwritten         Refusal = "setup_code_unwritten"
 	RefusedSetupCodeWrong             Refusal = "setup_code_wrong"
 	RefusedSetupCodeWrongPowershell   Refusal = "setup_code_wrong_powershell"
 	RefusedSetupCodeWrongUnnamed      Refusal = "setup_code_wrong_unnamed"

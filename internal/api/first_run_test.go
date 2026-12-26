@@ -528,7 +528,7 @@ func TestSetupStatusCodeUnwritable(t *testing.T) {
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("setup status = %d %s, want 503", w.Code, w.Body)
 	}
-	for _, want := range []string{`"code":"unavailable"`, "`stem setup --generate-password`"} {
+	for _, want := range []string{`"code":"unavailable"`, `"code":"setup_code_unwritten"`, "`stem setup --generate-password`"} {
 		if !strings.Contains(w.Body.String(), want) {
 			t.Fatalf("body = %s, want %s", w.Body, want)
 		}

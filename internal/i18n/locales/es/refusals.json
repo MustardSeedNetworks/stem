@@ -55,6 +55,10 @@
     "message": "La solicitud no incluía ninguna sesión.",
     "hint": "Inicie sesión de nuevo y vuelva a intentarlo."
   },
+  "not_saved_full": {
+    "message": "No se pudo guardar el cambio porque el disco del equipo donde se ejecuta Stem está lleno.",
+    "hint": "Libere espacio en ese disco y vuelva a intentarlo."
+  },
   "passkey_missing": {
     "message": "Esa passkey no está registrada en esta cuenta.",
     "hint": "Vuelva a cargar la página: puede que ya se haya quitado."
@@ -166,6 +170,10 @@
   "setup_code_expired_unnamed": {
     "message": "El código de configuración venció; se escribió uno nuevo.",
     "hint": "Lea el código de configuración en el equipo donde se ejecuta Stem y vuelva a intentarlo."
+  },
+  "setup_code_unwritten": {
+    "message": "La configuración inicial no está disponible: Stem no pudo escribir el código de configuración de un solo uso.",
+    "hint": "Busque la causa en `stem logs`, corríjala y vuelva a intentarlo; no hace falta reiniciar. O detenga el servicio y ejecute `stem setup --generate-password` en el equipo donde se ejecuta Stem."
   },
   "setup_code_wrong": {
     "message": "El código de configuración no es correcto.",
