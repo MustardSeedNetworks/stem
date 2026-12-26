@@ -78,7 +78,7 @@ func (s *Store) SaveDevice(id string, code Code) error {
 	if err = s.free(id, code.Fingerprint); err != nil {
 		return err
 	}
-	return s.write(name, savedDevice{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret.value[:]})
+	return replace(s, name, savedDevice{Fingerprint: code.Fingerprint, Port: port, Secret: code.Secret.value[:]})
 }
 
 // free fails if a device other than id is paired with the reflector that has the
@@ -125,13 +125,23 @@ func (s *Store) Device(id string) (DevicePairing, error) {
 	if err != nil {
 		return DevicePairing{}, err
 	}
-	var saved savedDevice
-	if err = s.read(name, &saved); err != nil {
+	saved, err := read[savedDevice](s, name)
+	if err != nil {
 		return DevicePairing{}, err
 	}
-	p := DevicePairing{Fingerprint: saved.Fingerprint, Port: saved.Port}
-	if _, err = parseFingerprint(p.Fingerprint); err != nil || p.Port == "" ||
-		copy(p.Secret.value[:], saved.Secret) != secretSize {
+	return saved.open()
+}
+
+// Check refuses a pairing that no reflector can have made.
+func (d savedDevice) Check() error {
+	_, err := d.open()
+	return err
+}
+
+func (d savedDevice) open() (DevicePairing, error) {
+	p := DevicePairing{Fingerprint: d.Fingerprint, Port: d.Port}
+	if _, err := parseFingerprint(p.Fingerprint); err != nil || p.Port == "" ||
+		copy(p.Secret.value[:], d.Secret) != secretSize {
 		return DevicePairing{}, errDamaged
 	}
 	return p, nil

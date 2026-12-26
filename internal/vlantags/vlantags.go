@@ -10,12 +10,9 @@ package vlantags
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -25,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 // fileName is the file of changed cards in the data directory. It says what this
@@ -32,9 +30,6 @@ import (
 const fileName = "vlan-stripping.json"
 
 const maxFileBytes = 1 << 20
-
-// damagedSuffix marks a file that could not be read and was moved aside.
-const damagedSuffix = ".damaged"
 
 // maxNameBytes is the longest interface name: IFNAMSIZ less its NUL.
 const maxNameBytes = 15
@@ -243,6 +238,8 @@ func (k *Keeper) stop(ctx context.Context, iface string) error {
 		return fmt.Errorf("read the card's address: %w", err)
 	}
 	if err = k.edit(func(changed map[string]string) { changed[iface] = address }); err != nil {
+		logging.Error("the card keeps taking VLAN tags out of received frames: its setting cannot be noted",
+			"event", "vlantags.unwritable", "interface", iface, "file", k.path(), "error", err)
 		return err
 	}
 	if err = k.change(ctx, iface); err != nil {
@@ -349,57 +346,45 @@ func (k *Keeper) edit(change func(changed map[string]string)) error {
 	return k.write(changed)
 }
 
+func (k *Keeper) path() string { return filepath.Join(k.dataDir, fileName) }
+
+func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+
+// cardFile holds the changed cards' addresses by interface.
+type cardFile struct {
+	Cards map[string]string `json:"cards"`
+}
+
+// Check refuses names that no interface has: one could lead out of the system's folder of
+// interfaces.
+func (f cardFile) Check() error {
+	for iface := range f.Cards {
+		if !isInterfaceName(iface) {
+			return fmt.Errorf("%q: %w", iface, errInterfaceName)
+		}
+	}
+	return nil
+}
+
 func (k *Keeper) write(changed map[string]string) error {
-	data, err := json.Marshal(changed)
-	if err != nil {
-		return fmt.Errorf("save the changed network cards: %w", err)
-	}
-	dir, err := securedir.Canonical(k.dataDir, k.trust)
-	if err != nil {
-		return fmt.Errorf("open the data directory: %w", err)
-	}
-	if err = securedir.WriteFile(filepath.Join(dir, fileName), data, k.trust); err != nil {
+	if err := storedfile.Write(fileKind(), k.path(), cardFile{Cards: changed}, k.trust); err != nil {
 		return fmt.Errorf("save the changed network cards: %w", err)
 	}
 	return nil
 }
 
-// read is the changed cards' addresses by interface.
+// read is the changed cards' addresses by interface. A file that cannot be read is an
+// error: it may name a card that has to be changed back.
 func (k *Keeper) read() (map[string]string, error) {
-	dir, err := securedir.Canonical(k.dataDir, k.trust)
-	if err != nil {
-		return nil, fmt.Errorf("open the data directory: %w", err)
-	}
-	path := filepath.Join(dir, fileName)
-	file, err := securedir.OpenFile(path, os.O_RDONLY, k.trust)
+	content, err := storedfile.Read[cardFile](fileKind(), k.path(), k.trust)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]string{}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read the changed network cards: %w", err)
 	}
-	changed, err := decode(file)
-	_ = file.Close()
-	if err == nil {
-		return changed, nil
+	if content.Cards == nil {
+		return map[string]string{}, nil
 	}
-	logging.Warn("the file of changed network cards is damaged, so Stem puts it aside and starts a new one",
-		"event", "vlantags.damaged", "file", fileName+damagedSuffix, "error", err)
-	if err = os.Rename(path, path+damagedSuffix); err != nil {
-		return nil, fmt.Errorf("put the damaged file of changed network cards aside: %w", err)
-	}
-	return map[string]string{}, nil
-}
-
-func decode(file io.Reader) (map[string]string, error) {
-	changed := map[string]string{}
-	if err := json.NewDecoder(io.LimitReader(file, maxFileBytes)).Decode(&changed); err != nil {
-		return nil, err
-	}
-	for iface := range changed {
-		if !isInterfaceName(iface) {
-			return nil, fmt.Errorf("%q: %w", iface, errInterfaceName)
-		}
-	}
-	return changed, nil
+	return content.Cards, nil
 }

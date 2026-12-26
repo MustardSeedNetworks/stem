@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -27,6 +26,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 const (
@@ -115,7 +115,17 @@ type Store struct {
 
 	mu      sync.Mutex
 	entries []entry // newest first
+	unread  int
 }
+
+func fileKind() storedfile.Kind { return storedfile.First(MaxFileBytes) }
+
+// Unread is how many files in the directory were left out when it was opened: a later
+// version of Stem wrote them, or they are damaged. They stay as they are.
+func (s *Store) Unread() int { return s.unread }
+
+// Dir is the directory the runs are kept in.
+func (s *Store) Dir() string { return s.dir }
 
 // Open reads the runs kept in dir, creating it if need be. The Store it
 // returns always works: with an error it starts from what could be read, and a
@@ -143,6 +153,7 @@ func Open(dir string, trust securedir.Options) (*Store, error) {
 		record, readErr := s.read(strings.TrimSuffix(file.Name(), fileSuffix))
 		if readErr != nil {
 			problems = append(problems, readErr)
+			s.unread++
 			continue
 		}
 		s.entries = append(s.entries, entry{run: record.Run})
@@ -176,10 +187,6 @@ func (s *Store) Add(record Record) (func() error, error) {
 // save holds the lock across the write, so a run deleted or trimmed meanwhile
 // cannot come back as a file nothing lists.
 func (s *Store) save(record Record) error {
-	data, err := json.Marshal(record)
-	if err != nil {
-		return fmt.Errorf("encode run %s: %w", record.ID, err)
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	trimErr := s.trimLocked()
@@ -187,7 +194,7 @@ func (s *Store) save(record Record) error {
 	if at < 0 {
 		return trimErr
 	}
-	if err = securedir.WriteFile(s.path(record.ID), data, s.trust); err != nil {
+	if err := storedfile.Write(fileKind(), s.path(record.ID), record, s.trust); err != nil {
 		return errors.Join(fmt.Errorf("write run %s: %w", record.ID, err), trimErr)
 	}
 	s.entries[at].unsaved = nil
@@ -274,21 +281,9 @@ func (s *Store) indexLocked(id string) int {
 func (s *Store) path(id string) string { return filepath.Join(s.dir, id+fileSuffix) }
 
 func (s *Store) read(id string) (Record, error) {
-	file, err := securedir.OpenFile(s.path(id), os.O_RDONLY, s.trust)
-	if err != nil {
-		return Record{}, fmt.Errorf("open run %s: %w", id, err)
-	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, MaxFileBytes+1))
+	record, err := storedfile.Read[Record](fileKind(), s.path(id), s.trust)
 	if err != nil {
 		return Record{}, fmt.Errorf("read run %s: %w", id, err)
-	}
-	if len(data) > MaxFileBytes {
-		return Record{}, fmt.Errorf("run %s is larger than %d bytes", id, MaxFileBytes)
-	}
-	var record Record
-	if err = json.Unmarshal(data, &record); err != nil {
-		return Record{}, fmt.Errorf("decode run %s: %w", id, err)
 	}
 	if record.ID != id {
 		return Record{}, fmt.Errorf("the file of run %s holds run %q", id, record.ID)

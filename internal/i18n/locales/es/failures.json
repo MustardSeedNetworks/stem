@@ -205,7 +205,15 @@
   },
   "settings_unreadable": {
     "message": "El reflector no está en ejecución: Stem no puede leer su configuración en {{path}} ({{cause}}).",
-    "hint": "Cambie al rol Reflector y guarde de nuevo su configuración; esto sustituye el archivo. O haga que el archivo vuelva a pertenecer a la cuenta con la que se ejecuta Stem y reinicie Stem."
+    "hint": "Haga que el archivo vuelva a pertenecer a la cuenta con la que se ejecuta Stem y reinicie Stem."
+  },
+  "settings_damaged": {
+    "message": "El reflector no está en ejecución: su configuración en {{path}} está dañada.",
+    "hint": "Cambie al rol Reflector, elija la interfaz y el perfil, y active «Iniciar al arrancar». Así se guarda una configuración nueva y Stem conserva el archivo anterior con otro nombre. Después puede volver a desactivar «Iniciar al arrancar»."
+  },
+  "settings_newer": {
+    "message": "El reflector no está en ejecución: una versión posterior de Stem escribió su configuración en {{path}}.",
+    "hint": "Vuelva a instalar la versión de Stem que escribió la configuración. O bien cambie al rol Reflector, elija la interfaz y el perfil, y active «Iniciar al arrancar». Así se guarda una configuración nueva y Stem conserva el archivo anterior con otro nombre. Después puede volver a desactivar «Iniciar al arrancar»."
   },
   "not_promiscuous": {
     "message": "El sistema no permitió que Stem recibiera todas las tramas del puerto.",

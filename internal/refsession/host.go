@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 // Host keeps a reflector's session listener in step with its pairing: open while
@@ -20,9 +21,11 @@ type Host struct {
 
 	mu      sync.Mutex
 	pairing *pairing.Pairing
-	server  *Server
-	stop    context.CancelFunc
-	stopped chan struct{}
+	// unreadable is that Resume found a pairing which this version cannot read.
+	unreadable bool
+	server     *Server
+	stop       context.CancelFunc
+	stopped    chan struct{}
 }
 
 // HostConfig is what a [Host] works with.
@@ -49,6 +52,7 @@ func (h *Host) Resume(ctx context.Context) error {
 		return nil
 	}
 	if err != nil {
+		h.unreadable = storedfile.Refused(err)
 		return err
 	}
 	return h.serve(ctx, kept)
@@ -65,6 +69,7 @@ func (h *Host) Pair(ctx context.Context, address string, maxMbps float64) (pairi
 	if err != nil {
 		return pairing.Code{}, err
 	}
+	h.unreadable = false
 	h.close()
 	if err = h.serve(ctx, made); err != nil {
 		return pairing.Code{}, errors.Join(err, h.config.Store.Remove())
@@ -77,7 +82,11 @@ func (h *Host) Unpair() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.close()
-	return h.config.Store.Remove()
+	if err := h.config.Store.Remove(); err != nil {
+		return err
+	}
+	h.unreadable = false
+	return nil
 }
 
 // Close closes the port and keeps the pairing, for a daemon that is stopping.
@@ -97,6 +106,8 @@ type Status struct {
 	Fingerprint string
 	MaxMbps     float64
 	Restored    bool
+	// Unreadable is a saved pairing that this version cannot read. None is in use then.
+	Unreadable bool
 	// Session is the one in progress, or nil.
 	Session *Session
 }
@@ -106,7 +117,7 @@ func (h *Host) Status() Status {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.pairing == nil {
-		return Status{}
+		return Status{Unreadable: h.unreadable}
 	}
 	return Status{
 		Paired: true, Since: h.pairing.Created, Fingerprint: h.pairing.Fingerprint, MaxMbps: h.pairing.MaxMbps,

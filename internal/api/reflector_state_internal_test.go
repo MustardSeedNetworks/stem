@@ -217,7 +217,7 @@ func TestRoleSurvivesARestart(t *testing.T) {
 
 func TestLoadReflectorStateRejectsAnUnknownRole(t *testing.T) {
 	s, dir := newReflectorStateServer(t)
-	seed := []byte(`{"profile":"all","interface":"eth0","autostart":true,"mode":"spectator"}`)
+	seed := []byte(`{"format":1,"profile":"all","interface":"eth0","autostart":true,"mode":"spectator"}`)
 	if err := os.WriteFile(reflectorStatePath(dir), seed, 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
@@ -264,13 +264,28 @@ func TestAutostartReflectorStaysDownInTestMaster(t *testing.T) {
 // recover once the settings are saved again.
 func TestUnreadableReflectorStateIsReportedUntilSavedAgain(t *testing.T) {
 	tests := []struct {
-		name string
-		mode os.FileMode
-		data string
-		why  string
+		name  string
+		mode  os.FileMode
+		data  string
+		why   string
+		after int // What readiness says once the settings were saved again.
 	}{
-		{"another account's file", 0, `{"interface":"eth0","autostart":true}`, "permission denied"},
-		{"a damaged file", 0o600, "{not json", "decode reflector state"},
+		{
+			"another account's file",
+			0,
+			`{"format":1,"interface":"eth0","autostart":true}`,
+			"permission denied",
+			http.StatusServiceUnavailable,
+		},
+		{"a damaged file", 0o600, "{not json", "damaged", http.StatusOK},
+		{
+			"a later version's file",
+			0o600,
+			`{"format":2,"interface":"eth0","autostart":true}`,
+			"later version",
+			http.StatusOK,
+		},
+		{"a file without a number", 0o600, `{"interface":"eth0","autostart":true}`, "damaged", http.StatusOK},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -291,11 +306,9 @@ func TestUnreadableReflectorStateIsReportedUntilSavedAgain(t *testing.T) {
 
 			assertStateReported(t, s, dir, tt.why)
 
-			if err = s.persistReflectorState(); err != nil {
-				t.Fatalf("saving the settings again: %v", err)
-			}
-			if code, body := readyProbe(s); code != http.StatusOK {
-				t.Errorf("ready after saving = %d %s, want 200", code, body)
+			err = s.persistReflectorState()
+			if code, body := readyProbe(s); code != tt.after || (err == nil) != (tt.after == http.StatusOK) {
+				t.Errorf("ready after saving (%v) = %d %s, want %d", err, code, body, tt.after)
 			}
 		})
 	}

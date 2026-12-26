@@ -483,7 +483,8 @@
     "limitLabel": "Rate limit (Mbps)",
     "limitHint": "Optional. Leave it empty to let a test use the whole line: a lower limit can become the result of the test.",
     "limited": "Tests may use at most {{mbps}} Mbps.",
-    "restored": "This pairing came from a backup. If the computer the backup was made on is still in use, both now answer to the same code. Replace the code on one of them."
+    "restored": "This pairing came from a backup. If the computer the backup was made on is still in use, both now answer to the same code. Replace the code on one of them.",
+    "unreadable": "This reflector has a saved pairing that Stem cannot read: the file is damaged, or a later version of Stem wrote it. Paired tests do not run until you make a new code and pair the test master again. Stem then keeps the old file under another name."
   },
   "paired": {
     "title": "Paired reflector",

@@ -11,6 +11,7 @@
 export interface CampaignList {
   campaigns: Summary[];
   limit: number;
+  leftOut?: LeftOut;
 }
 export interface Summary {
   reason?: string;
@@ -39,4 +40,8 @@ export interface Why {
   values?: {};
   frameSize?: number;
   mix?: string;
+}
+export interface LeftOut {
+  count: number;
+  folder: string;
 }

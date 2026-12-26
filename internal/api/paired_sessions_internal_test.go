@@ -650,7 +650,7 @@ func TestEveryTestOfAPairedDeviceRequiresItsCertificate(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(dir, device.FileName), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	d.s.devices, _ = device.Open(dir)
+	d.s.devices, _ = device.Open(dir, d.s.stateTrust)
 	if err = d.s.resolveDevice(plan); err == nil {
 		t.Error("SECURITY: with a damaged device list a paired device is tested by its address")
 	}
@@ -819,7 +819,7 @@ func TestACampaignLooksForTheDeviceAgainBeforeTheTest(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, device.FileName), []byte("{"), 0o600); err != nil {
 				t.Error(err)
 			}
-			d.s.devices, _ = device.Open(dir)
+			d.s.devices, _ = device.Open(dir, d.s.stateTrust)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

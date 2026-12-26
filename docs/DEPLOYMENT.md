@@ -230,7 +230,8 @@ run takes a few kilobytes per test, so a full history is usually a few megabytes
 
 If `runs/` cannot be read or written, Stem still measures. It logs
 `event=run.history_unreadable` or `event=run.record_failed`, and the runs it
-could not save are lost when it stops.
+could not save are lost when it stops. A run that this version cannot read is left
+out, and **Results** says how many there are and in which folder.
 
 **Upgrading from 0.54 or older:** those releases kept up to 50 runs in each
 browser. They are not carried over. If you need them, export them from
@@ -524,6 +525,25 @@ Set the variables there:
 STEM_LOG_LEVEL=info
 STEM_LOG_FORMAT=json
 ```
+
+### Files in the data directory
+
+Each file in which Stem keeps settings, runs, campaigns, devices, tokens or pairings
+has the number of its format. If a later version of Stem wrote a file, or the file is
+damaged, Stem does not use it, says so and leaves it as it is:
+
+| What cannot be read | What Stem does | What to do |
+| --- | --- | --- |
+| Reflector settings (`reflector.json`) | No reflector starts, by hand or at boot, because the file may have kept traffic out that the defaults answer | Turn on start at boot with the settings you want, or restore a settings backup |
+| Link speeds you entered (`link-speeds.json`) | No test starts on an interface that does not report its speed | Enter the link speed again |
+| The reflector's own pairing | The reflector does not accept paired tests | Make a new pairing code |
+| The pairing with a device | No test starts to that device | Pair the device again |
+| Runs and campaigns | Each one it cannot read is left out, and the page says how many | Use the version that wrote them |
+| Saved devices (`devices.json`) | No test starts, because the list says which addresses belong to paired devices | Restore a backup made with `stem backup` |
+| API tokens | No token is accepted | Change the administrator's password and remove the API tokens with it, then create new ones |
+
+What replaces a file keeps the old one beside it, as `<name>.unread-<date and time>`.
+Nothing is replaced without one of these actions.
 
 ---
 

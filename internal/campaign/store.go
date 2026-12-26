@@ -4,10 +4,8 @@ package campaign
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 const (
@@ -62,7 +61,17 @@ type Store struct {
 
 	mu        sync.Mutex
 	campaigns []stored // newest first
+	unread    int
 }
+
+func fileKind() storedfile.Kind { return storedfile.First(MaxFileBytes) }
+
+// Unread is how many files in the directory were left out when it was opened: a later
+// version of Stem wrote them, or they are damaged. They stay as they are.
+func (s *Store) Unread() int { return s.unread }
+
+// Dir is the directory the campaigns are kept in.
+func (s *Store) Dir() string { return s.dir }
 
 // stored is a campaign as its file holds it. Sequence counts up with each new
 // campaign and says which is newer: a clock can be set back.
@@ -97,11 +106,13 @@ func Open(dir string, trust securedir.Options) (*Store, error) {
 		c, readErr := s.read(strings.TrimSuffix(file.Name(), fileSuffix))
 		if readErr != nil {
 			problems = append(problems, readErr)
+			s.unread++
 			continue
 		}
 		cutOff := c.Status == Running
 		if err = c.settle(); err != nil {
 			problems = append(problems, fmt.Errorf("campaign %s: %w", c.ID, err))
+			s.unread++
 			continue
 		}
 		if cutOff {
@@ -233,35 +244,16 @@ func (s *Store) indexLocked(id string) int {
 func (s *Store) path(id string) string { return filepath.Join(s.dir, id+fileSuffix) }
 
 func (s *Store) write(c stored) error {
-	data, err := json.Marshal(c)
-	if err != nil {
-		return fmt.Errorf("encode campaign %s: %w", c.ID, err)
-	}
-	if len(data) > MaxFileBytes {
-		return fmt.Errorf("campaign %s is larger than %d bytes", c.ID, MaxFileBytes)
-	}
-	if err = securedir.WriteFile(s.path(c.ID), data, s.trust); err != nil {
+	if err := storedfile.Write(fileKind(), s.path(c.ID), c, s.trust); err != nil {
 		return fmt.Errorf("write campaign %s: %w", c.ID, err)
 	}
 	return nil
 }
 
 func (s *Store) read(id string) (stored, error) {
-	file, err := securedir.OpenFile(s.path(id), os.O_RDONLY, s.trust)
-	if err != nil {
-		return stored{}, fmt.Errorf("open campaign %s: %w", id, err)
-	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, MaxFileBytes+1))
+	c, err := storedfile.Read[stored](fileKind(), s.path(id), s.trust)
 	if err != nil {
 		return stored{}, fmt.Errorf("read campaign %s: %w", id, err)
-	}
-	if len(data) > MaxFileBytes {
-		return stored{}, fmt.Errorf("campaign %s is larger than %d bytes", id, MaxFileBytes)
-	}
-	var c stored
-	if err = json.Unmarshal(data, &c); err != nil {
-		return stored{}, fmt.Errorf("decode campaign %s: %w", id, err)
 	}
 	if c.ID != id {
 		return stored{}, fmt.Errorf("the file of campaign %s holds campaign %q", id, c.ID)

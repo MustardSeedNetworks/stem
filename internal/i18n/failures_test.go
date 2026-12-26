@@ -52,6 +52,8 @@ func everyFailure() []i18n.Failure {
 		i18n.AddressTakenBy("192.0.2.20", "00:c0:17:01:02:03"),
 		i18n.RecordedBy("0.55.0"),
 		i18n.CannotReadSettings("/var/lib/stem/reflector.json", "permission denied"),
+		i18n.DamagedSettings("/var/lib/stem/reflector.json"),
+		i18n.LaterSettings("/var/lib/stem/reflector.json"),
 	}
 	for _, plain := range []i18n.Plain{
 		i18n.TestFailed, i18n.InternalFault, i18n.CriteriaNotMet, i18n.NothingSent, i18n.NoReturn,

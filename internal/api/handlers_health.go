@@ -125,9 +125,9 @@ func (s *Server) readiness() ReadinessResponse {
 
 	// The probe needs no credential, so it names the file and not where it is.
 	s.statsMu.RLock()
-	stateUnreadable := s.stateUnreadable
+	stateRefused := s.stateRefused != nil
 	s.statsMu.RUnlock()
-	if stateUnreadable {
+	if stateRefused {
 		checks["reflector"] = ReadinessCheck{
 			Status: "error",
 			Error:  "the reflector is not running: " + reflectorStateFile + " cannot be read; Stem's log says why",

@@ -108,6 +108,19 @@ describe('ReflectorPairing', () => {
     expect(await screen.findByTestId('reflector-pairing-two-way')).toHaveTextContent(text);
   });
 
+  it('says that the saved pairing cannot be read, until there is a new code', async () => {
+    vi.mocked(readPairing).mockResolvedValue({ ...off, unreadable: true });
+    vi.mocked(makePairingCode).mockResolvedValue({ code: CODE, pairing: on });
+    render(<ReflectorPairing supported={true} />);
+    expect(await screen.findByTestId('reflector-pairing-unreadable')).toHaveTextContent(
+      /make a new code/,
+    );
+
+    await makeACode();
+
+    await waitFor(() => expect(screen.queryByTestId('reflector-pairing-unreadable')).toBeNull());
+  });
+
   it('names the test master using the reflector, and turns pairing off', async () => {
     const session = {
       peer: '192.0.2.20',

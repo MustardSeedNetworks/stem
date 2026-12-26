@@ -17,10 +17,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -30,6 +28,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services/reflector"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -397,14 +396,14 @@ func (s *Server) startReflectorAtBoot(ctx context.Context) {
 // rollback restored it from an old state copy.
 func (s *Server) takeResumeMarker(running string, now time.Time) (resumeMarker, bool) {
 	marker, found, err := s.readResumeMarker()
-	if found || err != nil {
+	if found {
 		if rmErr := s.removeResumeMarker(); rmErr != nil {
 			logging.Warn("remove the reflector resume marker", "event", "update.resume_failed", "error", rmErr)
 		}
 	}
 	switch {
 	case err != nil:
-		logging.Warn("the reflector resume marker could not be read; it is ignored",
+		logging.Warn("the reflector resume marker could not be read; it stays as it is and is ignored",
 			"event", "update.resume_marker_stale", "error", err)
 		return resumeMarker{}, false
 	case !found:
@@ -429,16 +428,16 @@ func (s *Server) resumeMarkerPath() (string, error) {
 	return filepath.Join(dir, resumeMarkerFile), nil
 }
 
+func resumeMarkerKind() storedfile.Kind { return storedfile.First(maxResumeMarkerBytes) }
+
+// writeResumeMarker writes the marker, unless Stem refuses the one that is there: the
+// reflector is then not paused, and the update waits until a person stops it.
 func (s *Server) writeResumeMarker(marker resumeMarker) error {
 	path, err := s.resumeMarkerPath()
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(marker)
-	if err != nil {
-		return err
-	}
-	return securedir.WriteFile(path, data, s.stateTrust)
+	return storedfile.Write(resumeMarkerKind(), path, marker, s.stateTrust)
 }
 
 func (s *Server) readResumeMarker() (resumeMarker, bool, error) {
@@ -446,26 +445,11 @@ func (s *Server) readResumeMarker() (resumeMarker, bool, error) {
 	if err != nil {
 		return resumeMarker{}, false, err
 	}
-	file, err := securedir.OpenFile(path, os.O_RDONLY, s.stateTrust)
-	if errors.Is(err, os.ErrNotExist) {
+	marker, err := storedfile.Read[resumeMarker](resumeMarkerKind(), path, s.stateTrust)
+	if errors.Is(err, fs.ErrNotExist) {
 		return resumeMarker{}, false, nil
 	}
-	if err != nil {
-		return resumeMarker{}, true, err
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxResumeMarkerBytes+1))
-	if err != nil {
-		return resumeMarker{}, true, err
-	}
-	if len(data) > maxResumeMarkerBytes {
-		return resumeMarker{}, true, fmt.Errorf("%s is larger than %d bytes", resumeMarkerFile, maxResumeMarkerBytes)
-	}
-	var marker resumeMarker
-	if err = json.Unmarshal(data, &marker); err != nil {
-		return resumeMarker{}, true, fmt.Errorf("decode %s: %w", resumeMarkerFile, err)
-	}
-	return marker, true, nil
+	return marker, err == nil, err
 }
 
 func (s *Server) removeResumeMarker() error {

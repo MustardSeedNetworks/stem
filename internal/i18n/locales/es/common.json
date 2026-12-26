@@ -483,7 +483,8 @@
     "limitLabel": "Límite de tasa (Mbps)",
     "limitHint": "Opcional. Déjelo vacío para que una prueba use toda la línea: un límite menor puede convertirse en el resultado de la prueba.",
     "limited": "Las pruebas pueden usar como máximo {{mbps}} Mbps.",
-    "restored": "Este emparejamiento procede de una copia de seguridad. Si el equipo en el que se hizo la copia sigue en uso, ambos responden ahora al mismo código. Sustituya el código en uno de ellos."
+    "restored": "Este emparejamiento procede de una copia de seguridad. Si el equipo en el que se hizo la copia sigue en uso, ambos responden ahora al mismo código. Sustituya el código en uno de ellos.",
+    "unreadable": "Este reflector tiene un emparejamiento guardado que Stem no puede leer: el archivo está dañado o lo escribió una versión posterior de Stem. Las pruebas que necesitan emparejamiento no se ejecutan hasta que cree un código nuevo y vuelva a emparejar el maestro de pruebas. Stem conservará el archivo anterior con otro nombre."
   },
   "paired": {
     "title": "Reflector emparejado",

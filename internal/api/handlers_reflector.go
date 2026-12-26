@@ -62,6 +62,12 @@ func (s *Server) handleReflectorConfigUpdate(w http.ResponseWriter, r *http.Requ
 		writeError(w, r, unknownReflectorProfile(cfg.Profile).WithCause(err))
 		return
 	}
+	// Without a profile the request changes some of the settings, and Stem does not know
+	// the others.
+	if refused := s.refusedSettings(); refused != nil && cfg.Profile == "" {
+		writeError(w, r, mapStartError(refused))
+		return
+	}
 
 	changes, dpUpdate, invalid := s.buildReflectorConfigUpdate(&cfg)
 	if invalid != nil {
@@ -233,11 +239,27 @@ func (s *Server) handleReflectorAutostart(w http.ResponseWriter, r *http.Request
 	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
 	s.statsMu.RUnlock()
 
+	refused := s.refusedSettings()
+	save := s.saveReflectorState
+	if refused != nil {
+		if !req.Enabled {
+			writeError(w, r, mapStartError(refused))
+			return
+		}
+		save = func(state savedReflectorState) error {
+			if err := s.replaceReflectorState(state); err != nil {
+				return err
+			}
+			s.adoptReflectorState(state)
+			return nil
+		}
+	}
+
 	state.Autostart = req.Enabled
 	if req.Enabled {
 		state.Interface = req.Interface
 		state.Mode = modeReflector
-		if state.Profile != req.Profile {
+		if refused != nil || state.Profile != req.Profile {
 			settings := reflectorConfig.SettingsForProfile(req.Profile)
 			state.Profile = req.Profile
 			state.SignatureFilter = []string{settings.SignatureFilter}
@@ -245,7 +267,7 @@ func (s *Server) handleReflectorAutostart(w http.ResponseWriter, r *http.Request
 			state.OUIFilter = ""
 		}
 	}
-	if err := s.saveReflectorState(state); err != nil {
+	if err := save(state); err != nil {
 		writeError(w, r, storageError(err, "The start-at-boot choice"))
 		return
 	}

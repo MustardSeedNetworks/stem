@@ -18,6 +18,8 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 func open(t *testing.T, dir string) (*campaign.Store, error) {
@@ -177,29 +179,36 @@ func TestTheOldestCampaignMakesRoom(t *testing.T) {
 	}
 }
 
-// One damaged file costs that campaign and no other.
-func TestADamagedCampaignIsReported(t *testing.T) {
+// One refused file costs that campaign and no other.
+func TestARefusedCampaignIsCountedAndStays(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	s, err := open(t, dir)
-	if err != nil {
+	source := t.TempDir()
+	if written, err := open(t, source); err != nil {
+		t.Fatal(err)
+	} else if err = written.Put(sample("BAD", time.Now(), campaign.Tested)); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"GOOD", "BAD"} {
-		if err = s.Put(sample(id, time.Now(), campaign.Tested)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	bad := filepath.Join(dir, campaign.DirName, "BAD.json")
-	if err = os.WriteFile(bad, []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s, err = open(t, dir)
-	if err == nil {
-		t.Error("the damaged file was not reported")
-	}
-	if list := s.List(); len(list) != 1 || list[0].ID != "GOOD" {
-		t.Errorf("list = %+v, want the good one", list)
+	for name, content := range storedfiletest.RefusedAt(t, filepath.Join(source, campaign.DirName, "BAD.json")) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			s, err := open(t, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = s.Put(sample("GOOD", time.Now(), campaign.Tested)); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, campaign.DirName, "BAD.json")
+			storedfiletest.Put(t, path, content)
+			if s, err = open(t, dir); err == nil || !strings.Contains(err.Error(), "BAD") {
+				t.Errorf("Open = %v, want the campaign named", err)
+			}
+			if list := s.List(); len(list) != 1 || list[0].ID != "GOOD" || s.Unread() != 1 {
+				t.Errorf("list = %+v and %d left out, want the good one and 1", list, s.Unread())
+			}
+			storedfiletest.Unchanged(t, path, content)
+		})
 	}
 }
 
@@ -260,7 +269,7 @@ func onDisk(t *testing.T, c campaign.Campaign) (campaign.Campaign, error) {
 	if _, err := open(t, dir); err != nil {
 		t.Fatal(err)
 	}
-	data, err := json.Marshal(c)
+	data, err := storedfile.Encode(storedfile.First(campaign.MaxFileBytes), c)
 	if err != nil {
 		t.Fatal(err)
 	}

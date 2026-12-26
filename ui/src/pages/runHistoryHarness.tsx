@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { type RenderResult, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createQueryClient } from '../lib/queryClient';
+import type { LeftOut } from '../lib/runHistory';
 import type { TestResult } from '../types/api';
 import type { StoredRun } from '../types/generated/stored-run';
 
@@ -29,6 +30,7 @@ export const RUN_LIMIT = 500;
 export class FakeRunHistory {
   runs: StoredRecord[];
   failure: { status: number; message: string } | null = null;
+  leftOut?: LeftOut;
 
   constructor(runs: StoredRecord[]) {
     this.runs = runs;
@@ -50,7 +52,7 @@ export class FakeRunHistory {
     }
     const withResults = url.searchParams.get('results') === 'true';
     const runs = withResults ? this.runs : this.runs.map(({ result: _result, ...run }) => run);
-    return Promise.resolve(Response.json({ runs, limit: RUN_LIMIT }));
+    return Promise.resolve(Response.json({ runs, limit: RUN_LIMIT, leftOut: this.leftOut }));
   }
 }
 

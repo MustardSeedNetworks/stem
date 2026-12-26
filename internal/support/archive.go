@@ -467,7 +467,11 @@ func stage(
 		}
 		names = append(names, entry.Name)
 		if entry.Name == pairing.File {
-			return swap.WriteKey(root, pairing.RestoredFile, strings.NewReader(pairing.RestoredMark), trust)
+			mark, markErr := pairing.RestoredMark()
+			if markErr != nil {
+				return markErr
+			}
+			return swap.WriteKey(root, pairing.RestoredFile, bytes.NewReader(mark), trust)
 		}
 		return nil
 	})

@@ -9,8 +9,11 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 func sample() daemonconn.Descriptor {
@@ -254,5 +257,30 @@ func TestSetupPendingDescriptor(t *testing.T) {
 	pending.Token = "sentinel-token"
 	if err = daemonconntest.TryPublish(t.TempDir(), pending); err == nil {
 		t.Error("Publish(setup pending with a token) = nil error, want a rejection")
+	}
+}
+
+// The file is of the daemon that runs now, so nothing in the way keeps it from being
+// written, whatever version left it.
+func TestPublishReplacesAFileNobodyCanRead(t *testing.T) {
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := t.TempDir()
+	if err = daemonconn.Publish(source, sample(), trust); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range storedfiletest.RefusedAt(t, daemonconn.Path(source)) {
+		storedfiletest.Put(t, daemonconn.Path(source), content)
+		if _, err = daemonconn.Read(source); err == nil {
+			t.Errorf("%s: it was read", name)
+		}
+		if err = daemonconn.Publish(source, sample(), trust); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got, readErr := daemonconn.Read(source); readErr != nil || got.Token != sample().Token {
+			t.Errorf("%s, after a start: %v", name, readErr)
+		}
 	}
 }

@@ -152,6 +152,14 @@ func TestSettingsRestoreRefusalsChangeNothing(t *testing.T) {
 	}
 }
 
+// The reason is the version, not the first field that is new in it.
+func TestSettingsRestoreNamesALaterVersion(t *testing.T) {
+	w := restoreBackup(t, backupServer(t), `{"product":"stem","version":2,"newField":{"a":1}}`)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "A later version of Stem") {
+		t.Errorf("restore = %d %s, want it to name the version", w.Code, w.Body)
+	}
+}
+
 func TestSettingsRestoreIsRefusedDuringARun(t *testing.T) {
 	s := backupServer(t)
 	backup := downloadBackup(t, s)

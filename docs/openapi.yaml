@@ -134,6 +134,8 @@ components:
                     items:
                         $ref: '#/components/schemas/Summary'
                     type: array
+                leftOut:
+                    $ref: '#/components/schemas/LeftOut'
                 limit:
                     type: integer
             required:
@@ -789,6 +791,16 @@ components:
                 - p99Ns
                 - p999Ns
                 - percentileErrorPct
+            type: object
+        LeftOut:
+            properties:
+                count:
+                    type: integer
+                folder:
+                    type: string
+            required:
+                - count
+                - folder
             type: object
         LivenessResponse:
             properties:
@@ -2007,6 +2019,8 @@ components:
             type: object
         RunList:
             properties:
+                leftOut:
+                    $ref: '#/components/schemas/LeftOut'
                 limit:
                     type: integer
                 runs:

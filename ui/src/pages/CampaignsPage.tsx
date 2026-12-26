@@ -3,6 +3,7 @@
  * now or for a set time, watch it, and make one report of it.
  */
 
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
@@ -65,6 +66,7 @@ export function CampaignsPage(): ReactElement {
 
   const licensed = hasFeature(DEVICES_FEATURE);
   const list = campaigns.data?.campaigns ?? [];
+  const leftOut = campaigns.data?.leftOut;
   const selected = list.find((c) => c.id === selectedId) ?? list[0] ?? null;
   const detail = useQuery({
     // The status is in the key, so the end the list saw is read at once.
@@ -134,6 +136,11 @@ export function CampaignsPage(): ReactElement {
         <PageLoader label={t('pages:campaigns.loading')} />
       ) : (
         <div className="stack-lg">
+          {leftOut ? (
+            <Alert tone="warning">
+              <p data-testid="campaigns-left-out">{t('pages:campaigns.leftOut', { ...leftOut })}</p>
+            </Alert>
+          ) : null}
           {devices.data ? (
             <NewCampaign
               devices={devices.data.devices}
@@ -145,7 +152,7 @@ export function CampaignsPage(): ReactElement {
               }}
             />
           ) : null}
-          {campaigns.data ? (
+          {campaigns.data && !(leftOut && list.length === 0) ? (
             <DataTable
               rows={list}
               columns={columns}

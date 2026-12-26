@@ -31,6 +31,7 @@ const { daemon } = vi.hoisted(() => ({
     licensed: true,
     devices: [] as unknown[],
     campaigns: [] as unknown[],
+    leftOut: undefined as { count: number; folder: string } | undefined,
     sent: [] as { method: string; path: string; body: Record<string, unknown> | undefined }[],
     refuse: {} as Record<string, Refusal | undefined>,
   },
@@ -84,7 +85,9 @@ vi.mock('../stores/auth-store', async (original) => ({
       daemon.campaigns = [started, ...campaigns];
       return Promise.resolve(Response.json(started, { status: 201 }));
     }
-    return Promise.resolve(Response.json(found ?? { campaigns, limit: 100 }));
+    return Promise.resolve(
+      Response.json(found ?? { campaigns, limit: 100, leftOut: daemon.leftOut }),
+    );
   },
 }));
 
@@ -124,6 +127,7 @@ beforeEach(() => {
     licensed: true,
     devices: [saved('a', 'Bergen', 11), saved('b', 'Oslo', 10)],
     campaigns: [],
+    leftOut: undefined,
     sent: [],
     refuse: {},
   });
@@ -587,6 +591,15 @@ describe('what can be done with a campaign', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: 'End campaign' }),
     );
     expect(await screen.findByTestId('campaigns-error')).toHaveTextContent('is not running');
+  });
+
+  it('says how many it cannot show and where, and never that there are none', async () => {
+    daemon.leftOut = { count: 2, folder: '/var/lib/stem/campaigns' };
+    await open();
+    expect(await screen.findByTestId('campaigns-left-out')).toHaveTextContent(
+      /^2 campaigns are not shown: another version of Stem .* \/var\/lib\/stem\/campaigns\.$/,
+    );
+    expect(screen.queryByTestId('campaigns-table')).toBeNull();
   });
 
   it('is in Spanish too', async () => {

@@ -11,12 +11,9 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 const (
@@ -51,7 +49,6 @@ const (
 	MaxNameLength = 64
 
 	fileName     = "tokens.json"
-	fileFormat   = 1
 	maxFileBytes = 1 << 20
 
 	secretBytes = 32
@@ -141,8 +138,9 @@ type storedToken struct {
 	SHA256 string `json:"sha256"`
 }
 
+func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+
 type tokenFile struct {
-	Format int           `json:"format"`
 	Tokens []storedToken `json:"tokens"`
 }
 
@@ -176,25 +174,12 @@ func (s *Store) load() ([]storedToken, error) {
 	if err = securedir.Ensure(s.dir, s.trust); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
 	}
-	file, err := securedir.OpenFile(s.path(), os.O_RDONLY, s.trust)
+	content, err := storedfile.Read[tokenFile](fileKind(), s.path(), s.trust)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
-	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, maxFileBytes))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
-	}
-	var content tokenFile
-	if err = json.Unmarshal(data, &content); err != nil {
-		return nil, fmt.Errorf("%w: %s is damaged: %w", ErrUnusable, s.path(), err)
-	}
-	if content.Format != fileFormat {
-		return nil, fmt.Errorf("%w: %s has format %d and this version reads format %d",
-			ErrUnusable, s.path(), content.Format, fileFormat)
 	}
 	return content.Tokens, nil
 }
@@ -206,11 +191,7 @@ func (s *Store) path() string { return filepath.Join(s.dir, fileName) }
 // file is replaced in one step: securedir writes a new one beside it, flushes
 // that and renames it over the old one, so a crash leaves one or the other.
 func (s *Store) saveLocked(tokens []storedToken) error {
-	data, err := json.Marshal(tokenFile{Format: fileFormat, Tokens: tokens})
-	if err != nil {
-		return fmt.Errorf("encode the API tokens: %w", err)
-	}
-	if err = securedir.WriteFile(s.path(), data, s.trust); err != nil {
+	if err := storedfile.Write(fileKind(), s.path(), tokenFile{Tokens: tokens}, s.trust); err != nil {
 		return fmt.Errorf("write the API tokens: %w", err)
 	}
 	s.tokens = tokens
@@ -375,7 +356,7 @@ func (s *Store) Revoke(id string) (Token, error) {
 
 // RevokeAll deletes every token and returns how many there were. It also
 // replaces a file this version cannot use, whose tokens another version might
-// have accepted.
+// have accepted. That file is kept under a name no version reads.
 func (s *Store) RevokeAll() (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -383,15 +364,16 @@ func (s *Store) RevokeAll() (int, error) {
 	if count == 0 && s.unusable == nil {
 		return 0, nil
 	}
-	if s.unusable != nil {
-		if err := securedir.Ensure(s.dir, s.trust); err != nil {
-			return 0, fmt.Errorf("%w: %w", ErrUnusable, err)
-		}
+	if s.unusable == nil {
+		return count, s.saveLocked(nil)
 	}
-	if err := s.saveLocked(nil); err != nil {
-		return 0, err
+	if err := securedir.Ensure(s.dir, s.trust); err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrUnusable, err)
 	}
-	s.unusable = nil
+	if err := storedfile.Replace(fileKind(), s.path(), tokenFile{}, s.trust); err != nil {
+		return 0, fmt.Errorf("write the API tokens: %w", err)
+	}
+	s.tokens, s.unusable = nil, nil
 	return count, nil
 }
 

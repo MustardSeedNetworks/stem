@@ -126,7 +126,8 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
 	s.statsMu.RUnlock()
 
-	if state.Mode != req.Mode {
+	// Settings that Stem refused stay as they are, so the role then holds until a restart.
+	if state.Mode != req.Mode && s.refusedSettings() == nil {
 		state.Mode = req.Mode
 		if err := s.saveReflectorState(state); err != nil {
 			writeError(w, r, storageError(err, "The role"))

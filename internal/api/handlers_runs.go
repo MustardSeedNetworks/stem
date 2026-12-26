@@ -49,7 +49,23 @@ type requester struct {
 type RunList struct {
 	Runs []runstore.Record `json:"runs"`
 	// Limit is how many runs Stem keeps; the oldest is removed first.
-	Limit int `json:"limit"`
+	Limit   int      `json:"limit"`
+	LeftOut *LeftOut `json:"leftOut,omitempty"`
+}
+
+// LeftOut is what a list does not show, since another version of Stem wrote the files or
+// they are damaged.
+type LeftOut struct {
+	Count int `json:"count"`
+	// Folder is where the files are. Stem changes nothing in them.
+	Folder string `json:"folder"`
+}
+
+func leftOut(count int, folder string) *LeftOut {
+	if count == 0 {
+		return nil
+	}
+	return &LeftOut{Count: count, Folder: folder}
 }
 
 // runRoutes serve the run history. An API token reads it. Deleting is not
@@ -226,7 +242,10 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	summaries := s.runs.List()
-	list := RunList{Runs: make([]runstore.Record, 0, len(summaries)), Limit: runstore.Limit}
+	list := RunList{
+		Runs: make([]runstore.Record, 0, len(summaries)), Limit: runstore.Limit,
+		LeftOut: leftOut(s.runs.Unread(), s.runs.Dir()),
+	}
 	for _, run := range summaries {
 		record := runstore.Record{Run: withoutOldVerdict(run)}
 		if withResults {

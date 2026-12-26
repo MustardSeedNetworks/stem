@@ -172,11 +172,19 @@ export function HistoryPage(): JSX.Element {
     return <PageLoader label={t('history.loading')} />;
   }
 
+  const leftOut = history.data?.leftOut;
   const notice = (
-    <ActionErrorNotice
-      error={history.error ? toActionError(history.error) : actionError}
-      wrapperTestId="history-error"
-    />
+    <>
+      <ActionErrorNotice
+        error={history.error ? toActionError(history.error) : actionError}
+        wrapperTestId="history-error"
+      />
+      {leftOut ? (
+        <Alert tone="warning">
+          <p data-testid="history-left-out">{t('history.leftOut', { ...leftOut })}</p>
+        </Alert>
+      ) : null}
+    </>
   );
 
   if (results.length === 0) {
@@ -184,7 +192,7 @@ export function HistoryPage(): JSX.Element {
       <>
         <RefreshAction onRefresh={reload} />
         {notice}
-        {history.error ? null : (
+        {history.error || leftOut ? null : (
           <EmptyState
             icon={<History className="h-6 w-6" />}
             title={t('history.emptyNoRunsTitle')}

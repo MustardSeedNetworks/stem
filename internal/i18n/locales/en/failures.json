@@ -205,7 +205,15 @@
   },
   "settings_unreadable": {
     "message": "The reflector is not running: Stem cannot read its settings in {{path}} ({{cause}}).",
-    "hint": "Switch to Reflector and save its settings again, which replaces the file. Or make the account Stem runs as the owner of the file again, then restart Stem."
+    "hint": "Make the account Stem runs as the owner of the file again, then restart Stem."
+  },
+  "settings_damaged": {
+    "message": "The reflector is not running: its settings in {{path}} are damaged.",
+    "hint": "Switch to Reflector, choose the interface and the profile, and turn on Start at boot. That saves new settings, and Stem keeps the old file under another name. You can turn Start at boot off again afterwards."
+  },
+  "settings_newer": {
+    "message": "The reflector is not running: a later version of Stem wrote its settings in {{path}}.",
+    "hint": "Install the version of Stem that wrote the settings again. Or switch to Reflector, choose the interface and the profile, and turn on Start at boot. That saves new settings, and Stem keeps the old file under another name. You can turn Start at boot off again afterwards."
   },
   "not_promiscuous": {
     "message": "The system refused to let Stem receive every frame on the port.",

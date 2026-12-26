@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"os"
@@ -54,7 +55,7 @@ func (s *Server) handleSettingsBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.statsMu.RLock()
-	if s.stateUnreadable {
+	if s.stateRefused != nil {
 		s.statsMu.RUnlock()
 		writeError(w, r, apierr.New(apierr.Precondition,
 			"Stem cannot read its reflector settings, so a backup would hold the defaults in their place.",
@@ -78,6 +79,16 @@ func (s *Server) handleSettingsBackup(w http.ResponseWriter, r *http.Request) {
 // next start. The whole backup is checked first, so a refused one changes
 // nothing. requireStepUp has confirmed the password.
 func (s *Server) handleSettingsRestore(w http.ResponseWriter, r *http.Request) {
+	var file json.RawMessage
+	if !decodeJSONStrict(w, r, &file, maxRequestBodySize) {
+		return
+	}
+	if fromLaterVersion(file) {
+		writeError(w, r, apierr.Invalid("version", "A later version of Stem made this backup.",
+			"Restore it on that version or a newer one."))
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(file))
 	var backup SettingsBackup
 	if !decodeJSONStrict(w, r, &backup, maxRequestBodySize) || !validateStruct(w, r, &backup) {
 		return
@@ -109,6 +120,16 @@ func (s *Server) handleSettingsRestore(w http.ResponseWriter, r *http.Request) {
 		"event", "settings.restored", "user", claims.Username,
 		"mode", backup.Mode, "autostart", backup.Reflector.Autostart, "updates", backup.Updates)
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: "restored", Warning: warning})
+}
+
+// fromLaterVersion reports a backup in a format this version does not know. That comes
+// before the strict reading, which would refuse the first field that is new to it.
+func fromLaterVersion(file []byte) bool {
+	var head struct {
+		Product string `json:"product"`
+		Version int    `json:"version"`
+	}
+	return json.Unmarshal(file, &head) == nil && head.Product == backupProduct && head.Version > backupVersion
 }
 
 // checkReflectorBackup holds a backup's reflector settings to what the
@@ -159,13 +180,14 @@ func (s *Server) adoptBackup(backup SettingsBackup) error {
 		return err
 	}
 	state := savedReflectorState{ReflectorConfig: backup.Reflector, Mode: backup.Mode}
-	if err = s.saveReflectorState(state); err != nil {
+	if err = s.replaceReflectorState(state); err != nil {
 		if undoErr := update.SaveSettings(s.dataDir, previous); undoErr != nil {
 			logging.Error("the update mode was not put back after a failed restore",
 				"event", "settings.restore_undo_failed", "error", undoErr)
 		}
 		return err
 	}
+	s.adoptReflectorState(state)
 	available, _ := s.dataplaneAvailable()
 	if backup.Mode == modeTestMaster || (backup.Mode == modeReflector && available) {
 		s.statsMu.Lock()

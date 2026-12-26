@@ -15,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -112,6 +113,10 @@ func mapStartError(err error) error {
 	case errors.Is(err, dataplane.ErrNotSupported):
 		return errNoDataplane.WithCause(err)
 	}
+	if known, ok := errors.AsType[*failureError](err); ok {
+		text := failed(known.failure)
+		return apierr.Wrap(err, apierr.Precondition, text.Message, text.Hint)
+	}
 	if e := classify.Cause(err); e != nil {
 		return e
 	}
@@ -125,6 +130,16 @@ func storageError(err error, what string) error {
 	// Whoever failed may already have said what and what to do.
 	if e, ok := errors.AsType[*apierr.Error](err); ok {
 		return e
+	}
+	if errors.Is(err, fileformat.ErrNewer) {
+		return apierr.Wrap(err, apierr.Precondition,
+			what+" could not be saved: a later version of Stem wrote the file, so it stays as it is.",
+			"Install that version again, or see `stem logs` for the file. Stem makes a new one once it is moved away.")
+	}
+	if errors.Is(err, fileformat.ErrUnreadable) {
+		return apierr.Wrap(err, apierr.Precondition,
+			what+" could not be saved: the file is damaged, so it stays as it is.",
+			"See `stem logs` for the file. Stem makes a new one once it is moved away.")
 	}
 	if e := classify.Cause(err); e != nil {
 		return e
