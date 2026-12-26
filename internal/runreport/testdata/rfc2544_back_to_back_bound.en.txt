@@ -21,7 +21,7 @@ Ended: 2026-12-22 09:19:31 UTC-07:00
 Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
-Packet path: AF_XDP
+Packet path in the test computer: XDP (native, zero-copy)
 Reflector: 192.0.2.20, port 3842 (address only: the test does not prove which reflector answered)
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1
@@ -34,7 +34,7 @@ Method: Bursts at line rate with the smallest gaps, up to two seconds of line ra
 Pass or fail: None. RFC 2544 sets no limit. A burst the computer paused in is sent again, up to three times. If every try had a pause, one that lost frames counts as too long, and one that came back whole proves nothing: the test goes on with a shorter burst, and the result is a lower bound. Inconclusive without a figure when not even a short burst went out without a pause.
 Standard: RFC 2544 section 26.4, which recommends 50 trials; the default is 3.
 Trials: 3
-Packet path: XDP (native, zero-copy)
+Packet path in the test computer: XDP (native, zero-copy)
 
 
 Frame size | Mean burst, frames | Shortest | Longest | Trials | Frames sent | Frames back
