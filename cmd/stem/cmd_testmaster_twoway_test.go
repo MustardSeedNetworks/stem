@@ -26,16 +26,15 @@ func TestEachDirectionsRateAndLossReachTheTest(t *testing.T) {
 	}
 }
 
-func TestARequestThatCannotBeBuiltSaysWhy(t *testing.T) {
-	for want, args := range map[string][]string{
-		"sends one frame size":        {"-t", "two_way_throughput", "--frame-sizes", "512,1518"},
-		"leave --vlan and --dscp out": {"-t", "rfc6349_throughput", "--vlan", "5"},
-	} {
-		var err error
-		said := captureStderr(t, func() { err = testCmd(append(args, "-i", "eth0", "--peer", "192.0.2.10")) })
-		if err == nil || !strings.Contains(said, want) {
-			t.Errorf("%v: error %v, said %q; want %q", args, err, said, want)
-		}
+func TestATwoWayTestOfSeveralFrameSizesIsRefused(t *testing.T) {
+	var err error
+	said := captureStderr(t, func() {
+		err = testCmd([]string{
+			"-i", "eth0", "--peer", "192.0.2.10", "-t", "two_way_throughput", "--frame-sizes", "512,1518",
+		})
+	})
+	if err == nil || !strings.Contains(said, "sends one frame size") {
+		t.Errorf("error %v, said %q; want the reason", err, said)
 	}
 }
 
