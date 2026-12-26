@@ -102,11 +102,12 @@ func askAs(t *testing.T, s *Server, token, method, path string) *httptest.Respon
 	return w
 }
 
-func TestUnknownAPIAddressIsNotFound(t *testing.T) {
+func TestUnknownAddressIsNotFound(t *testing.T) {
 	s, callers := serverWithPage(t)
 	paths := []string{
 		"/api/v1/events", // the removed event stream
 		"/api/v1/nosuchthing", "/api/v2/stats", "/api/",
+		"/health/nosuchthing", "/health/",
 	}
 	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
 	for who, token := range callers {
@@ -123,7 +124,7 @@ func TestUnknownAPIAddressIsNotFound(t *testing.T) {
 }
 
 // TestOnlyPagesGetThePage: a page's address falls back to the UI, and the
-// addresses outside /api/ that have a route keep their own answer.
+// addresses that have a route keep their own answer.
 func TestOnlyPagesGetThePage(t *testing.T) {
 	s, callers := serverWithPage(t)
 	for who, token := range callers {

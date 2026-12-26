@@ -60,7 +60,7 @@ func publicRoutes() []string {
 	return []string{
 		"/__version", "/health/live", "/health/ready", "/__capabilities", "/api/v1/health",
 		"/api/v1/certificate", "/api/v1/capabilities", "/api/v1/modules", "/api/v1/modules/",
-		"/api/", // any address without a route: a 404
+		"/api/", "/health/", // any address without a route: a 404
 	}
 }
 

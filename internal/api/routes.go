@@ -50,9 +50,10 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 			// routes survive a refresh. Hidden: a catch-all is not an API
 			// operation.
 			{Path: "/", Handler: s.uiHandler(), Hidden: true},
-			// An address without a route is not a page: a script with a
-			// typo must not be told 200.
+			// An address without a route is not a page: a script or a
+			// monitor with a typo must not be told 200.
 			{Path: "/api/", Handler: handleUnknownAddress, Scope: ScopePublic, Hidden: true},
+			{Path: "/health/", Handler: handleUnknownAddress, Scope: ScopePublic, Hidden: true},
 		},
 	)
 }
