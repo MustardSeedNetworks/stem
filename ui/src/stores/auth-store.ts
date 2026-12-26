@@ -28,6 +28,7 @@
  */
 
 import { createSessionRefresh, type Outcome } from '@mustardseednetworks/auth-ui/refresh';
+import { CSRF_HEADER } from '@mustardseednetworks/auth-ui/session';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import i18n from '../i18n';
@@ -316,7 +317,7 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
   const mutating = !SAFE_METHODS.has((init.method ?? 'GET').toUpperCase());
   const send = async (): Promise<Response> => {
     if (mutating) {
-      headers.set('X-Csrf-Token', await getCsrfToken());
+      headers.set(CSRF_HEADER, await getCsrfToken());
     }
     return fetch(input, { ...init, headers, credentials: 'include' });
   };
@@ -336,27 +337,21 @@ export async function authFetch(input: RequestInfo, init: RequestInit = {}): Pro
   }
   const response = outcome.value;
 
-  if (response.status === 403) {
-    // Never a sign-out: a dead session is a 401, handled above. A write's 403 is
-    // usually a CSRF token minted before a re-login, so one retry with a fresh
-    // token separates "your session rotated" from "you may not do this", and
-    // whatever the retry returns is the caller's to show. A read has no token
-    // to refresh and is returned as it is.
-    // A refusal that names a field is the daemon's answer, not a stale token:
-    // a wrong step-up password, or a guarded action without its step-up.
-    // Retrying the first counts another failure toward the account lock; the
-    // second would present a token the first attempt already spent.
-    if (mutating && !(await namesField(response))) {
-      invalidateCsrfToken();
-      return send();
-    }
+  // A 403 is never a sign-out: a dead session is a 401, handled above. One that
+  // names the CSRF header is a token minted before another tab renewed the
+  // session, and the daemon refused it before any handler ran, so the write goes
+  // out once more with a fresh one. Every other 403 is the daemon's answer: a
+  // retry could count a wrong password toward the lock or present a spent token.
+  if (mutating && response.status === 403 && (await namesCsrfToken(response))) {
+    invalidateCsrfToken();
+    return send();
   }
 
   return response;
 }
 
-/** Whether a failure body names the input it refuses. Leaves response unread. */
-async function namesField(response: Response): Promise<boolean> {
+/** Whether a refusal is about the CSRF token. Leaves response unread. */
+async function namesCsrfToken(response: Response): Promise<boolean> {
   const failure = await failureFromResponse(response.clone());
-  return typeof failure.field === 'string' && failure.field !== '';
+  return failure.field?.toLowerCase() === CSRF_HEADER.toLowerCase();
 }
