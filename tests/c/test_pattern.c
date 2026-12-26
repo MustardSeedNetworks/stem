@@ -44,11 +44,23 @@ TEST(the_pattern_has_its_full_length)
     ASSERT_EQ(23, longest);
 }
 
-TEST(a_piece_starts_where_the_frame_before_it_ended)
+TEST(a_piece_starts_right_after_the_one_before_it)
 {
-    const uint8_t *first = pattern_piece(0, 1448);
-    ASSERT_EQ(0, memcmp(first + 1448, pattern_piece(1, 1448), 1448));
-    ASSERT_EQ(0, memcmp(first + 7240, pattern_piece(5, 1448), 1448));
+    const uint8_t *first = pattern_piece(0, 1447);
+    ASSERT_EQ(0, memcmp(first + 1447, pattern_piece(1, 1447), 1447));
+    /* One byte is left out where the length is even. */
+    ASSERT_EQ(0, memcmp(first + 5 * 1449, pattern_piece(5, 1448), 1448));
+}
+
+/* A frame's number is damaged one bit at a time, and lengths are often powers of two. */
+TEST(no_two_numbers_in_a_million_have_the_same_piece)
+{
+    static const uint32_t lengths[] = {36, 1024, 4096, 8192};
+    for (size_t i = 0; i < 4; i++) {
+        for (uint32_t bit = 0; bit < 20; bit++) {
+            ASSERT(pattern_piece(12, lengths[i]) != pattern_piece(12 ^ 1U << bit, lengths[i]));
+        }
+    }
 }
 
 /* The last place a piece can start leaves room for the longest one. */
@@ -92,7 +104,8 @@ int main(void)
     TEST_SUITE("Known content of the frames");
     RUN_TEST(each_bit_follows_from_the_18th_and_23rd_before_it);
     RUN_TEST(the_pattern_has_its_full_length);
-    RUN_TEST(a_piece_starts_where_the_frame_before_it_ended);
+    RUN_TEST(a_piece_starts_right_after_the_one_before_it);
+    RUN_TEST(no_two_numbers_in_a_million_have_the_same_piece);
     RUN_TEST(the_highest_numbers_stay_inside_the_pattern);
     RUN_TEST(wrong_bits_are_counted_one_by_one);
     RUN_TEST(another_frames_content_does_not_pass);

@@ -30,7 +30,10 @@ typedef enum {
 
 typedef struct {
     uint64_t sent;
-    uint64_t arrived;    /* Each once, changed or not */
+    /* Each once, changed or not, and never more than were sent. A changed one that lost its number
+     * can be in here twice. */
+    uint64_t arrived;
+    uint64_t duplicates; /* That came back again */
     uint64_t changed;
     uint64_t unreadable; /* Changed ones that do not say which they were; no bits counted */
     uint64_t bits_compared;
@@ -74,13 +77,16 @@ typedef struct {
     uint32_t seq;
     uint64_t sent_ns;
     uint32_t wrong_bits;
-    bool     readable;
+    bool     readable; /* False: it was changed, and its wrong bits cannot be counted */
+    bool     numbered; /* False: `seq` says nothing */
 } integrity_frame_t;
 
 typedef struct {
     uint16_t local_port, remote_port;
     uint32_t payload_len; /* UDP payload of each frame */
-    uint64_t changed, unreadable, bits_wrong;
+    uint64_t sent;        /* So far; no frame has this number or a higher one */
+    uint32_t newest;      /* The highest number that came back */
+    uint64_t changed, unreadable, unnumbered, bits_wrong;
 } integrity_tally_t;
 
 /* Fills a frame of the trial whose payload begins at `payload` and has its first stamp. */

@@ -42,7 +42,8 @@ void pattern_prepare(void)
 
 const uint8_t *pattern_piece(uint32_t seq, uint32_t len)
 {
-    return pattern + (uint64_t)seq * len % PATTERN_STARTS;
+    /* An odd step, or numbers less than PATTERN_STARTS apart could have the same piece. */
+    return pattern + (uint64_t)seq * (len | 1) % PATTERN_STARTS;
 }
 
 uint32_t pattern_wrong_bits(const uint8_t *data, uint32_t len, uint32_t seq)

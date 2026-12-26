@@ -25,6 +25,9 @@ enum {
 };
 #define PATTERN_AT (2U * STAMP_LEN)
 
+/* Half of the numbers after which the pattern's pieces come again */
+#define NEAR (1U << 19)
+
 static uint32_t differing_bits(const uint8_t *a, const uint8_t *b, uint32_t len)
 {
     uint32_t bits = 0;
@@ -64,6 +67,19 @@ static uint64_t time_of(const uint8_t *stamp)
     return (uint64_t)word_at(stamp + TIME_AT) << 32 | word_at(stamp + TIME_AT + 4);
 }
 
+static bool was_sent(const integrity_tally_t *tally, uint32_t seq)
+{
+    return (uint32_t)((uint32_t)tally->sent - 1 - seq) < tally->sent;
+}
+
+/* Of two numbers with the same piece of the pattern, one at most is this near to the last. */
+static bool fits(const integrity_tally_t *tally, uint32_t seq)
+{
+    const uint32_t ahead  = seq - tally->newest;
+    const uint32_t behind = tally->newest - seq;
+    return was_sent(tally, seq) && (ahead < NEAR || behind < NEAR);
+}
+
 bool integrity_read(const integrity_tally_t *tally, const uint8_t *frame, uint32_t len,
                     integrity_frame_t *out)
 {
@@ -93,15 +109,21 @@ bool integrity_read(const integrity_tally_t *tally, const uint8_t *frame, uint32
     const uint32_t other       = word_at(second + NUMBER_AT);
     out->seq                   = word_at(first + NUMBER_AT);
     uint32_t wrong             = pattern_wrong_bits(first + PATTERN_AT, pattern_len, out->seq);
-    out->readable              = true;
-    if (other != out->seq) {
+    if (other == out->seq) {
+        /* Both copies damaged in the same way: what else is wrong cannot be told. */
+        out->numbered = was_sent(tally, out->seq);
+        out->readable = out->numbered;
+    } else {
+        /* One copy is damaged, and the pattern shows which. Where it fits both, their places in
+         * the trial do. A damaged number must not get into the window of those seen. */
         const uint32_t as_other = pattern_wrong_bits(first + PATTERN_AT, pattern_len, other);
-        if (as_other < wrong) {
+        if (as_other < wrong || (as_other == wrong && !fits(tally, out->seq))) {
             wrong    = as_other;
             out->seq = other;
         }
         /* Half the bits are wrong at any place but the right one. */
         out->readable = wrong < pattern_len * 8 / 4;
+        out->numbered = out->readable && fits(tally, out->seq);
     }
     out->wrong_bits = wrong + first_wrong + second_wrong +
                       differing_bits(first + NUMBER_AT, second + NUMBER_AT, STAMP_LEN - NUMBER_AT);

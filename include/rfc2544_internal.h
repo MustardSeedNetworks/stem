@@ -251,6 +251,7 @@ typedef struct {
 typedef struct {
     uint64_t packets_sent;
     uint64_t packets_recv;
+    uint64_t duplicates; /* Copies of frames in packets_recv */
     uint64_t bytes_sent;
     double   loss_pct;
     double   elapsed_sec;

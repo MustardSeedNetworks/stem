@@ -1030,11 +1030,17 @@ static void receive_content(trial_rx_t *rx, const uint8_t *data, uint32_t len)
         rx->content->unreadable++;
         return;
     }
-    if (!frames_seen_first(rx->seen, frame.seq)) {
+    if (!frame.numbered) {
+        rx->content->unnumbered++;
+    } else if (frames_seen_first(rx->seen, frame.seq)) {
+        rx->packets_recv++;
+        if (frame.seq - rx->content->newest < UINT32_MAX / 2) {
+            rx->content->newest = frame.seq;
+        }
+    } else {
         rx->duplicates++;
         return;
     }
-    rx->packets_recv++;
     rx->content->changed += frame.wrong_bits > 0 ? 1 : 0;
     rx->content->bits_wrong += frame.wrong_bits;
 }
@@ -1345,6 +1351,9 @@ static int run_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct
             packets_sent += (uint64_t)sent;
             bytes_sent += burst_bytes;
             seq_num += (uint32_t)sent;
+            if (content) {
+                content->sent = packets_sent;
+            }
             pacing_record_tx(pacer, (uint32_t)sent, (uint32_t)burst_bytes);
         }
 
@@ -1364,6 +1373,7 @@ static int run_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct
     result->offered_rate_pct = pacing_rate_pct(pacer);
     result->host_delay       = stream_host_delay(&rx.gaps, pacer);
     result->frames_not_sent  = pacing_frames_given_up(pacer);
+    result->duplicates       = rx.duplicates;
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1443,14 +1453,16 @@ int run_integrity_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct
         return ret;
     }
 
-    result->sent          = trial.packets_sent;
-    result->arrived       = trial.packets_recv + content.unreadable;
-    result->unreadable    = content.unreadable;
-    result->changed       = content.changed + content.unreadable;
-    result->bits_wrong    = content.bits_wrong;
-    result->bits_compared = trial.packets_recv * content.payload_len * 8;
-    result->elapsed_sec   = trial.elapsed_sec;
-    result->missing       = result->sent > result->arrived ? result->sent - result->arrived : 0;
+    result->sent           = trial.packets_sent;
+    const uint64_t arrived = trial.packets_recv + content.unnumbered + content.unreadable;
+    result->arrived        = arrived < result->sent ? arrived : result->sent;
+    result->duplicates     = trial.duplicates;
+    result->unreadable     = content.unreadable;
+    result->changed        = content.changed + content.unreadable;
+    result->bits_wrong     = content.bits_wrong;
+    result->bits_compared  = (trial.packets_recv + content.unnumbered) * content.payload_len * 8;
+    result->elapsed_sec    = trial.elapsed_sec;
+    result->missing        = result->sent - result->arrived;
     if (result->missing > 0) {
         nanosleep(&(struct timespec){.tv_sec = CARD_COUNTS_AFTER_SEC}, NULL);
     }
@@ -1672,6 +1684,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
     result->offered_rate_pct = pacing_rate_pct(pacer);
     result->host_delay       = stream_host_delay(&rx.gaps, pacer);
     result->frames_not_sent  = pacing_frames_given_up(pacer);
+    result->duplicates       = rx.duplicates;
 
     /* Calculate results */
     result->packets_sent = packets_sent;

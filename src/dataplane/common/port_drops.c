@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <dirent.h>
 #include <unistd.h>
 
 #include "platform_config.h"
@@ -113,21 +114,93 @@ static bool driver_counts_drops(const char *interface)
 }
 #endif
 
-/* A virtual port has no card behind it: the kernel itself counts what it drops there. */
-static bool has_card(const char *sysfs, const char *interface)
+static bool exists(const char *sysfs, const char *interface, const char *name)
 {
     char path[256];
-    snprintf(path, sizeof(path), "%s/%s/device", sysfs, interface);
+    snprintf(path, sizeof(path), "%s/%s/%s", sysfs, interface, name);
     return access(path, F_OK) == 0;
+}
+
+static void add_drops(own_drops_t *sum, own_drops_t part)
+{
+    sum->known = sum->known && part.known;
+    sum->frames += part.frames;
+}
+
+static bool read_line(const char *sysfs, const char *interface, const char *name, char *line,
+                      int size)
+{
+    char path[256];
+    snprintf(path, sizeof(path), "%s/%s/%s", sysfs, interface, name);
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        return false;
+    }
+    const bool read = fgets(line, size, f) != NULL;
+    fclose(f);
+    return read;
+}
+
+/* In a container, a VLAN or macvlan can stand on a port of the host, which is not listed here. A
+ * veth names its other end the same way, but has no type. */
+static bool stands_on_a_hidden_port(const char *sysfs, const char *interface)
+{
+    char own[32], below[32], type[64];
+    return read_line(sysfs, interface, "ifindex", own, sizeof(own)) &&
+           read_line(sysfs, interface, "iflink", below, sizeof(below)) && strcmp(own, below) != 0 &&
+           read_line(sysfs, interface, "uevent", type, sizeof(type)) &&
+           strncmp(type, "DEVTYPE=", strlen("DEVTYPE=")) == 0 &&
+           strcmp(type, "DEVTYPE=veth\n") != 0;
+}
+
+/* Ports can stand on one another this deep: the kernel's own limit */
+#define MAX_LOWER_DEPTH 8
+
+static own_drops_t drops_down_to_the_card(const char *sysfs, const char *interface, int depth);
+
+/* The ports below a VLAN, a bond or a bridge: what is dropped there never reaches this one. */
+static void add_lower_ports(const char *sysfs, const char *interface, int depth, own_drops_t *sum)
+{
+    char path[256];
+    snprintf(path, sizeof(path), "%s/%s", sysfs, interface);
+    DIR *port = opendir(path);
+    if (!port) {
+        sum->known = false;
+        return;
+    }
+    static const char prefix[] = "lower_";
+    bool              listed   = false;
+    for (const struct dirent *entry = readdir(port); entry; entry = readdir(port)) {
+        if (strncmp(entry->d_name, prefix, sizeof(prefix) - 1) == 0) {
+            listed = true;
+            add_drops(sum,
+                      drops_down_to_the_card(sysfs, entry->d_name + sizeof(prefix) - 1, depth + 1));
+        }
+    }
+    closedir(port);
+    if (!listed && stands_on_a_hidden_port(sysfs, interface)) {
+        sum->known = false;
+    }
+}
+
+static own_drops_t drops_down_to_the_card(const char *sysfs, const char *interface, int depth)
+{
+    if (depth > MAX_LOWER_DEPTH) {
+        return (own_drops_t){.known = false};
+    }
+    /* Without a card of its own, the kernel itself counts what it drops at a port. */
+    own_drops_t drops = {.known =
+                             !exists(sysfs, interface, "device") || driver_counts_drops(interface)};
+    for (size_t i = 0; i < sizeof(counters) / sizeof(counters[0]); i++) {
+        own_drops_t counted = {0};
+        counted.known       = read_counter(sysfs, interface, counters[i], &counted.frames);
+        add_drops(&drops, counted);
+    }
+    add_lower_ports(sysfs, interface, depth, &drops);
+    return drops;
 }
 
 own_drops_t port_drops(const char *sysfs, const char *interface)
 {
-    own_drops_t drops = {.known = !has_card(sysfs, interface) || driver_counts_drops(interface)};
-    for (size_t i = 0; i < sizeof(counters) / sizeof(counters[0]); i++) {
-        uint64_t value = 0;
-        drops.known    = read_counter(sysfs, interface, counters[i], &value) && drops.known;
-        drops.frames += value;
-    }
-    return drops;
+    return drops_down_to_the_card(sysfs, interface, 0);
 }

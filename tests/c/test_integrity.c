@@ -45,11 +45,14 @@ typedef enum {
     CHANGES_THE_TIME,
     CHANGES_THE_SIGNATURE,
     CHANGES_BOTH_NUMBERS,
+    CHANGES_BOTH_ALIKE,
+    CHANGES_BOTH_HIGH_BITS,
     CUTS_FOUR_BYTES,
     DROPS,
     DROPS_AND_FLIPS,
     REPEATS,
     ADDS_OTHER_TRAFFIC,
+    CHANGES_ONE_BIT,       /* of a number, and later frames come back twice or not at all */
     HOLDS_A_WARM_UP_FRAME, /* until the measured part, and changes both copies */
 } fault_t;
 
@@ -59,7 +62,10 @@ static uint64_t acted;       /* Frames that the path did something to */
 static uint64_t bits_put_in; /* Wrong ones, counted by the path */
 static uint64_t own_drops;
 static uint32_t warm_up_sec;
-static bool     stalls; /* This computer, for 50 ms now and then */
+static uint32_t changed_bit; /* Of the first number, or from 32 on of the second */
+static bool     twice;       /* What the path changed comes back twice */
+static uint64_t line_rate = 10000000;
+static bool     stalls;      /* This computer, for 50 ms now and then */
 static packet_t held;
 /* The trial takes the count of drops when its measured part begins and when it ends. */
 static bool measuring;
@@ -106,6 +112,10 @@ static void act(packet_t *pkt)
     case CHANGES_THE_NUMBER:
         flip(&frame[PAYLOAD + NUMBER + 1], 0x11);
         break;
+    case CHANGES_ONE_BIT:
+        flip(&frame[PAYLOAD + (changed_bit / 32) * STAMP + NUMBER + 3 - changed_bit % 32 / 8],
+             (uint8_t)(1U << changed_bit % 8));
+        break;
     case CHANGES_THE_COPY:
         flip(&frame[PAYLOAD + STAMP + NUMBER + 3], 0x01);
         break;
@@ -118,6 +128,14 @@ static void act(packet_t *pkt)
     case CHANGES_BOTH_NUMBERS:
         frame[PAYLOAD + NUMBER + 1] ^= 0x11;
         frame[PAYLOAD + STAMP + NUMBER + 1] ^= 0x22;
+        break;
+    case CHANGES_BOTH_ALIKE:
+        frame[PAYLOAD + NUMBER] ^= 0x80;
+        frame[PAYLOAD + STAMP + NUMBER] ^= 0x80;
+        break;
+    case CHANGES_BOTH_HIGH_BITS: /* The pattern fits both numbers, and the trial neither. */
+        flip(&frame[PAYLOAD + NUMBER], 0x80);
+        flip(&frame[PAYLOAD + STAMP + NUMBER], 0x40);
         break;
     case CUTS_FOUR_BYTES:
         pkt->len -= 4;
@@ -144,7 +162,8 @@ static int path_send(worker_ctx_t *wctx, packet_t *pkts, int count)
             return i;
         }
         const uint32_t place = pkts[i].seq_num % EVERY;
-        if ((fault == DROPS && place == 3) || (fault == DROPS_AND_FLIPS && place == 4)) {
+        if ((fault == DROPS && place == 3) || (fault == DROPS_AND_FLIPS && place == 4) ||
+            (fault == CHANGES_ONE_BIT && place == 5)) {
             continue;
         }
         if (fault == HOLDS_A_WARM_UP_FRAME && acted == 0) {
@@ -169,9 +188,11 @@ static int path_send(worker_ctx_t *wctx, packet_t *pkts, int count)
             comes_back(other);
         } else if (place == 3 && fault != HOLDS_A_WARM_UP_FRAME) {
             act(&back);
-            if (fault == REPEATS) {
+            if (fault == REPEATS || twice) {
                 comes_back(copied(&back));
             }
+        } else if ((fault == CHANGES_ONE_BIT || fault == CHANGES_BOTH_HIGH_BITS) && place == 4) {
+            comes_back(copied(&back));
         }
         comes_back(back);
     }
@@ -204,7 +225,7 @@ static integrity_result_t trial(const char *interface, fault_t what, uint32_t fr
         abort();
     }
     ctx->platform    = &path_ops;
-    ctx->line_rate   = 10000000ULL;
+    ctx->line_rate   = line_rate;
     ctx->source_port = LOCAL;
     ctx->remote_port = REMOTE;
     snprintf(ctx->config.interface, sizeof(ctx->config.interface), "%s", interface);
@@ -256,6 +277,7 @@ static void changed_bits(void)
         expect(cases[i].name, "wrong bits", r.bits_wrong, bits_put_in);
         expect(cases[i].name, "bits compared", r.bits_compared, r.sent * (512 - 4 - PAYLOAD) * 8);
         expect(cases[i].name, "unreadable", r.unreadable, 0);
+        expect(cases[i].name, "duplicates", r.duplicates, cases[i].fault == REPEATS ? acted : 0);
         expect(cases[i].name, "loss", r.loss, LOSS_NONE);
     }
 }
@@ -263,15 +285,132 @@ static void changed_bits(void)
 /* It arrived and was changed, but which frame it was cannot be told. */
 static void changed_beyond_reading(void)
 {
-    static const fault_t faults[] = {CHANGES_BOTH_NUMBERS, CUTS_FOUR_BYTES};
-    for (size_t i = 0; i < 2; i++) {
-        const char              *name = i == 0 ? "both numbers" : "cut short";
-        const integrity_result_t r    = trial("lo", faults[i], 512);
+    static const struct {
+        const char *name;
+        fault_t     fault;
+    } cases[] = {
+        {"both numbers", CHANGES_BOTH_NUMBERS},
+        {"both numbers alike", CHANGES_BOTH_ALIKE},
+        {"cut short", CUTS_FOUR_BYTES},
+    };
+    for (size_t i = 0; i < 6; i++) {
+        /* Nothing tells the two apart, but more never arrive than were sent. */
+        twice                         = i >= 3;
+        const char              *name = cases[i % 3].name;
+        const integrity_result_t r    = trial("lo", cases[i % 3].fault, 512);
+        const uint64_t           back = twice ? 2 * acted : acted;
         expect(name, "arrived", r.arrived, r.sent);
-        expect(name, "unreadable", r.unreadable, acted);
-        expect(name, "changed", r.changed, acted);
+        expect(name, "unreadable", r.unreadable, back);
+        expect(name, "changed", r.changed, back);
         expect(name, "wrong bits", r.bits_wrong, 0);
         expect(name, "missing", r.missing, 0);
+    }
+    twice                      = false;
+    const integrity_result_t r = trial("lo", CHANGES_BOTH_HIGH_BITS, 512);
+    expect("both high bits", "arrived", r.arrived, r.sent);
+    expect("both high bits", "changed", r.changed, acted);
+    expect("both high bits", "wrong bits", r.bits_wrong, bits_put_in);
+    expect("both high bits", "unreadable", r.unreadable, 0);
+    expect("both high bits", "duplicates", r.duplicates, one_in_ten(r.sent, 4));
+}
+
+/* More frames than the pattern's pieces can tell apart by themselves */
+static void a_long_trial(void)
+{
+    line_rate = 4000000000;
+    twice     = true;
+    for (changed_bit = 20; changed_bit < 64; changed_bit += 32) {
+        const integrity_result_t r = trial("lo", CHANGES_ONE_BIT, 128);
+        expect("a long trial", "is long", r.sent > 1200000, true);
+        expect("a long trial", "arrived", r.arrived, r.sent - one_in_ten(r.sent, 5));
+        expect("a long trial", "duplicates", r.duplicates,
+               one_in_ten(r.sent, 3) + one_in_ten(r.sent, 4));
+        expect("a long trial", "changed", r.changed, one_in_ten(r.sent, 3));
+        expect("a long trial", "wrong bits", r.bits_wrong, bits_put_in);
+    }
+    twice     = false;
+    line_rate = 10000000;
+}
+
+/* A damaged number must not move the window: from then on a frame that comes back twice would
+ * count as two, and hide one that was lost. */
+static void any_bit_of_a_number(void)
+{
+    static const uint32_t frame_sizes[] = {128, 1518, 4178, 9000}; /* 4178: 4096 bytes of pattern */
+    for (size_t i = 0; i < 5; i++) {
+        tag_len             = i < 4 ? 0 : 4;
+        const uint32_t size = frame_sizes[i % 4];
+        for (changed_bit = 0; changed_bit < 64; changed_bit++) {
+            char name[64];
+            snprintf(name, sizeof(name), "bit %u, %u bytes, tag of %u", changed_bit, size, tag_len);
+            const integrity_result_t r = trial("lo", CHANGES_ONE_BIT, size);
+            expect(name, "arrived", r.arrived, r.sent - one_in_ten(r.sent, 5));
+            expect(name, "duplicates", r.duplicates, one_in_ten(r.sent, 4));
+            expect(name, "changed", r.changed, one_in_ten(r.sent, 3));
+            expect(name, "wrong bits", r.bits_wrong, bits_put_in);
+            expect(name, "unreadable", r.unreadable, 0);
+        }
+    }
+    tag_len = 0;
+}
+
+/* The same rules on a long trial, one frame at a time */
+static bool reads(uint64_t sent, uint32_t newest, uint32_t first, uint32_t second,
+                  integrity_frame_t *out)
+{
+    enum {
+        FRAME = 1514
+    };
+    static uint8_t          frame[FRAME];
+    const integrity_tally_t tally     = {.local_port  = LOCAL,
+                                         .remote_port = REMOTE,
+                                         .payload_len = FRAME - PAYLOAD,
+                                         .sent        = sent,
+                                         .newest      = newest};
+    const uint16_t          ports[]   = {htons(REMOTE), htons(LOCAL)};
+    const uint32_t          numbers[] = {htonl(first), htonl(second)};
+    frame[23]                         = 17;
+    memcpy(frame + 34, ports, sizeof(ports));
+    memcpy(frame + PAYLOAD, "RFC254", NUMBER);
+    memcpy(frame + PAYLOAD + NUMBER, &numbers[0], 4);
+    integrity_fill(frame + PAYLOAD, FRAME - PAYLOAD, first);
+    memcpy(frame + PAYLOAD + STAMP + NUMBER, &numbers[1], 4);
+    return integrity_read(&tally, frame, FRAME, out);
+}
+
+static void which_number_is_right(void)
+{
+    enum {
+        AGAIN = 1 << 20 /* The pattern's pieces come again */
+    };
+    static const struct {
+        const char *name;
+        uint64_t    sent;
+        uint32_t    newest, first, second, number;
+        bool        numbered;
+    } cases[] = {
+        {"the second is nearer", 5000000, 3000000, 3000001 - AGAIN, 3000001, 3000001, true},
+        {"the first is nearer", 5000000, 3000000, 3000001, 3000001 + AGAIN, 3000001, true},
+        {"both are far away", 9000000, 1000000, 5000000, 5000000 + AGAIN, 0, false},
+        {"both were not sent yet", 1000, 990, 1000, 1000 + AGAIN, 0, false},
+        {"the same twice, not sent yet", 1000, 990, 1000, 1000, 0, false},
+        {"the same twice, the last sent", 1000, 990, 999, 999, 999, true},
+        {"the same twice, after an outage", 9000000, 1000, 8999999, 8999999, 8999999, true},
+        {"past 32 bits", (1ULL << 32) + 10, UINT32_MAX, 5, 5 + AGAIN, 5, true},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        integrity_frame_t frame;
+        expect(cases[i].name, "read",
+               reads(cases[i].sent, cases[i].newest, cases[i].first, cases[i].second, &frame),
+               true);
+        expect(cases[i].name, "readable", frame.readable,
+               cases[i].numbered || cases[i].first != cases[i].second);
+        expect(cases[i].name, "numbered", frame.numbered, cases[i].numbered);
+        expect(cases[i].name, "wrong bits", frame.wrong_bits,
+               (uint64_t)__builtin_popcount(cases[i].first ^ cases[i].second));
+        if (cases[i].numbered) {
+            expect(cases[i].name, "number", frame.seq, cases[i].number);
+        }
     }
 }
 
@@ -390,37 +529,98 @@ static void write_counter(const char *dir, const char *name, const char *text)
     }
 }
 
-static void counters_of_a_port(void)
+static char sysfs[] = "/tmp/stem-port-XXXXXX";
+
+static void make(const char *port, const char *what)
 {
-    char root[] = "/tmp/stem-port-XXXXXX";
-    char dir[256];
-    if (!mkdtemp(root)) {
+    char path[300];
+    snprintf(path, sizeof(path), "%s/%s/%s", sysfs, port, what);
+    if (mkdir(path, 0700) != 0) {
         abort();
     }
-    snprintf(dir, sizeof(dir), "%s/p0", root);
-    mkdir(dir, 0700);
-    snprintf(dir, sizeof(dir), "%s/p0/statistics", root);
-    mkdir(dir, 0700);
-    write_counter(dir, "rx_missed_errors", "4\n");
-    write_counter(dir, "rx_fifo_errors", "30\n");
-    write_counter(dir, "rx_dropped", "200\n");
-    expect("one counter is missing", "known", port_drops(root, "p0").known, false);
-    write_counter(dir, "tx_dropped", "1000\n");
-    expect("a virtual port", "known", port_drops(root, "p0").known, true);
-    expect("a virtual port", "dropped", port_drops(root, "p0").frames, 1234);
-    write_counter(dir, "rx_dropped", "\n");
-    expect("an empty counter", "known", port_drops(root, "p0").known, false);
-    write_counter(dir, "rx_dropped", "12x\n");
-    expect("a counter that is no number", "known", port_drops(root, "p0").known, false);
-    write_counter(dir, "rx_dropped", "0\n");
-    /* The kernel shows 0 for what a driver doesn't count, and no driver answers for this one. */
-    snprintf(dir, sizeof(dir), "%s/p0/device", root);
-    mkdir(dir, 0700);
-    expect("a card that doesn't say", "known", port_drops(root, "p0").known, false);
-    expect("no such port", "known", port_drops(root, "p1").known, false);
+}
+
+/* A port on which `missed` frames were dropped, and one more for each other reason */
+static void add_port(const char *port, const char *missed)
+{
+    char path[300];
+    make(port, "");
+    make(port, "statistics");
+    snprintf(path, sizeof(path), "%s/%s/statistics", sysfs, port);
+    write_counter(path, "rx_missed_errors", missed);
+    write_counter(path, "rx_fifo_errors", "1\n");
+    write_counter(path, "rx_dropped", "1\n");
+    write_counter(path, "tx_dropped", "1\n");
+}
+
+static void expect_drops(const char *port, bool known, uint64_t frames)
+{
+    const own_drops_t drops = port_drops(sysfs, port);
+    expect(port, "known", drops.known, known);
+    if (known) {
+        expect(port, "dropped", drops.frames, frames);
+    }
+}
+
+static void counters_of_a_port(void)
+{
+    char statistics[300];
+    if (!mkdtemp(sysfs)) {
+        abort();
+    }
+    add_port("virtual0", "4\n");
+    expect_drops("virtual0", true, 7);
+    expect_drops("none0", false, 0);
+    snprintf(statistics, sizeof(statistics), "%s/virtual0/statistics", sysfs);
+    write_counter(statistics, "rx_dropped", "\n");
+    expect_drops("virtual0", false, 0);
+    write_counter(statistics, "rx_dropped", "12x\n");
+    expect_drops("virtual0", false, 0);
+    snprintf(statistics, sizeof(statistics), "%s/virtual0/statistics/rx_dropped", sysfs);
+    remove(statistics);
+    expect_drops("virtual0", false, 0);
+
+    /* A card whose driver does not say what it counts: the kernel shows 0 for that. */
+    add_port("silent0", "0\n");
+    make("silent0", "device");
+    expect_drops("silent0", false, 0);
+
+    /* What stands on other ports: their drops never reach it. */
+    add_port("vlan10", "0\n");
+    make("vlan10", "lower_virtual1");
+    add_port("virtual1", "20\n");
+    expect_drops("vlan10", true, 3 + 23);
+    add_port("bond0", "0\n");
+    make("bond0", "lower_virtual1");
+    make("bond0", "lower_virtual2");
+    add_port("virtual2", "300\n");
+    expect_drops("bond0", true, 3 + 23 + 303);
+    add_port("bridge0", "0\n");
+    make("bridge0", "lower_bond0");
+    expect_drops("bridge0", true, 3 + 329);
+    make("bond0", "lower_silent0");
+    expect_drops("bond0", false, 0);
+    expect_drops("bridge0", false, 0);
+    add_port("vlan20", "0\n");
+    make("vlan20", "lower_none0");
+    expect_drops("vlan20", false, 0);
+    /* In a container: the host's port below a macvlan is not listed; a veth has none. */
+    add_port("eth0", "0\n");
+    snprintf(statistics, sizeof(statistics), "%s/eth0", sysfs);
+    write_counter(statistics, "ifindex", "7\n");
+    write_counter(statistics, "iflink", "2\n");
+    write_counter(statistics, "uevent", "INTERFACE=eth0\nIFINDEX=7\n");
+    expect_drops("eth0", true, 3);
+    write_counter(statistics, "uevent", "DEVTYPE=macvlan\nINTERFACE=eth0\n");
+    expect_drops("eth0", false, 0);
+    write_counter(statistics, "iflink", "7\n");
+    expect_drops("eth0", true, 3);
+
+    make("virtual1", "lower_vlan10"); /* A circle, which the kernel does not allow */
+    expect_drops("vlan10", false, 0);
 
     char command[64];
-    snprintf(command, sizeof(command), "rm -r %s", root);
+    snprintf(command, sizeof(command), "rm -r %s", sysfs);
     if (system(command) != 0) {
         abort();
     }
@@ -431,6 +631,9 @@ int main(void)
     rfc2544_set_log_level(LOG_ERROR);
     changed_bits();
     changed_beyond_reading();
+    any_bit_of_a_number();
+    which_number_is_right();
+    a_long_trial();
     a_late_warm_up_frame();
     sizes();
     lost_frames();
