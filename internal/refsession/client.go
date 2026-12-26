@@ -90,7 +90,9 @@ type Client struct {
 	writing sync.Mutex
 	tokens  chan token
 	trials  chan trialAnswer
-	done    chan struct{}
+	// twoWay is what a two-way session asked for; nil in any other.
+	twoWay *TwoWay
+	done   chan struct{}
 
 	mu  sync.Mutex
 	why Reason
@@ -106,6 +108,15 @@ func Open(ctx context.Context, code pairing.Code, request Request) (*Client, err
 
 // OpenFrom is [Open] with every connection of the session made by dialer.
 func OpenFrom(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Request) (*Client, error) {
+	if request.Test == TestTwoWay {
+		state, err := CheckFrom(ctx, dialer, code)
+		if err != nil {
+			return nil, err
+		}
+		if !state.SendsToo {
+			return nil, ErrSendsNothing
+		}
+	}
 	return untilAnswered(ctx, func(ctx context.Context) (*Client, error) { return open(ctx, dialer, code, request) })
 }
 
@@ -159,7 +170,8 @@ func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Re
 	}
 	c := &Client{
 		conn: conn, dialer: dialer, address: code.Address,
-		tokens: make(chan token), trials: make(chan trialAnswer, trialAnswers), done: make(chan struct{}),
+		tokens: make(chan token), trials: make(chan trialAnswer, trialAnswers), twoWay: request.TwoWay,
+		done: make(chan struct{}),
 	}
 	if err = c.greet(code.Secret, request); err != nil {
 		_ = conn.Close()

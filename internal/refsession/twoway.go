@@ -4,6 +4,8 @@ package refsession
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"time"
 )
 
@@ -44,7 +46,7 @@ func (w TwoWay) trialTakes() time.Duration {
 
 // possible is whether at least one trial of w fits into a session of duration.
 func (w TwoWay) possible(duration time.Duration) bool {
-	return w.UpMbps > 0 && w.FrameSize >= minTwoWayFrame && w.FrameSize <= maxTwoWayFrame &&
+	return w.FrameSize >= minTwoWayFrame && w.FrameSize <= maxTwoWayFrame &&
 		w.Seconds > 0 && time.Duration(w.Seconds) <= duration/time.Second && w.trialTakes() <= duration
 }
 
@@ -80,6 +82,12 @@ type TrialCounts struct {
 	Overlapped bool `json:"overlapped"`
 }
 
+// whole is whether c can be of a whole trial of w. The measured part ends once its time is
+// over, and a computer that notices more than a second late has not kept the rate.
+func (c TrialCounts) whole(w TwoWay) bool {
+	return c.Sent+c.NotSent > 0 && c.Seconds >= float64(w.Seconds) && c.Seconds <= float64(w.Seconds)+1
+}
+
 // TrialFailure is why the reflector has no counts of a trial.
 type TrialFailure string
 
@@ -112,9 +120,15 @@ func (e *TrialError) Error() string {
 	return "the reflector could not run its half of the trial"
 }
 
+// ErrSendsNothing is a reflector that cannot run its half of a two-way test: an older one,
+// which reads the request as one for no test that it knows.
+var ErrSendsNothing = errors.New("this reflector cannot send a stream of its own; update it")
+
 // FarEnd runs the reflector's half of a trial. It calls listening once the test master's
 // frames can arrive, and then sends to the session's peer and to nobody else, at no more
-// than the trial's rate. It returns when the trial is over; ctx ends with the session.
+// than the trial's rate. While it sends, it adds the bytes of its frames to s.Sent, by which
+// the session is held to its rate. It returns when the trial is over, or when none of the
+// test master's frames has come within the warm-up; ctx ends with the session.
 type FarEnd func(ctx context.Context, s *Session, t Trial, listening func()) TrialCounts
 
 // beginTrial starts the reflector's half of the trial in body, unless the session did
@@ -130,8 +144,8 @@ func (s *Session) beginTrial(body []byte) error {
 		return errEnded
 	}
 	if s.Request.TwoWay == nil || s.inTrial || t.Number <= s.lastTrial ||
-		t.UpMbps <= 0 || t.UpMbps > s.Request.TwoWay.UpMbps ||
-		t.DownMbps <= 0 || t.DownMbps > s.Request.RateMbps {
+		!canPace(t.UpMbps) || t.UpMbps > s.Request.TwoWay.UpMbps ||
+		!canPace(t.DownMbps) || t.DownMbps > s.Request.RateMbps {
 		return errProtocol
 	}
 	s.inTrial, s.lastTrial = true, t.Number
@@ -140,7 +154,20 @@ func (s *Session) beginTrial(body []byte) error {
 }
 
 func (s *Session) runTrial(t Trial) {
-	counts := s.farEnd(s.ctx, s, t, func() { _ = s.send(msgListening, trialReady{Number: t.Number}) })
+	// The test master takes one word that this end listens, and only before the counts.
+	var saying sync.Mutex
+	said := false
+	counts := s.farEnd(s.ctx, s, t, func() {
+		saying.Lock()
+		defer saying.Unlock()
+		if !said {
+			said = true
+			_ = s.send(msgListening, trialReady{Number: t.Number})
+		}
+	})
+	saying.Lock()
+	said = true
+	saying.Unlock()
 	counts.Number = t.Number
 	// The test master may start the next trial as soon as it has these.
 	s.mu.Lock()
@@ -220,6 +247,9 @@ func (c *Client) TrialCounts(ctx context.Context, number uint32) (TrialCounts, e
 	}
 	if answer.counts.Failure != "" {
 		return TrialCounts{}, &TrialError{Failure: answer.counts.Failure}
+	}
+	if c.twoWay == nil || !answer.counts.whole(*c.twoWay) {
+		return TrialCounts{}, &TrialError{Failure: TrialFailed}
 	}
 	return answer.counts, nil
 }

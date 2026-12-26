@@ -38,7 +38,13 @@ func counting(
 	listening func(),
 ) refsession.TrialCounts {
 	listening()
-	return refsession.TrialCounts{Sent: uint64(trial.DownMbps), Received: uint64(trial.UpMbps), Overlapped: true}
+	return countsOf(trial)
+}
+
+func countsOf(trial refsession.Trial) refsession.TrialCounts {
+	return refsession.TrialCounts{
+		Sent: uint64(trial.DownMbps), Seconds: 5, Received: uint64(trial.UpMbps), Overlapped: true,
+	}
 }
 
 func TestATwoWayTestGoesThroughItsTrials(t *testing.T) {
@@ -50,14 +56,13 @@ func TestATwoWayTestGoesThroughItsTrials(t *testing.T) {
 		return counting(ctx, s, trial, listening)
 	})
 	client := open(t, r.code, twoWayRequest())
-	for _, trial := range []refsession.Trial{{1, 20, 100}, {2, 10, 100}, {5, 10, 50}} {
+	for _, trial := range []refsession.Trial{{1, 20, 100}, {2, 10, 100}, {5, 10, 50}, {math.MaxUint32, 1, 1}} {
 		if err := client.StartTrial(t.Context(), trial); err != nil {
 			t.Fatal(err)
 		}
 		got, err := client.TrialCounts(t.Context(), trial.Number)
-		want := refsession.TrialCounts{
-			Number: trial.Number, Sent: uint64(trial.DownMbps), Received: uint64(trial.UpMbps), Overlapped: true,
-		}
+		want := countsOf(trial)
+		want.Number = trial.Number
 		if err != nil || got != want {
 			t.Errorf("trial %d: %+v, %v, want %+v", trial.Number, got, err, want)
 		}
@@ -76,8 +81,10 @@ func TestTheReflectorEnforcesItsLimitsBothWays(t *testing.T) {
 	}{
 		"up above the limit":   {func(q *refsession.Request) { q.TwoWay.UpMbps = 1001 }, refsession.ReasonRate, 1000},
 		"down above the limit": {func(q *refsession.Request) { q.RateMbps = 1001 }, refsession.ReasonRate, 1000},
-		"nothing up":           {func(q *refsession.Request) { q.TwoWay.UpMbps = 0 }, refsession.ReasonRequest, 0},
-		"nothing down":         {func(q *refsession.Request) { q.RateMbps = 0 }, refsession.ReasonRequest, 0},
+		"nothing up":           {func(q *refsession.Request) { q.TwoWay.UpMbps = 0 }, refsession.ReasonRateLow, 0.001},
+		"next to nothing up":   {func(q *refsession.Request) { q.TwoWay.UpMbps = 5e-324 }, refsession.ReasonRateLow, 0.001},
+		"next to nothing down": {func(q *refsession.Request) { q.RateMbps = 5e-324 }, refsession.ReasonRateLow, 0.001},
+		"nothing down":         {func(q *refsession.Request) { q.RateMbps = 0 }, refsession.ReasonRateLow, 0.001},
 		"no room for the mark": {func(q *refsession.Request) { q.TwoWay.FrameSize = 69 }, refsession.ReasonRequest, 0},
 		"a frame too long":     {func(q *refsession.Request) { q.TwoWay.FrameSize = 9217 }, refsession.ReasonRequest, 0},
 		"no time":              {func(q *refsession.Request) { q.TwoWay.Seconds = 0 }, refsession.ReasonRequest, 0},
@@ -110,6 +117,10 @@ func TestTheReflectorEnforcesItsLimitsBothWays(t *testing.T) {
 func TestAReflectorWithoutAFarEndRefusesTheTest(t *testing.T) {
 	r := startReflector(t, generous())
 	_, err := refsession.Open(t.Context(), r.code, twoWayRequest())
+	if !errors.Is(err, refsession.ErrSendsNothing) || r.Current() != nil {
+		t.Errorf("Open = %v, want that the reflector has to be updated, and no session", err)
+	}
+	_, err = refsession.TryForTest(t.Context(), r.code, twoWayRequest()) // One that did not ask first
 	refusedFor(t, err, refsession.ReasonRequest)
 	if state, checkErr := ask(t, r.code); checkErr != nil || state.SendsToo {
 		t.Errorf("a check says %+v, %v, want that the reflector sends nothing", state, checkErr)
@@ -122,10 +133,15 @@ func TestATrialTheSessionDidNotAgreeToEndsIt(t *testing.T) {
 	for name, tc := range map[string]struct {
 		before, trial refsession.Trial
 	}{
-		"up too fast":       {trial: refsession.Trial{Number: 1, UpMbps: 20.1, DownMbps: 100}},
-		"down too fast":     {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 100.1}},
-		"nothing up":        {trial: refsession.Trial{Number: 1, DownMbps: 100}},
-		"less than nothing": {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: -1}},
+		"up too fast":          {trial: refsession.Trial{Number: 1, UpMbps: 20.1, DownMbps: 100}},
+		"down too fast":        {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 100.1}},
+		"nothing up":           {trial: refsession.Trial{Number: 1, DownMbps: 100}},
+		"less than nothing":    {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: -1}},
+		"next to nothing up":   {trial: refsession.Trial{Number: 1, UpMbps: 5e-324, DownMbps: 100}},
+		"next to nothing down": {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 5e-324}},
+		"after the last number": {
+			refsession.Trial{Number: math.MaxUint32, UpMbps: 1, DownMbps: 1}, refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1},
+		},
 		"no number":         {trial: refsession.Trial{UpMbps: 20, DownMbps: 100}},
 		"a number again":    {refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1}, refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1}},
 		"an earlier number": {refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1}, refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}},
@@ -271,6 +287,73 @@ func TestAReflectorSaysWhyItHasNoCounts(t *testing.T) {
 				t.Errorf("got %v, want %q", err, tc.says)
 			}
 		})
+	}
+}
+
+// Counts that cannot be of the whole trial would pass for loss, or for none.
+func TestCountsOfNoWholeTrialAreNoResult(t *testing.T) {
+	for name, counts := range map[string]refsession.TrialCounts{
+		"only a number":     {},
+		"no time":           {Sent: 100, Received: 100},
+		"nothing was due":   {Seconds: 5, Received: 100},
+		"cut short":         {Sent: 100, Seconds: 4.9, Received: 100},
+		"far too long":      {Sent: 100, Seconds: 6.1, Received: 100},
+		"of less than none": {Sent: 100, Seconds: -5, Received: 100},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answers := []refsession.TrialCounts{counts, {NotSent: 1, Seconds: 5.01}}
+			r := startFarEnd(t, func(
+				_ context.Context, _ *refsession.Session, trial refsession.Trial, listening func(),
+			) refsession.TrialCounts {
+				listening()
+				return answers[trial.Number-1]
+			})
+			client := open(t, r.code, twoWayRequest())
+			if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := client.TrialCounts(t.Context(), 1)
+			var failed *refsession.TrialError
+			if !errors.As(err, &failed) || got != (refsession.TrialCounts{}) {
+				t.Errorf("TrialCounts = %+v, %v, want no counts", got, err)
+			}
+			// The trial is over all the same, and the session goes on to the next.
+			if err = client.StartTrial(t.Context(), refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = client.TrialCounts(t.Context(), 2); err != nil {
+				t.Errorf("a whole trial that sent nothing of what was due: %v", err)
+			}
+		})
+	}
+}
+
+// Only the first word that the far end listens is passed on, and none after its trial: the
+// test master would take it for the next trial's.
+func TestTheFarEndListensOnce(t *testing.T) {
+	var late func()
+	r := startFarEnd(t, func(
+		ctx context.Context, s *refsession.Session, trial refsession.Trial, listening func(),
+	) refsession.TrialCounts {
+		if trial.Number == 1 {
+			late = listening
+			return refsession.TrialCounts{Failure: refsession.TrialNoPort}
+		}
+		late()
+		listening()
+		return counting(ctx, s, trial, listening)
+	})
+	client := open(t, r.code, twoWayRequest())
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err == nil {
+		t.Fatal("a trial without its port was started")
+	}
+	for number := uint32(2); number <= 3; number++ {
+		if err := client.StartTrial(t.Context(), refsession.Trial{Number: number, UpMbps: 1, DownMbps: 1}); err != nil {
+			t.Fatalf("trial %d: %v", number, err)
+		}
+		if _, err := client.TrialCounts(t.Context(), number); err != nil {
+			t.Fatalf("trial %d: %v", number, err)
+		}
 	}
 }
 
