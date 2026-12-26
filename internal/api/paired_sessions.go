@@ -3,6 +3,7 @@
 package api
 
 import (
+	"math"
 	"net"
 	"sync"
 	"time"
@@ -93,23 +94,29 @@ func (p *pairedSessions) watch(session *refsession.Session, count func() bool) {
 }
 
 // allowance is how many bytes a session may still be sent: what its rate comes to, and one
-// second more, since a rate has no meaning over an instant. A pause saves up no more than that
-// second.
+// second more, since a rate has no meaning over an instant.
 type allowance struct {
 	perSecond, left float64
-	sent            uint64
-	at              time.Time
+	// saves is the most that a pause can save up.
+	saves float64
+	sent  uint64
+	at    time.Time
 }
 
 func newAllowance(session *refsession.Session) *allowance {
 	const bytesPerMegabit = 1e6 / bitsPerByte
 	perSecond := session.Request.RateMbps * bytesPerMegabit
-	return &allowance{perSecond: perSecond, left: perSecond, at: session.Started}
+	saves := perSecond
+	if session.Request.Test == refsession.TestBroadcast {
+		// The reflector answers what arrives, and the path may hold that up and let it go at once.
+		saves = math.Inf(1)
+	}
+	return &allowance{perSecond: perSecond, left: perSecond, saves: saves, at: session.Started}
 }
 
 // covers is whether all of sent, the session's bytes by now, was allowed.
 func (a *allowance) covers(sent uint64, now time.Time) bool {
-	a.left = min(a.left, a.perSecond) + a.perSecond*now.Sub(a.at).Seconds() - float64(sent-a.sent)
+	a.left = min(a.left, a.saves) + a.perSecond*now.Sub(a.at).Seconds() - float64(sent-a.sent)
 	a.sent, a.at = sent, now
 	return a.left >= 0
 }

@@ -241,30 +241,37 @@ func TestAReflectorThatSendsTooMuchEndsTheSession(t *testing.T) {
 	}
 }
 
-func TestAPauseSavesUpOneSecondOfARate(t *testing.T) {
+// A reflector that paces itself has no reason to catch up after a pause. The answers to
+// broadcast frames come when the frames do, and the path can hold those up.
+func TestWhatAPauseSavesUp(t *testing.T) {
 	const second = 1_000_000 // bytes, at 8 Mbps
 	began := time.Now()
 	for name, tc := range map[string]struct {
-		looks []uint64 // the bytes sent by the end of each second
-		ends  int      // the look that finds too many, or -1
+		looks          []uint64 // the bytes sent by the end of each second
+		tcp, broadcast int      // the look that finds too many, or -1
 	}{
-		"at the rate":             {[]uint64{second, 2 * second, 3 * second, 4 * second}, -1},
-		"a second's worth more":   {[]uint64{2 * second, 3 * second, 4 * second}, -1},
-		"more than that":          {[]uint64{2*second + 1}, 0},
-		"a little more each time": {[]uint64{1_400_000, 2_800_000, 4_200_000}, 2},
-		"at once after a pause":   {[]uint64{0, 0, 0, 0, 2 * second}, -1},
-		"too much after a pause":  {[]uint64{0, 0, 0, 0, 2*second + 1}, 4},
+		"at the rate":             {[]uint64{second, 2 * second, 3 * second, 4 * second}, -1, -1},
+		"a second's worth more":   {[]uint64{2 * second, 3 * second, 4 * second}, -1, -1},
+		"more than that":          {[]uint64{2*second + 1}, 0, 0},
+		"a little more each time": {[]uint64{1_400_000, 2_800_000, 4_200_000}, 2, 2},
+		"two seconds' at once":    {[]uint64{0, 0, 0, 2 * second}, -1, -1},
+		"three seconds' at once":  {[]uint64{0, 0, 0, 3 * second}, 3, -1},
+		"more than the session's": {[]uint64{0, 0, 0, 5*second + 1}, 3, 3},
 	} {
-		a := newAllowance(&refsession.Session{Started: began, Request: refsession.Request{RateMbps: 8}})
-		ended := -1
-		for i, sent := range tc.looks {
-			if !a.covers(sent, began.Add(time.Duration(i+1)*time.Second)) {
-				ended = i
-				break
+		for test, want := range map[refsession.Test]int{
+			refsession.TestTCP: tc.tcp, refsession.TestBroadcast: tc.broadcast,
+		} {
+			a := newAllowance(&refsession.Session{Started: began, Request: refsession.Request{Test: test, RateMbps: 8}})
+			ended := -1
+			for i, sent := range tc.looks {
+				if !a.covers(sent, began.Add(time.Duration(i+1)*time.Second)) {
+					ended = i
+					break
+				}
 			}
-		}
-		if ended != tc.ends {
-			t.Errorf("%s: ended at look %d, want %d", name, ended, tc.ends)
+			if ended != want {
+				t.Errorf("%s, %s: ended at look %d, want %d", test, name, ended, want)
+			}
 		}
 	}
 }

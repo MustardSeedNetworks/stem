@@ -31,7 +31,7 @@ func (logless) Forbidden(netip.Addr)                                {}
 // session is a paired session over loopback, served by Serve.
 func session(t *testing.T, streams int, rateMbps float64) *refsession.Client {
 	t.Helper()
-	return sessionThrough(t, streams, rateMbps, func(address string) string { return address })
+	return sessionThrough(t, streams, rateMbps, directly)
 }
 
 // sessionThrough is session with the test master sent to where via says.
@@ -114,19 +114,56 @@ func TestARunMeasuresBothDirections(t *testing.T) {
 	}
 }
 
+// after is what the reflector had counted when the session of client ended.
+func (c counted) after(t *testing.T, client *refsession.Client) uint64 {
+	t.Helper()
+	_ = client.Close()
+	select {
+	case sent := <-c.sent:
+		return sent
+	case <-time.After(settleFor):
+		t.Fatal("the session did not end")
+		return 0
+	}
+}
+
+func directly(address string) string { return address }
+
 // The session is held to its rate by what the reflector counts, so that has to be all of it.
 func TestTheReflectorCountsWhatItSends(t *testing.T) {
 	const streams, rate = 2, 80
 	seen := counted{sent: make(chan uint64, 1)}
-	client := sessionSeen(t, seen, streams, rate, func(address string) string { return address })
-	result, err := Run(t.Context(), client, Config{BottleneckMbps: rate, Streams: streams, Seconds: 1})
+	client := sessionSeen(t, seen, streams, rate, directly)
+	moved, err := together(t.Context(), client, Config{Streams: streams, Seconds: 1}, modeDown, download)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = client.Close()
-	const secondsWorth = rate * bitsPerMegabit / bitsPerByte
-	near(t, "bytes counted", float64(<-seen.sent), secondsWorth, secondsWorth*0.4)
-	near(t, "goodput from the reflector", result.Downstream.GoodputMbps, rate, rate*0.4)
+	arrived := uint64(0)
+	for _, transfer := range moved {
+		arrived += transfer.received.Bytes
+	}
+	if got := seen.after(t, client); got != arrived || arrived == 0 {
+		t.Errorf("the reflector counted %d bytes, and %d arrived", got, arrived)
+	}
+}
+
+// A piece that waits for its time has not been sent.
+func TestAPieceThatIsNotDueIsNotCounted(t *testing.T) {
+	const rate = 0.01 // The first piece is due after most of a minute.
+	seen := counted{sent: make(chan uint64, 1)}
+	client := sessionSeen(t, seen, 1, rate, directly)
+	conn, err := open(t.Context(), client, modeDown, Config{Seconds: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if err = conn.begin(settleFor); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := seen.after(t, client); got != 0 {
+		t.Errorf("%d bytes were counted before they were sent", got)
+	}
 }
 
 func TestAWindowTheSystemDoesNotAllowIsNotUsedQuietly(t *testing.T) {

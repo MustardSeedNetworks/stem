@@ -207,10 +207,12 @@ from one SipHash-2-4, cut to five bytes, which is the room there is in the short
 frame. One forgery in 2^40 has the right tag. Somebody who sends forgeries at 10 Gbps
 for a whole minute has a chance of about 0.1 % that one frame of the session counts.
 
-The daemon watches the bytes sent and ends the session when they pass its agreed
-rate. The time limit is also in the worker's and the XDP program's own
-configuration, so answers end by themselves. If the daemon cannot turn them off when
-the session ends, it stops the reflector.
+The daemon watches the bytes sent and ends the session when they pass its agreed rate. For
+broadcast answers that is the rate over the whole session: they follow what arrives, and the
+path may hold frames up and let them go at once. Where the reflector paces its own sending,
+a pause saves up one second's worth and no more. The time limit is also in the worker's and
+the XDP program's own configuration, so answers end by themselves. If the daemon cannot turn
+them off when the session ends, it stops the reflector.
 
 ### What is recorded
 
