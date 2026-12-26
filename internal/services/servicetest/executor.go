@@ -257,7 +257,7 @@ func (e *Executor) buildY1564Service(cfg *modtypes.TestConfig) *dataplane.Y1564S
 		service.FrameSize = cfg.FrameSize
 	}
 	service.Emix = cfg.FrameMix
-	service.SLA.CIRMbps = cfg.DefaultMbps(defaultCIRMbps, wireShare(cfg, service.FrameSize))
+	service.SLA.CIRMbps = DefaultCIR(cfg)
 
 	// Extract SLA and service parameters from config.
 	e.extractY1564Params(cfg, service)
@@ -274,7 +274,7 @@ func (e *Executor) buildMEFConfig(cfg *modtypes.TestConfig) *dataplane.MEFConfig
 		CIRMbps: modtypes.GetFloat64Param(
 			cfg.Params,
 			"cir",
-			cfg.DefaultMbps(defaultCIRMbps, wireShare(cfg, cfg.FrameSize)),
+			DefaultCIR(cfg),
 		),
 		MFDThresholdUs: microsecondsPerMillisecond * modtypes.GetFloat64Param(
 			cfg.Params,

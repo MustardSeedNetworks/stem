@@ -29,7 +29,7 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req TestStartRequest
-	if !decodeJSONStrict(w, r, &req, maxRequestBodySize) {
+	if !decodeTests(w, r, &req) {
 		return
 	}
 	if s.updateWaits() {
@@ -200,7 +200,11 @@ func (s *Server) checkRun(req TestStartRequest, steps []RunPlanStep) (string, li
 			return "", link, err
 		}
 	}
-	return iface, link, checkLoads(steps, iface, link)
+	if err = checkLoads(steps, iface, link); err != nil {
+		return "", link, err
+	}
+	settleRates(steps, iface, link)
+	return iface, link, nil
 }
 
 // checkSteps returns the first step that is not licensed or carries settings
@@ -222,7 +226,6 @@ func (s *Server) checkSteps(steps []RunPlanStep) error {
 			).WithField("frameSize")
 		}
 		if settingErr := cmp.Or(
-			validateFrameLossStep(step),
 			validateTestSettings(step),
 			validateTaggedSizes(step),
 		); settingErr != nil {

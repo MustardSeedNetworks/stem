@@ -116,6 +116,7 @@ jobs:
           - 'docs/openapi-source.yaml'
           - 'docs/openapi.yaml'
           - 'docs/schemas/**'
+          - 'internal/services/modtypes/setting_limits.json'
           - 'internal/services/modtypes/test_settings.json'
           # Compiled into the program, or read by its tests.
           - 'internal/i18n/locales/**'
@@ -131,6 +132,7 @@ jobs:
           - 'ui/**'
           # The UI imports these from the Go packages that share them.
           - 'internal/i18n/locales/**'
+          - 'internal/services/modtypes/setting_limits.json'
           - 'internal/services/modtypes/test_settings.json'
           - 'docs/schemas/api/reflector-config.schema.json'
           - 'internal/i18n/testdata/stored_reasons.json'

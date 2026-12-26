@@ -69,7 +69,7 @@ func mefConfigParameters() []Parameter {
 			Setting:    SettingY1564CIR,
 			Flag:       FlagCIR,
 			Type:       "float (Mbps)",
-			Default:    "0",
+			Default:    "100",
 			Required:   true,
 			TechDesc:   TermCIRFull,
 			LaymanDesc: "Guaranteed bandwidth",

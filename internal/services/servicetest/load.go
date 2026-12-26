@@ -47,6 +47,12 @@ func wireShare(cfg *modtypes.TestConfig, frameSize uint32) float64 {
 	return (mean + modtypes.WireOverheadBytes) / mean
 }
 
+// DefaultCIR is the CIR of a test that names none: less than usual where the link
+// carries less.
+func DefaultCIR(cfg *modtypes.TestConfig) float64 {
+	return cfg.DefaultMbps(defaultCIRMbps, wireShare(cfg, cfg.FrameSize))
+}
+
 // highestRateMbps is the most a test offers, as an information rate: the policing
 // test's rate (Y.1564 clause 8, C.2) is the highest.
 func highestRateMbps(testType string, cir, eir float64, policing bool) float64 {

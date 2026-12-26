@@ -115,6 +115,14 @@
     "message": "The broadcast test allows a warm-up of at most {{limit, number(useGrouping: false)}} s.",
     "hint": "Shorten the warm-up. It comes before every trial, and all trials must fit into one hour."
   },
+  "setting_outside": {
+    "message": "The setting {{setting}} must be from {{lowest, number(useGrouping: false)}} to {{highest, number(useGrouping: false)}}{{unit}}.",
+    "hint": "Choose a value in that range. To use the default, leave the setting out."
+  },
+  "setting_not_whole": {
+    "message": "The setting {{setting}} must be a whole number from {{lowest, number(useGrouping: false)}} to {{highest, number(useGrouping: false)}}{{unit}}.",
+    "hint": "Choose a value in that range. To use the default, leave the setting out."
+  },
   "refused_streams": {
     "message": "This test uses more streams than the {{limit, number(useGrouping: false)}} the reflector allows.",
     "hint": "Choose fewer streams."

@@ -71,6 +71,7 @@ VITEST = ["node", "--disable-warning=DEP0205", "./node_modules/vitest/vitest.mjs
 UI_INPUTS = (
     "ui/src/*",
     "internal/i18n/locales/*",
+    "internal/services/modtypes/setting_limits.json",
     "internal/services/modtypes/test_settings.json",
 )
 

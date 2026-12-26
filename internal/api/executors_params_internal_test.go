@@ -48,7 +48,7 @@ func TestConvertToModuleConfigUsesExecutorParameterNames(t *testing.T) {
 			name:     "path check",
 			testType: "pathcheck_throughput",
 			config: &TestConfig{PathCheck: &PathCheckTestConfig{
-				TargetRateMbps: 900, MinRTTMs: 2, MaxRTTMs: 40, RWNDSize: 65535,
+				TargetRateMbps: new(900.0), MinRTTMs: 2, MaxRTTMs: 40, RWNDSize: 65535,
 				Duration: 13, ParallelStreams: 3, MSS: 1460,
 			}},
 			want: map[string]any{

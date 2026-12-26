@@ -403,3 +403,35 @@ func TestRunPrivilegedFitsThePlatform(t *testing.T) {
 		}
 	}
 }
+
+// A 0 has to be refused here: in the request it would be a setting left out.
+func TestANumberOutsideItsRangeIsRefused(t *testing.T) {
+	for name, values := range map[string][2]string{
+		"resolution":    {"0.01", "0"},
+		"max-loss":      {"0", "100.1"},
+		"warmup":        {"600", "601"},
+		"trials":        {"1", "0"},
+		"cir":           {"1", "0"},
+		"eir":           {"0", "-1"},
+		"fd-threshold":  {"0.001", "0"},
+		"fdv-threshold": {"60000", "60001"},
+		"flr-threshold": {"0", "101"},
+	} {
+		if _, err := parseTestFlags([]string{"--" + name, values[0]}); err != nil {
+			t.Errorf("--%s %s: %v", name, values[0], err)
+		}
+		_, err := parseTestFlags([]string{"--" + name, values[1]})
+		if err == nil || !strings.Contains(err.Error(), "--"+name+" must be") {
+			t.Errorf("--%s %s: error = %v", name, values[1], err)
+		}
+	}
+}
+
+// One duration is for both parts of a service test, and only the long part takes hours.
+func TestALongServiceTestKeepsItsStepsInRange(t *testing.T) {
+	for testType, want := range map[string]uint32{"y1564": 300, "mef": 300, "y1564_config": 900} {
+		if got := stepConfig(&testCmdFlags{}, testType, nil, 900).Y1564.ConfigStepDuration; got != want {
+			t.Errorf("%s: a step takes %d s, want %d", testType, got, want)
+		}
+	}
+}

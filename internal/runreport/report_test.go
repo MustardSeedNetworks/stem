@@ -465,6 +465,19 @@ func TestTheReportSaysWhoGaveTheLinkSpeed(t *testing.T) {
 	}
 }
 
+// A slow link lowers a rate that nobody chose. The run's record holds it, and so does its report.
+func TestTheReportGivesTheRateThatRan(t *testing.T) {
+	t.Parallel()
+	config := y1564(0)
+	config.Y1564.CIR = 9.86
+	stored := record(t, measured{
+		testType: "y1564_config", config: config, criteria: y1564Criteria(), sizes: []sized{size(1518, y1564Missing())},
+	})
+	if text := written(build(t, stored, runreport.English)); !strings.Contains(text, "CIR: 9.86 Mbit/s") {
+		t.Errorf("the report does not name 9.86 Mbit/s:\n%s", text)
+	}
+}
+
 // Only the paired reflector says how fast its link is.
 func TestTheReportSaysWhenTheFarEndWasNotChecked(t *testing.T) {
 	t.Parallel()

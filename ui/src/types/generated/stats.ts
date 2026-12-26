@@ -59,14 +59,14 @@ export interface RFC2544TestConfig {
   vlanPriority?: number;
   vlanSource?: string;
   dscp?: number;
-  duration: number;
+  duration?: number;
   frameSizes?: number[];
   imix?: FrameMixEntry[];
-  resolution: number;
+  resolution?: number;
   maxLoss: number;
   warmup: number;
-  trials: number;
-  stepSize: number;
+  trials?: number;
+  stepSize?: number;
 }
 export interface FrameMixEntry {
   size: number;
@@ -78,7 +78,7 @@ export interface RFC2889TestConfig {
   vlanSource?: string;
   dscp?: number;
   frameSize: number;
-  duration: number;
+  duration?: number;
   warmup: number;
   acceptableLoss: number;
 }
@@ -87,18 +87,18 @@ export interface PathCheckTestConfig {
   vlanPriority?: number;
   vlanSource?: string;
   dscp?: number;
-  targetRateMbps: number;
+  targetRateMbps?: number;
   minRTTMs: number;
-  maxRTTMs: number;
-  rwndSize: number;
-  duration: number;
-  parallelStreams: number;
-  mss: number;
+  maxRTTMs?: number;
+  rwndSize?: number;
+  duration?: number;
+  parallelStreams?: number;
+  mss?: number;
 }
 export interface RFC6349TestConfig {
   bottleneckMbps: number;
-  streams: number;
-  duration: number;
+  streams?: number;
+  duration?: number;
   windowBytes: number;
   maxTransferTimeRatio: number;
   minEfficiencyPct: number;
@@ -109,18 +109,18 @@ export interface Y1564TestConfig {
   vlanPriority?: number;
   vlanSource?: string;
   dscp?: number;
-  cir: number;
+  cir?: number;
   eir?: number;
   policing?: boolean;
   cbs?: number;
   ebs?: number;
   frameSizes?: number[];
   emix?: FrameMixEntry[];
-  configStepDuration: number;
-  perfTestDuration: number;
+  configStepDuration?: number;
+  perfTestDuration?: number;
   flrThreshold: number;
-  fdThreshold: number;
-  fdvThreshold: number;
+  fdThreshold?: number;
+  fdvThreshold?: number;
 }
 export interface ProbeTestConfig {
   vlanId?: number;
@@ -128,19 +128,19 @@ export interface ProbeTestConfig {
   vlanSource?: string;
   dscp?: number;
   frameSize: number;
-  count: number;
-  intervalMs: number;
+  count?: number;
+  intervalMs?: number;
 }
 export interface TSNTestConfig {
   vlanId?: number;
   vlanPriority?: number;
   vlanSource?: string;
   dscp?: number;
-  duration: number;
+  duration?: number;
   warmup: number;
   frameSize: number;
-  maxLatencyNs: number;
-  maxMeanDeviationNs: number;
+  maxLatencyNs?: number;
+  maxMeanDeviationNs?: number;
   maxLossPct: number;
 }
 export interface TrafficGenTestConfig {
@@ -149,8 +149,8 @@ export interface TrafficGenTestConfig {
   vlanSource?: string;
   dscp?: number;
   frameSize: number;
-  ratePct: number;
-  duration: number;
+  ratePct?: number;
+  duration?: number;
   warmup: number;
   streamId: number;
 }

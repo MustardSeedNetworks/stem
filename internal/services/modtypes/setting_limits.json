@@ -1,0 +1,59 @@
+{
+  "rfc2544": {
+    "duration": { "default": 60, "min": 1, "max": 3600, "whole": true, "unit": "s" },
+    "warmup": { "default": 2, "min": 0, "max": 600, "whole": true, "unit": "s" },
+    "resolution": { "default": 0.1, "min": 0.01, "max": 10, "unit": "%" },
+    "maxLoss": { "default": 0, "min": 0, "max": 100, "unit": "%" },
+    "trials": { "default": 3, "min": 1, "max": 100, "whole": true },
+    "stepSize": { "default": 10, "min": 0.1, "max": 50, "unit": "%" }
+  },
+  "rfc2889": {
+    "duration": { "default": 60, "min": 1, "max": 3600, "whole": true, "unit": "s" },
+    "warmup": { "default": 2, "min": 0, "max": 600, "whole": true, "unit": "s" },
+    "acceptableLoss": { "default": 0, "min": 0, "max": 100, "unit": "%" }
+  },
+  "rfc6349": {
+    "bottleneckMbps": { "default": 0, "min": 0, "max": 400000, "unit": "Mbps" },
+    "streams": { "default": 1, "min": 1, "max": 64, "whole": true },
+    "duration": { "default": 31, "min": 1, "max": 300, "whole": true, "unit": "s" },
+    "windowBytes": { "default": 0, "min": 4096, "max": 1073741824, "whole": true, "unit": "bytes", "zero": true },
+    "maxTransferTimeRatio": { "default": 0, "min": 1, "max": 1000, "zero": true },
+    "minEfficiencyPct": { "default": 0, "min": 0, "max": 100, "unit": "%" },
+    "maxBufferDelayPct": { "default": 0, "min": 0, "max": 100000, "unit": "%" }
+  },
+  "pathCheck": {
+    "targetRateMbps": { "min": 0, "max": 400000, "unit": "Mbps" },
+    "minRTTMs": { "default": 0, "min": 0, "max": 60000, "unit": "ms" },
+    "maxRTTMs": { "default": 100, "min": 0.001, "max": 60000, "unit": "ms" },
+    "rwndSize": { "default": 65535, "min": 1024, "max": 16777216, "whole": true, "unit": "bytes" },
+    "duration": { "default": 30, "min": 1, "max": 3600, "whole": true, "unit": "s" },
+    "parallelStreams": { "default": 1, "min": 1, "max": 64, "whole": true },
+    "mss": { "default": 1460, "min": 536, "max": 8960, "whole": true, "unit": "bytes" }
+  },
+  "y1564": {
+    "cir": { "min": 1, "max": 400000, "unit": "Mbps" },
+    "eir": { "default": 0, "min": 0, "max": 400000, "unit": "Mbps" },
+    "configStepDuration": { "default": 15, "min": 1, "max": 300, "whole": true, "unit": "s" },
+    "perfTestDuration": { "default": 900, "min": 1, "max": 86400, "whole": true, "unit": "s" },
+    "flrThreshold": { "default": 0.01, "min": 0, "max": 100, "unit": "%" },
+    "fdThreshold": { "default": 10, "min": 0.001, "max": 60000, "unit": "ms" },
+    "fdvThreshold": { "default": 5, "min": 0.001, "max": 60000, "unit": "ms" }
+  },
+  "probe": {
+    "count": { "default": 10, "min": 1, "max": 10000, "whole": true },
+    "intervalMs": { "default": 100, "min": 1, "max": 60000, "whole": true, "unit": "ms" }
+  },
+  "tsn": {
+    "duration": { "default": 60, "min": 1, "max": 3600, "whole": true, "unit": "s" },
+    "warmup": { "default": 5, "min": 0, "max": 600, "whole": true, "unit": "s" },
+    "maxLatencyNs": { "default": 1000000, "min": 1, "max": 1000000000, "whole": true, "unit": "ns" },
+    "maxMeanDeviationNs": { "default": 100000, "min": 1, "max": 1000000000, "whole": true, "unit": "ns" },
+    "maxLossPct": { "default": 0, "min": 0, "max": 100, "unit": "%" }
+  },
+  "trafficGen": {
+    "ratePct": { "default": 100, "min": 0.01, "max": 100, "unit": "%" },
+    "duration": { "default": 60, "min": 1, "max": 86400, "whole": true, "unit": "s" },
+    "warmup": { "default": 2, "min": 0, "max": 600, "whole": true, "unit": "s" },
+    "streamId": { "default": 1, "min": 0, "max": 65535, "whole": true }
+  }
+}

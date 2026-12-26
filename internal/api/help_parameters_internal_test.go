@@ -82,6 +82,8 @@ func setNonZero(t *testing.T, v reflect.Value) {
 		*p = 7
 	case *float64:
 		*p = 7.5
+	case **float64:
+		*p = new(7.5)
 	case *string:
 		*p = "x"
 	case *[]uint32:

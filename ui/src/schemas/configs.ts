@@ -1,25 +1,12 @@
 /**
- * Valibot schemas for the stem test-configuration forms.
- *
- * Each ConfigForm (RFC 2544/2889/6349, Y.1564, UDP probe, TSN, TrafficGen)
- * used to embed validation only via HTML5 min/max attributes — a
- * browser hint that's bypassed by copy-paste or programmatic input.
- * These schemas mirror the bounds the JSX already declared, plus the
- * cross-field rules that were previously impossible to express
- * cleanly.
- *
- * The default values match the existing `default<Foo>Config` exports
- * in each ConfigForm file; keeping them here means a single source of
- * truth for both shape and seed values.
- *
- * Range bounds were derived from the HTML5 min={} max={} attributes
- * already in the JSX. Where the JSX had no explicit bound, the schema
- * uses a domain-sensible cap (e.g., MEG level 0-7, PCP 0-7 per
- * IEEE 802.1Q).
+ * Valibot schemas for the test-configuration forms. The range of each number is
+ * in setting_limits.json, which the daemon checks its requests with too; here are
+ * the frame sizes and the rules between fields.
  */
 import * as v from 'valibot';
 import { frameMixError } from '../forms/frameMix';
 import { MIN_EXTENDED_FRAME_SIZE } from '../forms/frameSizes';
+import { limitedNumbers } from './settingLimits';
 
 // =============================================================================
 // Reusable field schemas
@@ -58,39 +45,9 @@ const hasSizesOrMix = (frameSizes: readonly number[], mix: unknown): boolean =>
 
 export const RFC2544ConfigSchema = v.pipe(
   v.object({
-    duration: v.pipe(
-      v.number(),
-      v.minValue(1, 'Duration must be at least 1 second'),
-      v.maxValue(3600, 'Duration must be at most 3600 seconds'),
-    ),
+    ...limitedNumbers('rfc2544'),
     frameSizes: v.array(FrameSizeSchema),
     imix: frameMixSchema(64),
-    resolution: v.pipe(
-      v.number(),
-      v.minValue(0.01, 'Resolution must be at least 0.01%'),
-      v.maxValue(10, 'Resolution must be at most 10%'),
-    ),
-    maxLoss: v.pipe(
-      v.number(),
-      v.minValue(0, 'Max loss must be 0% or more'),
-      v.maxValue(100, 'Max loss must be 100% or less'),
-    ),
-    warmup: v.pipe(
-      v.number(),
-      v.minValue(0, 'Warmup must be 0 or more seconds'),
-      v.maxValue(600, 'Warmup must be at most 600 seconds'),
-    ),
-    trials: v.pipe(
-      v.number(),
-      v.integer(),
-      v.minValue(1, 'Trials must be at least 1'),
-      v.maxValue(100, 'Trials must be at most 100'),
-    ),
-    stepSize: v.pipe(
-      v.number(),
-      v.minValue(0.1, 'Step size must be at least 0.1%'),
-      v.maxValue(50, 'Step size must be at most 50%'),
-    ),
   }),
   v.forward(
     v.check(
@@ -106,76 +63,18 @@ export const RFC2544ConfigSchema = v.pipe(
 // =============================================================================
 
 export const RFC2889ConfigSchema = v.object({
+  ...limitedNumbers('rfc2889'),
   frameSize: FrameSizeSchema,
-  duration: v.pipe(
-    v.number(),
-    v.minValue(1, 'Duration must be at least 1 second'),
-    v.maxValue(3600),
-  ),
-  warmup: v.pipe(v.number(), v.minValue(0), v.maxValue(600)),
-  acceptableLoss: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
 });
 
 // =============================================================================
 // Path checks — UDP frames the size of a TCP segment
 // =============================================================================
 
-export const RFC6349ConfigSchema = v.object({
-  bottleneckMbps: v.pipe(
-    v.number(),
-    v.minValue(0, 'The slowest link must be 0 Mbps or more'),
-    v.maxValue(400000, 'The slowest link must be at most 400,000 Mbps'),
-  ),
-  streams: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1),
-    v.maxValue(64, 'Streams must be at most 64'),
-  ),
-  duration: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(300)),
-  windowBytes: v.pipe(
-    v.number(),
-    v.integer(),
-    v.maxValue(1073741824, 'The window must be at most 1 GB'),
-    v.check((bytes) => bytes === 0 || bytes >= 4096, 'The window must be 0 or at least 4096 bytes'),
-  ),
-  maxTransferTimeRatio: v.pipe(
-    v.number(),
-    v.check((ratio) => ratio === 0 || ratio >= 1, 'The ratio must be 0 or at least 1'),
-  ),
-  minEfficiencyPct: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
-  maxBufferDelayPct: v.pipe(v.number(), v.minValue(0)),
-});
+export const RFC6349ConfigSchema = v.object(limitedNumbers('rfc6349'));
 
 export const PathCheckConfigSchema = v.pipe(
-  v.object({
-    targetRateMbps: v.pipe(
-      v.number(),
-      v.minValue(0, 'Target rate must be 0 Mbps or more'),
-      v.maxValue(100000, 'Target rate must be at most 100,000 Mbps'),
-    ),
-    minRTTMs: v.pipe(v.number(), v.minValue(0)),
-    maxRTTMs: v.pipe(v.number(), v.minValue(0.001, 'Maximum RTT must be above 0 ms')),
-    rwndSize: v.pipe(
-      v.number(),
-      v.integer(),
-      v.minValue(1024, 'RWND must be at least 1024 bytes'),
-      v.maxValue(16777216, 'RWND must be at most 16 MB'),
-    ),
-    duration: v.pipe(v.number(), v.minValue(1), v.maxValue(3600)),
-    parallelStreams: v.pipe(
-      v.number(),
-      v.integer(),
-      v.minValue(1),
-      v.maxValue(64, 'Parallel streams must be at most 64'),
-    ),
-    mss: v.pipe(
-      v.number(),
-      v.integer(),
-      v.minValue(536, 'MSS must be at least 536 bytes'),
-      v.maxValue(8960, 'MSS must be at most 8960 bytes'),
-    ),
-  }),
+  v.object(limitedNumbers('pathCheck')),
   // Forwarded onto a field, like every cross-field rule here: the resolver drops
   // an issue with no path, so the form would refuse the value and say nothing.
   v.forward(
@@ -189,20 +88,8 @@ export const PathCheckConfigSchema = v.pipe(
 // =============================================================================
 
 export const TrafficGenConfigSchema = v.object({
+  ...limitedNumbers('trafficGen'),
   frameSize: FrameSizeSchema,
-  ratePct: v.pipe(
-    v.number(),
-    v.minValue(0.01, 'Rate must be at least 0.01%'),
-    v.maxValue(100, 'Rate must be at most 100%'),
-  ),
-  duration: v.pipe(v.number(), v.minValue(1), v.maxValue(86400)),
-  warmup: v.pipe(v.number(), v.minValue(0), v.maxValue(600)),
-  streamId: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(0),
-    v.maxValue(65535, 'Stream ID must fit in 16 bits'),
-  ),
 });
 
 // =============================================================================
@@ -211,24 +98,8 @@ export const TrafficGenConfigSchema = v.object({
 
 export const TSNConfigSchema = v.pipe(
   v.object({
-    duration: v.pipe(v.number(), v.minValue(1), v.maxValue(3600)),
-    warmup: v.pipe(v.number(), v.minValue(0), v.maxValue(600)),
+    ...limitedNumbers('tsn'),
     frameSize: FrameSizeSchema,
-    maxLatencyNs: v.pipe(
-      v.number(),
-      v.minValue(0),
-      v.maxValue(1e12, 'Max latency must be ≤ 1 second (1e12 ns)'),
-    ),
-    maxMeanDeviationNs: v.pipe(
-      v.number(),
-      v.minValue(0),
-      v.maxValue(1e12, 'Max mean deviation must be ≤ 1 second (1e12 ns)'),
-    ),
-    maxLossPct: v.pipe(
-      v.number(),
-      v.minValue(0, 'Max loss must be 0% or more'),
-      v.maxValue(100, 'Max loss must be 100% or less'),
-    ),
   }),
   v.forward(
     v.check(
@@ -245,28 +116,10 @@ export const TSNConfigSchema = v.pipe(
 
 export const Y1564ConfigSchema = v.pipe(
   v.object({
-    cir: v.pipe(
-      v.number(),
-      v.minValue(1, 'CIR must be at least 1 Mbps'),
-      v.maxValue(10000, 'CIR must be at most 10,000 Mbps'),
-    ),
-    eir: v.pipe(
-      v.number(),
-      v.minValue(0, 'EIR must be 0 or more'),
-      v.maxValue(100000, 'EIR must be at most 100,000 Mbps'),
-    ),
+    ...limitedNumbers('y1564'),
     policing: v.boolean(),
     frameSizes: v.array(FrameSizeSchema),
     emix: frameMixSchema(MIN_EXTENDED_FRAME_SIZE),
-    configStepDuration: v.pipe(v.number(), v.minValue(1), v.maxValue(300)),
-    perfTestDuration: v.pipe(
-      v.number(),
-      v.minValue(1, 'Performance test must be at least 1 second'),
-      v.maxValue(86400, 'Performance test must be at most 86,400 seconds (24h)'),
-    ),
-    flrThreshold: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
-    fdThreshold: v.pipe(v.number(), v.minValue(0)),
-    fdvThreshold: v.pipe(v.number(), v.minValue(0)),
   }),
   v.forward(
     v.check(
@@ -289,16 +142,6 @@ export const Y1564ConfigSchema = v.pipe(
 // =============================================================================
 
 export const ProbeConfigSchema = v.object({
+  ...limitedNumbers('probe'),
   frameSize: FrameSizeSchema,
-  count: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1, 'Count must be at least 1'),
-    v.maxValue(10000, 'Count must be at most 10,000'),
-  ),
-  intervalMs: v.pipe(
-    v.number(),
-    v.minValue(1, 'Interval must be at least 1 ms'),
-    v.maxValue(60000, 'Interval must be at most 60 s'),
-  ),
 });

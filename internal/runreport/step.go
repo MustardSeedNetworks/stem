@@ -495,7 +495,7 @@ func (s setting) value(t *texts, config map[string]map[string]any) (string, bool
 	}
 	value, ok := block[s.name].(float64)
 	if !ok {
-		return "", false
+		return t.say(defaultSetting), s.zero != ""
 	}
 	if value == 0 && s.zero != "" {
 		return t.say(s.zero), true

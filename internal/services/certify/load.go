@@ -3,6 +3,7 @@
 package certify
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -34,6 +35,16 @@ func segmentWireShare(mss, tagBytes uint32) float64 {
 	// Ethernet, IPv4 and TCP headers without options, and the FCS.
 	const headers = 18 + 40
 	return (float64(mss) + headers + float64(tagBytes) + modtypes.WireOverheadBytes) / float64(mss)
+}
+
+func segmentSize(cfg *modtypes.TestConfig) uint32 {
+	return cmp.Or(modtypes.GetUint32Param(cfg.Params, "mss", 0), defaultPathCheckMSS)
+}
+
+// DefaultTargetRate is the target of a path check that names none: less than usual
+// where the link carries less.
+func DefaultTargetRate(cfg *modtypes.TestConfig) float64 {
+	return cfg.DefaultMbps(defaultPathCheckTargetRate, segmentWireShare(segmentSize(cfg), cfg.VLAN.Bytes()))
 }
 
 // PathCheckFrameSize is the size of the frames that a path check sends.

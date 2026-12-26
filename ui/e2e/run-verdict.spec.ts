@@ -97,7 +97,8 @@ test.describe('a run is judged by its criteria', () => {
     test.setTimeout(120_000);
     const service = ['-t', 'y1564_config', '--cir', '1', '--duration', '1', '--frame-sizes', '128'];
 
-    const missed = await stemTest(...service, '--fd-threshold', '0.000001');
+    // The least limit there is. No frame goes through two programs and back in 1 µs.
+    const missed = await stemTest(...service, '--fd-threshold', '0.001');
     expect(missed.result.verdict).toBe('fail');
     expect(missed.result.steps?.[0]?.status).toBe('failed');
     expect(missed.exitCode).toBe(1);
