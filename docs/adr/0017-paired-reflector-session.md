@@ -249,7 +249,9 @@ says so when nothing arrives there.
 A reflector that cannot send refuses the request, and says in a check whether it can. The
 test master asks first, and tells its user to update a reflector that cannot. It takes counts
 only of a whole trial: without a frame sent or due, or over another time than the trial's,
-they are no result.
+they are no result. The counts say how many frames the reflector's own computer dropped, or
+that it cannot tell. Counts that leave this out are refused: its loss would pass for the
+network's.
 
 ### What is recorded
 

@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,7 +78,7 @@ func TestLongCountsFit(t *testing.T) {
 	const most = 1<<64 - 1
 	body, err := json.Marshal(TrialCounts{
 		Number: 1<<32 - 1, Failure: TrialNothingArrived, Sent: most, NotSent: most, Uneven: most,
-		Seconds: 1.0 / 3, Received: most, Duplicates: most, Foreign: most, Dropped: most, Overlapped: true,
+		Seconds: 1.0 / 3, Received: most, Duplicates: most, Foreign: most, Dropped: new(uint64(most)), Overlapped: true,
 	})
 	if err != nil || len(body) > maxBodySize {
 		t.Errorf("%d bytes (%v), the limit is %d", len(body), err, maxBodySize)
@@ -86,7 +88,7 @@ func TestLongCountsFit(t *testing.T) {
 // The test master takes no answer that it cannot read, and keeps no more than a trial has.
 func TestAnswersNobodyWaitsForAreNotKept(t *testing.T) {
 	c := Client{trials: make(chan trialAnswer, trialAnswers)}
-	if c.takeTrialAnswer(msgCounted, []byte(`{"sent":-1}`)) {
+	if c.takeTrialAnswer(msgCounted, []byte(`{"sent":-1,"dropped":0}`)) {
 		t.Error("counts below zero were taken")
 	}
 	for range trialAnswers {
@@ -94,8 +96,32 @@ func TestAnswersNobodyWaitsForAreNotKept(t *testing.T) {
 			t.Fatal("an answer was not taken")
 		}
 	}
-	if c.takeTrialAnswer(msgCounted, []byte(`{"number":1}`)) {
+	if c.takeTrialAnswer(msgCounted, []byte(`{"number":1,"dropped":0}`)) {
 		t.Error("one answer more than a trial has was taken")
+	}
+}
+
+// A reflector that cannot say what it dropped itself says so. One that says nothing about it
+// is not believed: its loss would pass for the network's.
+func TestOwnDropsAreKnownOrSaidNotToBe(t *testing.T) {
+	for body, want := range map[string]*uint64{
+		`{"number":1,"dropped":3}`:    new(uint64(3)),
+		`{"number":1,"dropped":0}`:    new(uint64(0)),
+		`{"number":1,"dropped":null}`: nil,
+	} {
+		got, err := readTrialAnswer(msgCounted, []byte(body))
+		if err != nil || got.counts.Number != 1 || !reflect.DeepEqual(got.counts.Dropped, want) {
+			t.Errorf("%s: %+v, %v", body, got.counts, err)
+		}
+	}
+	for _, body := range []string{`{"number":1}`, `{"number":1,"dropped":-1}`, `{"number":1,"dropped":"3"}`} {
+		if got, err := readTrialAnswer(msgCounted, []byte(body)); err == nil {
+			t.Errorf("%s was taken as %+v", body, got.counts)
+		}
+	}
+	unknown, err := json.Marshal(TrialCounts{Number: 1})
+	if err != nil || !strings.Contains(string(unknown), `"dropped":null`) {
+		t.Errorf("not known is sent as %s, %v", unknown, err)
 	}
 }
 

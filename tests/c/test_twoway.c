@@ -304,6 +304,12 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
     expect("foreign", c->peer_key == key ? out.foreign : out.foreign > 0,
            c->peer_key == key ? own_returned : 1);
     expect("receive drops", out.receive_drops, c->drops);
+
+    twoway_progress_t progress;
+    twoway_progress(ctx, &progress);
+    expect("bytes told", progress.bytes_sent, (own_before + own_measured + own_after) * FRAME_SIZE);
+    expect("frames heard told", progress.frames_heard >= out.frames_received + out.duplicates, 1);
+    expect("none heard", progress.frames_heard > 0, c->want_heard);
 }
 
 /* Marked as the master's, but altered on the way: where they lead, nobody or everybody is. */
@@ -364,7 +370,6 @@ static void check_way_back(rfc2544_ctx_t *ctx)
     expect("its MAC address", (uint64_t)memcmp(ctx->way.remote_mac, peer_mac, 6), 0);
     expect("its port", ctx->remote_port, PEER_PORT);
     expect("its tag", ctx->way.vlan_tag, OWN_TAG);
-    expect("AF_PACKET", ctx->config.force_packet, true);
 
     uint8_t tagged[PACKET_LEN + VLAN_HDR_LEN];
     memcpy(tagged + VLAN_HDR_LEN, frame, sizeof(frame));
@@ -399,6 +404,25 @@ static void check_low_rate(rfc2544_ctx_t *ctx)
     expect("frames before", own_before, 1);
     expect("frames measured", own_measured, 1);
     expect("frames after", own_after, 1);
+}
+
+/* The descriptor of a socket that may still feed a card from memory stops nothing. */
+static void check_far_end_refusals(rfc2544_ctx_t *ctx)
+{
+    twoway_far_end_t far_end = {.port = OWN_PORT, .line_rate_bps = LINE_RATE};
+    expect("a path already open", (uint64_t)-twoway_open_far_end(ctx, &far_end), EINVAL);
+    expect("no packet socket to cut", (uint64_t)-twoway_cut_off(ctx, STDERR_FILENO), ENOTSUP);
+
+    rfc2544_ctx_t *fresh = NULL;
+    expect("another context", (uint64_t)-rfc2544_init(&fresh, "lo"), 0);
+    expect("nothing to cut", (uint64_t)-twoway_cut_off(fresh, STDERR_FILENO), ENOTSUP);
+    expect("nothing to wait on", (uint64_t)-twoway_await_master(fresh, TRIAL, 50), EINVAL);
+    far_end.port = 0;
+    expect("no port", (uint64_t)-twoway_open_far_end(fresh, &far_end), EINVAL);
+    far_end.port          = OWN_PORT;
+    far_end.line_rate_bps = 0;
+    expect("no link speed", (uint64_t)-twoway_open_far_end(fresh, &far_end), EINVAL);
+    rfc2544_cleanup(fresh);
 }
 
 static void check_refusals(rfc2544_ctx_t *ctx)
@@ -443,6 +467,7 @@ int main(void)
         run(ctx, &cases[i]);
     }
     check_low_rate(ctx);
+    check_far_end_refusals(ctx);
     check_refusals(ctx);
     rfc2544_cleanup(ctx);
     if (failures == 0) {

@@ -113,6 +113,10 @@ struct rfc2544_ctx {
     /* Marks the frames of a broadcast test and their answers (stem_broadcast.h) */
     stem_broadcast_key_t broadcast_key;
 
+    /* Of the two-way trial that runs, for another thread to read (stem_twoway.h) */
+    atomic_uint_fast64_t twoway_bytes_sent;
+    atomic_uint_fast64_t twoway_frames_heard;
+
     /* State */
     _Atomic(test_state_t) state;
     atomic_bool           cancel_requested;
@@ -702,5 +706,9 @@ int  receive_frames(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *pkts
 void release_frames(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *pkts, int count);
 /* The frames this end's own socket dropped since the last call, or KERNEL_DROPS_UNKNOWN. */
 uint64_t take_kernel_drops(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx);
+
+/* Puts `instead`, which is no socket, in the place of the AF_PACKET socket's descriptor, so that
+ * every further send fails. The number is never free meanwhile, so no other file can get it. */
+int packet_cut_off(const worker_ctx_t *wctx, int instead);
 
 #endif /* RFC2544_INTERNAL_H */

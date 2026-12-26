@@ -3,6 +3,7 @@
  */
 
 #include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -166,16 +167,29 @@ static int learn_from(rfc2544_ctx_t *ctx, uint32_t number, const packet_t *pkt)
     return 1;
 }
 
-int twoway_await_master(rfc2544_ctx_t *ctx, uint32_t number, uint32_t timeout_ms)
+int twoway_open_far_end(rfc2544_ctx_t *ctx, const twoway_far_end_t *far_end)
 {
-    if (!ctx) {
+    if (!ctx || !far_end || far_end->port == 0 || far_end->line_rate_bps == 0 || ctx->platform) {
         return -EINVAL;
     }
-    /* The reflector's own XDP program stays on the port. */
+    memcpy(&ctx->way.local_ip, far_end->local_ip, sizeof(ctx->way.local_ip));
+    memcpy(&ctx->way.remote_ip, far_end->master_ip, sizeof(ctx->way.remote_ip));
+    ctx->broadcast_key       = stem_broadcast_key(far_end->key);
+    ctx->source_port         = far_end->port;
+    ctx->line_rate           = far_end->line_rate_bps;
     ctx->config.force_packet = true;
-    int ret                  = rfc2544_prepare_platform(ctx);
-    if (ret < 0) {
-        return ret;
+    snprintf(ctx->config.interface, sizeof(ctx->config.interface), "%s", ctx->interface);
+    const int ret = rfc2544_prepare_platform(ctx);
+    if (ret == 0) {
+        rfc2544_watch_link(ctx);
+    }
+    return ret;
+}
+
+int twoway_await_master(rfc2544_ctx_t *ctx, uint32_t number, uint32_t timeout_ms)
+{
+    if (!ctx || ctx->num_workers == 0) {
+        return -EINVAL;
     }
     worker_ctx_t  *wctx     = &ctx->workers[0];
     const uint64_t deadline = now_ns() + timeout_ms * NS_PER_MS;
@@ -228,7 +242,7 @@ static int tx_open(const rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway
 }
 
 /* Sends the frames that are due, numbered from id->seq; returns how many went out. */
-static uint32_t send_due(const rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_tx_t *tx,
+static uint32_t send_due(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_tx_t *tx,
                          frame_id_t id)
 {
     worker_ctx_t  *wctx = &ctx->workers[0];
@@ -242,7 +256,12 @@ static uint32_t send_due(const rfc2544_ctx_t *ctx, const twoway_trial_t *trial, 
             (packet_t){.data = slot, .len = tx->packet_size, .timestamp = tx_ns, .seq_num = id.seq};
     }
     const int sent = send_burst(ctx, wctx, tx->pacer, tx->pkts, burst);
-    return sent > 0 ? (uint32_t)sent : 0;
+    if (sent <= 0) {
+        return 0;
+    }
+    atomic_fetch_add_explicit(&ctx->twoway_bytes_sent, (uint64_t)sent * trial->frame_size,
+                              memory_order_relaxed);
+    return (uint32_t)sent;
 }
 
 /* Reads what has arrived; `phase` is the one this end is in. */
@@ -268,6 +287,7 @@ static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t pha
         if (id.trial != trial->number) {
             continue;
         }
+        atomic_fetch_add_explicit(&ctx->twoway_frames_heard, 1, memory_order_relaxed);
         if (!out->heard) {
             out->heard      = true;
             out->overlapped = phase == PHASE_WARMUP;
@@ -350,6 +370,8 @@ int twoway_run_trial(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_out
         free(seen);
         return ret;
     }
+    atomic_store(&ctx->twoway_bytes_sent, 0);
+    atomic_store(&ctx->twoway_frames_heard, 0);
     worker_ctx_t *wctx = &ctx->workers[0];
     take_kernel_drops(ctx, wctx);
     send_and_receive(ctx, trial, &tx, seen, out);
@@ -359,4 +381,18 @@ int twoway_run_trial(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_out
     tx_close(&tx);
     free(seen);
     return ctx->cancel_requested ? -ECANCELED : 0;
+}
+
+void twoway_progress(const rfc2544_ctx_t *ctx, twoway_progress_t *progress)
+{
+    progress->bytes_sent   = atomic_load_explicit(&ctx->twoway_bytes_sent, memory_order_relaxed);
+    progress->frames_heard = atomic_load_explicit(&ctx->twoway_frames_heard, memory_order_relaxed);
+}
+
+int twoway_cut_off(const rfc2544_ctx_t *ctx, int instead)
+{
+    if (ctx->num_workers == 0 || ctx->packet_path.path != STEM_PATH_AF_PACKET) {
+        return -ENOTSUP;
+    }
+    return packet_cut_off(&ctx->workers[0], instead);
 }

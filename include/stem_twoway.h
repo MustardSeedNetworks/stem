@@ -52,6 +52,21 @@ typedef struct {
     bool overlapped;
 } twoway_outcome_t;
 
+/* The far end's side of a session. The addresses are the session's own, in network order. */
+typedef struct {
+    uint8_t  key[16];
+    uint8_t  local_ip[4];
+    uint8_t  master_ip[4];
+    uint16_t port; /* The far end's, which the master sends to */
+    uint64_t line_rate_bps;
+} twoway_far_end_t;
+
+/* Readies ctx as the far end, before anything else opened its packet path: from here on the
+ * master's frames are kept for twoway_await_master. It always takes AF_PACKET. The reflector's
+ * own XDP program stays on the port, and only with a packet socket can twoway_cut_off work: the
+ * card may go on taking frames from an AF_XDP ring without a system call. */
+int twoway_open_far_end(rfc2544_ctx_t *ctx, const twoway_far_end_t *far_end);
+
 /* The far end waits for the test master's first frame of this trial and takes from it what
  * its own frames need to go back the same way: the MAC address, the VLAN tag and the UDP
  * port, which a router on the way may have changed. Frames from any address but the one
@@ -61,5 +76,20 @@ int twoway_await_master(rfc2544_ctx_t *ctx, uint32_t number, uint32_t timeout_ms
 
 /* Runs this end's half of one trial. -ECANCELED if it was stopped: there is no result. */
 int twoway_run_trial(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_outcome_t *out);
+
+/* What a trial has done so far, all its phases together. Any thread may ask while it runs. */
+typedef struct {
+    /* Of whole frames as the trial names them, with their checksum: a VLAN tag is not in the
+     * session's rates either. On the cable it takes 4 bytes more. */
+    uint64_t bytes_sent;
+    uint64_t frames_heard; /* The other end's of this trial, repeated ones too */
+} twoway_progress_t;
+
+void twoway_progress(const rfc2544_ctx_t *ctx, twoway_progress_t *progress);
+
+/* Stops a far end that does not heed rfc2544_cancel: `instead`, a descriptor that is no socket,
+ * takes the place of its packet socket's. Any thread may call it until ctx is cleaned up. The trial
+ * itself goes on to its end without sending. */
+int twoway_cut_off(const rfc2544_ctx_t *ctx, int instead);
 
 #endif /* STEM_TWOWAY_H */
