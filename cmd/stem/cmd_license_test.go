@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -74,32 +75,34 @@ func TestDisplayLicenseStatusInTrialMode(t *testing.T) {
 // stripped or damaged licence visible — the entitlements are silently Free
 // either way.
 func TestLicenseCmdWarnsOnAnUnusableFile(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root reads a 0000 file; the case cannot be built")
-	}
-	licenseHome(t)
-	emptyDataDir(t)
-	mgr, err := loadLicenseAsReader()
-	if err != nil {
-		t.Fatalf("license.Load: %v", err)
-	}
-	if result := mgr.StartTrial(); !result.Success {
-		t.Fatalf("StartTrial: %s", result.Message)
-	}
-	path := license.DefaultLicensePath()
-	if chmodErr := os.Chmod(path, 0o000); chmodErr != nil {
-		t.Fatalf("chmod: %v", chmodErr)
-	}
+	for _, tt := range []struct {
+		status string
+		mode   os.FileMode
+	}{
+		{"malformed", 0o600},
+		{"unreadable", 0},
+	} {
+		t.Run(tt.status, func(t *testing.T) {
+			if tt.mode == 0 && (os.Geteuid() == 0 || runtime.GOOS == "windows") {
+				t.Skip("file modes do not stop root or Windows from reading")
+			}
+			licenseHome(t)
+			path := license.DefaultLicensePath()
+			if err := os.WriteFile(path, []byte("not a license"), tt.mode); err != nil {
+				t.Fatal(err)
+			}
 
-	out := captureStderr(t, func() {
-		if cmdErr := licenseCmd([]string{"--status"}); cmdErr != nil {
-			t.Errorf("licenseCmd --status: %v", cmdErr)
-		}
-	})
+			out := captureStderr(t, func() {
+				if cmdErr := licenseCmd([]string{"--status"}); cmdErr != nil {
+					t.Errorf("licenseCmd --status: %v", cmdErr)
+				}
+			})
 
-	want := "Warning: license file " + path + " is unreadable"
-	if !strings.Contains(out, want) {
-		t.Errorf("status output does not warn that the licence file is unusable:\nwant %q in:\n%s", want, out)
+			want := "Warning: license file " + path + " is " + tt.status
+			if !strings.Contains(out, want) {
+				t.Errorf("status output does not warn that the licence file is unusable:\nwant %q in:\n%s", want, out)
+			}
+		})
 	}
 }
 

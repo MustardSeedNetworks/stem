@@ -64,7 +64,7 @@ func writeSelfSignedCert(t *testing.T, dir string) (string, []byte) {
 // check install-ca applies to a certificate it merely discovered.
 func privateCertDir(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "certs")
+	dir := filepath.Join(privateDir(t), "certs")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatalf("create certificate directory: %v", err)
 	}

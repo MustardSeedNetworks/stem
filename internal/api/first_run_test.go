@@ -197,51 +197,18 @@ func TestSetupTokenNeverServed(t *testing.T) {
 	dataDir := unconfiguredEnv(t)
 	s := newFirstRunServer(t)
 
-	// The setup code's directory is canonicalised, so compare against the
-	// resolved data directory (macOS's /var is a link to /private/var).
-	resolved, err := filepath.EvalSymlinks(dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tokenFile := filepath.Join(resolved, "setup", "setup-code")
+	tokenFile := filepath.Join(canonicalDataDir(t, dataDir), "setup", "setup-code")
 	info, err := os.Stat(tokenFile)
 	if err != nil {
 		t.Fatalf("a fresh install wrote no setup token file: %v", err)
 	}
-	if mode := info.Mode().Perm(); mode != 0o600 {
+	if mode := info.Mode().Perm(); mode != 0o600 && runtime.GOOS != "windows" {
 		t.Errorf("setup token file mode = %o, want 600", mode)
 	}
 	token := readSetupToken(t, s)
 
-	for range 2 {
-		w := serve(s, http.MethodGet, "/api/v1/setup/status", "")
-		if strings.Contains(w.Body.String(), token) {
-			t.Fatalf("setup status leaks the setup token: %s", w.Body.String())
-		}
-		var fields map[string]any
-		if decodeErr := json.Unmarshal(w.Body.Bytes(), &fields); decodeErr != nil {
-			t.Fatalf("decode setup status: %v", decodeErr)
-		}
-		if _, ok := fields["setupToken"]; ok {
-			t.Fatalf("setup status has a setupToken field: %s", w.Body.String())
-		}
-		if got, want := setupStatus(t, s).SetupCodeStep, securedir.ReadStep(tokenFile); !reflect.DeepEqual(got, &want) {
-			t.Errorf("setupCodeStep = %+v, want %+v", got, want)
-		}
-	}
-
-	for _, guess := range []string{"", "not-the-token"} {
-		guessBody, encodeErr := json.Marshal(setupcode.CompleteRequest{
-			Updates:  setupcode.UpdatesOff,
-			Username: setupcode.DefaultUsername, Password: firstRunPassword, Code: guess,
-		})
-		if encodeErr != nil {
-			t.Fatal(encodeErr)
-		}
-		if w := serve(s, http.MethodPost, "/api/v1/setup/complete", string(guessBody)); w.Code != http.StatusForbidden {
-			t.Fatalf("setup with token %q = %d, want 403", guess, w.Code)
-		}
-	}
+	assertStatusHidesToken(t, s, token, tokenFile)
+	assertGuessesRefused(t, s, tokenFile)
 	if !setupStatus(t, s).NeedsSetup {
 		t.Fatal("a refused setup claimed the daemon")
 	}
@@ -258,6 +225,68 @@ func TestSetupTokenNeverServed(t *testing.T) {
 		t.Fatal("setup accepted a password the policy rejects")
 	}
 	completeSetup(t, s)
+}
+
+// canonicalDataDir is dataDir as the daemon names it in the setup code's path.
+func canonicalDataDir(t *testing.T, dataDir string) string {
+	t.Helper()
+	// The directory is resolved (macOS's /var is a link to /private/var). Not on
+	// Windows, where resolving also spells out short names such as RUNNER~1.
+	if runtime.GOOS == "windows" {
+		return dataDir
+	}
+	resolved, err := filepath.EvalSymlinks(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
+}
+
+func assertStatusHidesToken(t *testing.T, s *api.Server, token, tokenFile string) {
+	t.Helper()
+	for range 2 {
+		w := serve(s, http.MethodGet, "/api/v1/setup/status", "")
+		if strings.Contains(w.Body.String(), token) {
+			t.Fatalf("setup status leaks the setup token: %s", w.Body.String())
+		}
+		var fields map[string]any
+		if decodeErr := json.Unmarshal(w.Body.Bytes(), &fields); decodeErr != nil {
+			t.Fatalf("decode setup status: %v", decodeErr)
+		}
+		if _, ok := fields["setupToken"]; ok {
+			t.Fatalf("setup status has a setupToken field: %s", w.Body.String())
+		}
+		if got, want := setupStatus(t, s).SetupCodeStep, securedir.ReadStep(tokenFile); !reflect.DeepEqual(got, &want) {
+			t.Errorf("setupCodeStep = %+v, want %+v", got, want)
+		}
+	}
+}
+
+// assertGuessesRefused: a refusal names the command that reads the file.
+func assertGuessesRefused(t *testing.T, s *api.Server, tokenFile string) {
+	t.Helper()
+	for _, guess := range []string{"", "not-the-token"} {
+		guessBody, encodeErr := json.Marshal(setupcode.CompleteRequest{
+			Updates:  setupcode.UpdatesOff,
+			Username: setupcode.DefaultUsername, Password: firstRunPassword, Code: guess,
+		})
+		if encodeErr != nil {
+			t.Fatal(encodeErr)
+		}
+		w := serve(s, http.MethodPost, "/api/v1/setup/complete", string(guessBody))
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("setup with token %q = %d, want 403", guess, w.Code)
+		}
+		var refusal struct {
+			Hint string `json:"hint"`
+		}
+		if decodeErr := json.Unmarshal(w.Body.Bytes(), &refusal); decodeErr != nil {
+			t.Fatalf("decode the refusal: %v", decodeErr)
+		}
+		if command := securedir.ReadCommand(tokenFile); !strings.Contains(refusal.Hint, command) {
+			t.Errorf("hint %q does not give this host's command %q", refusal.Hint, command)
+		}
+	}
 }
 
 // TestRecoveredPasswordSurvivesRestart: a password reset through the

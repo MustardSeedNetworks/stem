@@ -19,7 +19,7 @@ func TestInterfaceCommand(t *testing.T) {
 		t.Skip("no network interface available")
 	}
 	name := host[0]
-	store := ifapproval.Own(filepath.Join(t.TempDir(), ifapproval.FileName))
+	store := ifapproval.Own(filepath.Join(privateDir(t), ifapproval.FileName))
 
 	steps := []struct {
 		args    []string

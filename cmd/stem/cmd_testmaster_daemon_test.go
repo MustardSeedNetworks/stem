@@ -57,7 +57,7 @@ func realDaemonClient(t *testing.T, exec api.TestExecutor) (*daemonclient.Client
 
 	// The CLI's run reaches the daemon's approval gate: approve the host's
 	// interfaces, as an administrator would have.
-	interfaces := ifapproval.Own(filepath.Join(t.TempDir(), ifapproval.FileName))
+	interfaces := ifapproval.Own(filepath.Join(privateDir(t), ifapproval.FileName))
 	for _, iface := range ifaces {
 		if _, approveErr := interfaces.Approve(t.Context(), iface.Name); approveErr != nil {
 			t.Fatalf("approve %s: %v", iface.Name, approveErr)
