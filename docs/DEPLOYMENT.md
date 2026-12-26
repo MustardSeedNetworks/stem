@@ -156,7 +156,7 @@ page's air-gapped choice: the install never looks for updates (the default,
 `on`, checks and notifies). The password must pass the same policy as the setup page. A daemon
 that is already set up is refused: reset a forgotten password with recovery.
 
-On Windows, run it from an elevated (Run as administrator) PowerShell:
+On Windows, run it in PowerShell opened as administrator:
 
 ```powershell
 Stop-Service Stem
@@ -749,7 +749,7 @@ Logs are in `/usr/local/stem/logs/stem.log`, which stem writes and rotates itsel
 ### Windows Service
 
 Windows x64 installs from `stem-<version>-windows-amd64.msi`. Double-click it,
-or install it unattended from an elevated prompt:
+or install it unattended in a terminal opened as administrator:
 
 ```powershell
 msiexec /i stem-<version>-windows-amd64.msi /qn
@@ -772,8 +772,8 @@ The MSI:
 - creates a Start Menu shortcut, Stem, that runs `stem open`;
 - on an interactive fresh install, opens the setup page, code filled in, in
   the browser of the user at the console (`stem setup link --open`). A silent
-  `/qn` install opens nothing; run `stem setup link` from an elevated prompt for
-  the link.
+  `/qn` install opens nothing; run `stem setup link` in a terminal opened as
+  administrator for the link.
 
 Uninstalling it (Apps > Installed apps, or `msiexec /x`) removes the
 certificate trust, the task, the firewall rule, the service and the program,
@@ -806,7 +806,7 @@ The same data directory holds the license for the service and for
 `stem service install` also refuses to register a `stem.exe` outside
 `C:\Program Files\Stem`, because a SYSTEM service runs whatever its path names.
 
-Manage the service from an elevated prompt:
+Manage the service in a terminal opened as administrator:
 
 ```powershell
 stem service status
