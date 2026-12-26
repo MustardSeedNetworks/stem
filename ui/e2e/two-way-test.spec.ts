@@ -132,6 +132,9 @@ for (const width of [390, 1280]) {
     await expect(up.locator('div', { hasText: 'dropped itself' })).toContainText('Not known');
     const held = page.getByTestId('two-way-held').getByRole('region', { name: 'To the reflector' });
     await expect(held.locator('dd').first()).toHaveText(/^20\s*Mbps$/);
+    await expect(page.getByTestId('run-plan-result-0')).toContainText(
+      'Two-Way Throughput, Paired Reflector',
+    );
     // Every figure can be read without scrolling sideways.
     const figures = page.getByTestId('test-results').locator('dd');
     await expect(figures).toHaveCount(32);
