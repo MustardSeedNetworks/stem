@@ -1908,7 +1908,7 @@ jobs:
         timeout-minutes: 10
         uses: MustardSeedNetworks/.github/.github/actions/apt-install@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
-          packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
+          packages: clang-18 libbpf-dev libelf-dev libxdp-dev nftables zlib1g-dev
 
       - name: Build the dataplane
         run: make CC=clang-18 dataplane
