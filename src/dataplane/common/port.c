@@ -3,8 +3,8 @@
  */
 
 #include <errno.h>
-#include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <net/if.h>
@@ -12,26 +12,38 @@
 
 #include "rfc2544_internal.h"
 
-#define PORT_DIRECTORY "/sys/class/net/%s/"
+#define PORT_DIRECTORY "/sys/class/net/%.*s/"
+#define NAME_LENGTH    (IF_NAMESIZE - 1)
 
-static bool read_number(const char *port, const char *name, const char *format, void *value)
+static bool read_number(const char *port, const char *name, uint64_t *value)
 {
     char path[256];
-    snprintf(path, sizeof(path), PORT_DIRECTORY "%s", port, name);
+    snprintf(path, sizeof(path), PORT_DIRECTORY "%s", NAME_LENGTH, port, name);
     FILE *file = fopen(path, "r");
     if (!file) {
         return false;
     }
-    const bool found = fscanf(file, format, value) == 1;
+    char       line[32];
+    const bool found = fgets(line, sizeof(line), file) != NULL;
     fclose(file);
-    return found;
+    if (!found) {
+        return false;
+    }
+    char *end;
+    errno = 0;
+
+    const uint64_t number = strtoull(line, &end, 0); /* The flags are hexadecimal */
+    if (errno != 0 || end == line || *end != '\n') {
+        return false;
+    }
+    *value = number;
+    return true;
 }
 
 static void add_link(const char *port, link_counts_t *counts)
 {
-    int64_t changes;
-    if (counts->count < WATCHED_LINKS &&
-        read_number(port, "carrier_changes", "%" SCNd64, &changes)) {
+    uint64_t changes;
+    if (counts->count < WATCHED_LINKS && read_number(port, "carrier_changes", &changes)) {
         snprintf(counts->link[counts->count].name, IF_NAMESIZE, "%s", port);
         counts->link[counts->count++].changes = changes;
     }
@@ -56,11 +68,12 @@ void rfc2544_count_links(const char *port, link_counts_t *counts)
     for (uint32_t i = 0; i < ports; i++) {
         for (const struct if_nameindex *below = all; below->if_name; below++) {
             char path[256];
-            snprintf(path, sizeof(path), PORT_DIRECTORY "lower_%s", found[i], below->if_name);
+            snprintf(path, sizeof(path), PORT_DIRECTORY "lower_%s", NAME_LENGTH, found[i],
+                     below->if_name);
             if (access(path, F_OK) != 0) {
                 continue;
             }
-            snprintf(path, sizeof(path), PORT_DIRECTORY "device", below->if_name);
+            snprintf(path, sizeof(path), PORT_DIRECTORY "device", NAME_LENGTH, below->if_name);
             if (access(path, F_OK) == 0) {
                 add_link(below->if_name, counts);
             }
@@ -73,7 +86,7 @@ void rfc2544_count_links(const char *port, link_counts_t *counts)
 }
 
 /* Whether the link has changed since then, or its card is no longer there. */
-static bool link_changed(const link_counts_t *now, const char *name, int64_t then)
+static bool link_changed(const link_counts_t *now, const char *name, uint64_t then)
 {
     for (uint32_t i = 0; i < now->count; i++) {
         if (strcmp(now->link[i].name, name) == 0) {
@@ -91,8 +104,8 @@ port_state_t rfc2544_port_state(unsigned if_index, const char *port, const link_
     if (if_index != 0 && !if_indextoname(if_index, name) && errno == ENXIO) {
         return PORT_GONE;
     }
-    unsigned flags;
-    if (read_number(port, "flags", "%x", &flags) && !(flags & IFF_UP)) {
+    uint64_t flags;
+    if (read_number(port, "flags", &flags) && !(flags & IFF_UP)) {
         return PORT_OFF;
     }
     link_counts_t now;

@@ -79,8 +79,8 @@ typedef struct {
 typedef struct {
     uint32_t count;
     struct {
-        char    name[IF_NAMESIZE];
-        int64_t changes;
+        char     name[IF_NAMESIZE];
+        uint64_t changes;
     } link[WATCHED_LINKS];
 } link_counts_t;
 
