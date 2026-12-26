@@ -5,14 +5,17 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
 
 // TestDisplayLicenseStatusOnAFreshInstall: with nothing on disk the operator
@@ -105,6 +108,34 @@ func TestLicenseCmdWarnsOnAnUnusableFile(t *testing.T) {
 				t.Errorf("status output does not warn that the licence file is unusable:\nwant %q in:\n%s", want, out)
 			}
 		})
+	}
+}
+
+// TestLicenseStatusOfAKeyOfAnEarlierSigningKey: neither the warning nor the status,
+// which the page shows too, asks for the same key again.
+func TestLicenseStatusOfAKeyOfAnEarlierSigningKey(t *testing.T) {
+	licenseHome(t)
+	emptyDataDir(t)
+	earlier, path := licensetest.NewIssuer(t), license.DefaultLicensePath()
+	mgr := earlier.Manager(t, filepath.Dir(path))
+	if res := mgr.Activate(earlier.Key(t, license.TierProfessional, time.Time{})); !res.Success {
+		t.Fatalf("Activate = %+v", res)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	warning := captureStderr(t, func() {
+		status = captureStdout(t, func() {
+			if err := licenseCmd([]string{"--status"}); err != nil {
+				t.Error(err)
+			}
+		})
+	})
+	for name, out := range map[string]string{"warning": warning, "status": status} {
+		if !strings.Contains(out, "Enter a new license key.") {
+			t.Errorf("the %s:\n%s", name, out)
+		}
 	}
 }
 

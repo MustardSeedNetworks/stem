@@ -86,7 +86,7 @@
       },
       "wrong_device": {
         "message": "This license file cannot be opened on this device.",
-        "hint": "Enter the license key again."
+        "hint": "Enter your current license key."
       },
       "no_machine_id": {
         "message": "This host has no valid machine ID in /etc/machine-id, so a license cannot be used on it.",

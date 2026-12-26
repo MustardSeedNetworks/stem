@@ -130,14 +130,14 @@ describe('LicenseSection — real locale copy', () => {
       deviceHash: 'abcdef0123456789',
       features: ['reflector'],
       message: 'The license file cannot be read.',
-      hint: 'Enter your license key again.',
+      hint: 'Enter your current license key.',
     });
     renderSection();
 
     expect(await screen.findByText('Not in force')).toBeInTheDocument();
     const problem = screen.getByTestId('license-problem');
     expect(problem).toHaveTextContent('The license file cannot be read.');
-    expect(problem).toHaveTextContent('Enter your license key again.');
+    expect(problem).toHaveTextContent('Enter your current license key.');
   });
 
   it('sets the commands of a hint in the code font', async () => {
