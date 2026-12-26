@@ -553,6 +553,23 @@ func TestACheckOfAReflectorThatIsStopped(t *testing.T) {
 	}
 }
 
+// The daemon's reflector has no far end for a two-way test yet.
+func TestTheReflectorRefusesATwoWayTest(t *testing.T) {
+	s, bearer := pairingServer(t)
+	code, err := pairing.Decode(makeCode(t, s, bearer).Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code.Address = s.sessionAddr
+	_, err = refsession.Open(t.Context(), code, refsession.Request{
+		Test: refsession.TestTwoWay, Duration: time.Minute, RateMbps: 100,
+		TwoWay: &refsession.TwoWay{UpMbps: 100, FrameSize: 1518, Seconds: 5},
+	})
+	if !errors.Is(err, refsession.ErrSendsNothing) || s.refSessions.Status().Session != nil {
+		t.Errorf("err = %v, want ErrSendsNothing and no session", err)
+	}
+}
+
 // A device goes with its pairing, whether or not its reflector can be reached. If
 // the secret cannot be deleted, the device stays, so that it can be tried again.
 func TestRemovingADeviceDeletesItsSecret(t *testing.T) {
