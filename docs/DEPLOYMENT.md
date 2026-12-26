@@ -631,6 +631,9 @@ stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
 the new version, and one you stopped, disabled or masked stays so. The update units you
 disabled stay disabled too. After you remove Stem, the next install starts them all again.
+An update that you start with `sudo stem update` or in Settings starts a stopped service,
+and so does finishing one that was cut off. To keep the service down, use
+`sudo systemctl mask stem`.
 
 The `.deb` and `.rpm` install their own hardened unit at
 `/usr/lib/systemd/system/stem.service`; a file at the path below overrides it,
@@ -932,9 +935,11 @@ works either way.
 **After a power failure.** An update that lost power is finished, or undone, a few
 minutes after the host starts again, whatever the update mode is. A trigger of its
 own runs `stem update --settle`: `stem-update-boot.timer` on Linux, two minutes
-after a boot, and `com.stem.update-boot` on macOS. It installs no other release and
-uses no network. Until then Stem may not start, and says so in its log. To do it
-at once, run `sudo stem update`.
+after a boot and every five minutes from then on, and `com.stem.update-boot` on macOS,
+at every start and every five minutes. It installs no other release and
+uses no network. While another program is installing packages on Linux it waits for that,
+so a stopped service can stay down for longer. Until then Stem may not start, and says so
+in its log. To do it at once, run `sudo stem update`.
 
 The `.deb` asks once at install whether to turn automatic updates on, and the
 answer defaults to no. A noninteractive install (`DEBIAN_FRONTEND=noninteractive`,

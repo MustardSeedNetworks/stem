@@ -180,8 +180,9 @@ func checkStatus(ctx context.Context, apiURL, caCert string) (statusReport, int)
 }
 
 // orPuttingBack is why no daemon answers on this host: an update or a rollback is
-// putting an earlier release back, which keeps the service down. Otherwise it is
-// reason, also when this account may not read the outcome.
+// putting an earlier release back or waits for another program to end, which keeps
+// the service down. Otherwise it is reason, also when this account may not read the
+// outcome.
 func orPuttingBack(reason string) string {
 	dataDir, err := updateDataDir()
 	if err != nil {
@@ -190,6 +191,9 @@ func orPuttingBack(reason string) string {
 	last, _, err := update.LoadStatus(dataDir)
 	if err != nil {
 		return reason
+	}
+	if why, waits := last.Waiting(); waits {
+		return why
 	}
 	version, back := last.PuttingBack()
 	if !back {

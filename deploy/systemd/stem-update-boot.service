@@ -10,3 +10,7 @@ RequiresMountsFor=/var/lib/stem
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/stem update --settle
+# It comes every five minutes. systemd's own lines about a run that did nothing stay out
+# of the journal, and SyslogLevel keeps what the program writes in it.
+LogLevelMax=notice
+SyslogLevel=notice

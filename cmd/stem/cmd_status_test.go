@@ -333,3 +333,21 @@ func TestStatusCmdHelpIsNotAnError(t *testing.T) {
 		t.Errorf("help does not state the exit statuses: %q", stderr)
 	}
 }
+
+func TestStatusSaysWhatAnUnfinishedUpdateWaitsFor(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dir)
+	const why = "Another program is changing packages."
+	if err := update.SaveStatus(dir, update.Status{
+		At: time.Now(), Outcome: update.OutcomeUnsettled, From: "0.61.0", To: "0.60.0", Error: why,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stdout, _, err := runStatus(t)
+	if got := exitCodeOf(err); got != statusNotRunning {
+		t.Fatalf("exit status = %d, want %d", got, statusNotRunning)
+	}
+	if !strings.Contains(stdout, why) {
+		t.Errorf("status lacks %q:\n%s", why, stdout)
+	}
+}
