@@ -94,6 +94,10 @@ export const twoWayTests: Record<string, TestHelp> = {
     tips: [
       "Rates count whole frames without preamble and gap. A line's rate is often lower than its link speed",
     ],
-    seeAlso: ['rfc6349_throughput', 'pathcheck_throughput'],
+    seeAlso: [
+      'https://www.rfc-editor.org/rfc/rfc2544.html',
+      'rfc6349_throughput',
+      'pathcheck_throughput',
+    ],
   },
 };

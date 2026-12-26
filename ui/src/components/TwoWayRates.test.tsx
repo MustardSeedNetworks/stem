@@ -35,14 +35,25 @@ const show = (data: TwoWayResult, verdict: 'pass' | 'fail' | 'inconclusive'): vo
   render(<TestResults testStatus="completed" result={result} />);
 };
 
-/** The rows of a table, each as its cells. */
-const rows = (name: 'asked' | 'held'): string[][] =>
-  within(screen.getByTestId(`two-way-${name}`))
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) =>
-      [...row.children].map((cell) => (cell.textContent ?? '').replaceAll('\u00a0', ' ')),
+/** The figures of a trial, each as its name and its value in both directions. */
+const rows = (name: 'asked' | 'held'): string[][] => {
+  const shown = (direction: string, tag: 'dt' | 'dd'): string[] => {
+    const list = within(screen.getByTestId(`two-way-${name}`)).getByRole('region', {
+      name: direction,
+    });
+    return [...list.querySelectorAll(tag)].map((cell) =>
+      (cell.textContent ?? '').replaceAll('\u00a0', ' '),
     );
+  };
+  const up = 'To the reflector';
+  const down = 'From the reflector';
+  expect(shown(down, 'dt')).toEqual(shown(up, 'dt'));
+  return shown(up, 'dt').map((label, i) => [
+    label,
+    shown(up, 'dd')[i] ?? '',
+    shown(down, 'dd')[i] ?? '',
+  ]);
+};
 
 const notKept: TwoWayResult = {
   up: {
@@ -80,7 +91,7 @@ describe('the result of a two-way test', () => {
     expect(screen.getByText(/the two share something/)).toBeVisible();
   });
 
-  it('shows one table when both directions held at the rates entered', () => {
+  it('shows one trial when both directions held at the rates entered', () => {
     const kept = { asked: rate(100), held: rate(100) };
     show({ up: kept, down: kept, sharedCapacity: false }, 'pass');
     expect(rows('asked')).toHaveLength(8);

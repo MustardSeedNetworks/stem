@@ -93,7 +93,6 @@
       "error": "An error occurred during the test."
     },
     "twoWay": {
-      "figure": "Figure",
       "toReflector": "To the reflector",
       "fromReflector": "From the reflector",
       "asked": "At the rates entered, both directions at once",

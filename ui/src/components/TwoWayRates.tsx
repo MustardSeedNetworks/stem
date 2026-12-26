@@ -2,9 +2,7 @@
  * What both directions of a two-way test did: at the rates entered and, when those
  * did not hold, at the highest ones found that do.
  */
-import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
-import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { failureText } from '../lib/failureText';
@@ -32,12 +30,6 @@ export interface TwoWayResult {
   down: Course;
   sharedCapacity: boolean;
   notFound?: Why;
-}
-
-interface Row {
-  name: string;
-  up: string;
-  down: string;
 }
 
 export function TwoWayRates({
@@ -72,55 +64,52 @@ export function TwoWayRates({
 
 function Trial({ name, up, down }: { name: 'asked' | 'held'; up: Rate; down: Rate }) {
   const { t } = useTranslation('common');
-  const locale = useLocale();
-  const labels = useTableLabels();
-  const count = (value: number): string => value.toLocaleString(locale);
-  const figure = (value: number, unit: string, digits: number): string =>
-    `${value.toLocaleString(locale, { maximumFractionDigits: digits })}\u00a0${unit}`;
-  const row = (key: RowKey, show: (rate: Rate) => string): Row => ({
-    name: t(`results.twoWay.${key}`),
-    up: show(up),
-    down: show(down),
-  });
-  const rows = [
-    row('target', (r) => figure(r.mbps, 'Mbps', 2)),
-    row('sentRate', (r) => figure(r.sentMbps, 'Mbps', 2)),
-    row('arrivedRate', (r) => figure(r.deliveredMbps, 'Mbps', 2)),
-    row('sent', (r) => count(r.sent)),
-    row('notSent', (r) => count(r.notSent)),
-    row('arrived', (r) => count(r.received)),
-    row('loss', (r) => figure(shownLoss(r.lossPct), '%', 4)),
-    row('receiverDropped', (r) =>
-      r.receiverDropped === null ? t('results.twoWay.notKnown') : count(r.receiverDropped),
-    ),
-  ];
-  const column = (key: 'up' | 'down', header: string): DataTableColumn<Row> => ({
-    key,
-    header,
-    cell: (r) => <span className="figure">{r[key]}</span>,
-  });
-  const title = t(`results.twoWay.${name}`);
   return (
-    <div>
-      <p className="text-sm font-medium text-text-primary">{title}</p>
-      <DataTable
-        rows={rows}
-        columns={[
-          { key: 'name', header: t('results.twoWay.figure'), cell: (r) => r.name },
-          column('up', t('results.twoWay.toReflector')),
-          column('down', t('results.twoWay.fromReflector')),
-        ]}
-        getRowKey={(r) => r.name}
-        caption={title}
-        empty={null}
-        labels={labels}
-        data-testid={`two-way-${name}`}
-      />
+    <div className="stack-sm" data-testid={`two-way-${name}`}>
+      <p className="text-sm font-medium text-text-primary">{t(`results.twoWay.${name}`)}</p>
+      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <Direction title={t('results.twoWay.toReflector')} rate={up} />
+        <Direction title={t('results.twoWay.fromReflector')} rate={down} />
+      </div>
     </div>
   );
 }
 
-type RowKey =
+function Direction({ title, rate }: { title: string; rate: Rate }) {
+  const { t } = useTranslation('common');
+  const locale = useLocale();
+  const count = (value: number): string => value.toLocaleString(locale);
+  const figure = (value: number, unit: string, digits: number): string =>
+    `${value.toLocaleString(locale, { maximumFractionDigits: digits })}\u00a0${unit}`;
+  const figures: [FigureKey, string][] = [
+    ['target', figure(rate.mbps, 'Mbps', 2)],
+    ['sentRate', figure(rate.sentMbps, 'Mbps', 2)],
+    ['arrivedRate', figure(rate.deliveredMbps, 'Mbps', 2)],
+    ['sent', count(rate.sent)],
+    ['notSent', count(rate.notSent)],
+    ['arrived', count(rate.received)],
+    ['loss', figure(shownLoss(rate.lossPct), '%', 4)],
+    [
+      'receiverDropped',
+      rate.receiverDropped === null ? t('results.twoWay.notKnown') : count(rate.receiverDropped),
+    ],
+  ];
+  return (
+    <section aria-label={title}>
+      <p className="text-sm text-text-muted">{title}</p>
+      <dl className="divide-y divide-hairline text-sm">
+        {figures.map(([key, value]) => (
+          <div key={key} className="flex justify-between gap-4 py-1.5">
+            <dt className="text-text-secondary">{t(`results.twoWay.${key}`)}</dt>
+            <dd className="figure shrink-0 text-right text-text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+type FigureKey =
   | 'target'
   | 'sentRate'
   | 'arrivedRate'

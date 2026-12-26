@@ -23,6 +23,7 @@ const cases: { setter: Setter; field: keyof TestStore; next: unknown }[] = [
   { setter: 'setRFC2889Config', field: 'rfc2889Config', next: { marker: 2889 } },
   { setter: 'setPathCheckConfig', field: 'pathCheckConfig', next: { marker: 6349 } },
   { setter: 'setRFC6349Config', field: 'rfc6349Config', next: { marker: 6349 } },
+  { setter: 'setTwoWayConfig', field: 'twoWayConfig', next: { marker: 'twoWay' } },
   { setter: 'setY1564Config', field: 'y1564Config', next: { marker: 1564 } },
   { setter: 'setProbeConfig', field: 'probeConfig', next: { marker: 1731 } },
   { setter: 'setTSNConfig', field: 'tsnConfig', next: { marker: 'tsn' } },
