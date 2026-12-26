@@ -35,7 +35,7 @@ func certificateServer(t *testing.T, host string, opts httpserver.CertOptions, o
 		t.Setenv("STEM_TLS_KEY", "")
 	}
 	s := newTestServer(t)
-	s.initTransport(ListenAddr{Host: host, Port: 8444})
+	s.initTransport(ListenAddr{Host: host, Port: 8444}, t.TempDir())
 	return s
 }
 

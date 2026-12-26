@@ -177,6 +177,7 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 		Running:       version.GetVersion(),
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
+		LockDir:       dataDir,
 		Blocked:       blocked,
 		ServiceDirs:   updateServiceDirs(dataDir).all(),
 		SetupComplete: setupComplete(dataDir),

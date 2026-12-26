@@ -154,6 +154,7 @@ func TestAnUpdateRollbackLeavesAPITokensAlone(t *testing.T) {
 		Method:        noPackage{},
 		DataDir:       dir,
 		DataDirTrust:  trust,
+		LockDir:       dir,
 		Running:       "1.0.0",
 		GOARCH:        "amd64",
 		Health:        func(context.Context, string) error { return nil },
