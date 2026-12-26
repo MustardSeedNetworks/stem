@@ -281,6 +281,9 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
 
     /* 2 % of 1 Gbit/s: 20 Mbit/s of frames that take 532 bytes of the line each */
     const uint64_t due = 4699;
+    /* The time the measured part was open, however late its last frame went out: a paired test
+     * master refuses counts of less than was planned. */
+    expect("measured part whole", out.sent_sec >= trial.measured_sec && out.sent_sec < 1.01, 1);
     expect("own frames badly built", own_badly_built, 0);
     expect("own frames sent", out.frames_sent, own_measured);
     /* The other end needs this load before and after, however late it began. */
@@ -390,6 +393,7 @@ static void check_low_rate(rfc2544_ctx_t *ctx)
     const uint64_t   began = clock_ns;
     expect("result", (uint64_t)-twoway_run_trial(ctx, &trial, &out), 0);
     expect("tenths of a second", (clock_ns - began) / (SECOND_NS / 10), 50);
+    expect("measured part whole", out.sent_sec >= trial.measured_sec && out.sent_sec < 1.01, 1);
     expect("frames before", own_before, 1);
     expect("frames measured", own_measured, 1);
     expect("frames after", own_after, 1);
