@@ -61,7 +61,11 @@ type ReflectorPairing struct {
 	// answer to the same code, until it is replaced on one of them.
 	Restored bool `json:"restored,omitempty"`
 	Port     int  `json:"port"`
-	// Firewall is how to open the port on this host. Stem cannot do it.
+	// TwoWay is what an earlier two-way test that did not end holds up: "ending" is other
+	// two-way tests, and "restart" every paired test and the reflector until Stem restarts.
+	TwoWay string `json:"twoWay,omitempty" jsonschema:"enum=ending,enum=restart"`
+	// Firewall is how to open the port on this host. Stem cannot do it. The frames of a two-way
+	// test need no open port: Stem reads them before a firewall does.
 	Firewall []FirewallCommand `json:"firewall"`
 	Session  *PairedSession    `json:"session,omitempty"`
 }
@@ -196,6 +200,7 @@ func (s *Server) reflectorPairing() ReflectorPairing {
 		MaxMbps:     status.MaxMbps,
 		Restored:    status.Restored,
 		Port:        sessionPort,
+		TwoWay:      s.twoWay.held(),
 		Firewall: []FirewallCommand{
 			{
 				Tool:    "firewalld",
@@ -442,7 +447,7 @@ func (s *Server) initPairing() {
 		halt:      s.haltReflector,
 		every:     sessionCheckEvery,
 	}
-	s.refSessions = refsession.NewHost(refsession.HostConfig{
+	host := refsession.HostConfig{
 		Limits:   refsession.Limits{RateMbps: maxSessionMbps, Duration: maxSessionTime, Streams: maxSessionStreams},
 		Observer: sessions,
 		Prepare:  sessions.prepare,
@@ -454,7 +459,12 @@ func (s *Server) initPairing() {
 		Failed: func(err error) {
 			logging.Error("The session port stopped", "event", "reflector.session.failed", "error", err)
 		},
-	})
+	}
+	// The far end and what holds it to its limits come together, or not at all.
+	if s.twoWay = s.newTwoWaySessions(); s.twoWay != nil {
+		sessions.twoWay, host.FarEnd = s.twoWay, s.twoWay.run
+	}
+	s.refSessions = refsession.NewHost(host)
 }
 
 // resumePairing opens the session port for the pairing made before a restart. A

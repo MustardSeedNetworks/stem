@@ -244,7 +244,8 @@ the reflector sends on command, not in answer to a frame. It is held to this:
   before it has. A trial that has not stopped after 5 seconds loses its socket: the check runs
   beside it and does not wait for it. The error is logged and the reflector is stopped. Other
   two-way tests are refused until the trial has really ended. If its socket could not be taken
-  away, every session is refused until then.
+  away, every session is refused until then, and the reflector does not start. The Reflector
+  page says which of the two it is, and that restarting Stem ends it.
 
 Each frame carries its number, its trial and its phase under the mark of the session's key,
 and each direction has its own half of the mark. A frame that a loop or a reflector sends
@@ -252,8 +253,20 @@ back therefore counts for nobody. Each end counts what arrives and the two compa
 so their clocks need not agree.
 
 The frames use UDP port 3843 of the reflector, open only during a trial. The port it
-reflects on drops what it does not answer. A firewall has to let UDP 3843 in; the error
-says so when nothing arrives there.
+reflects on drops what it does not answer. A firewall on the path has to let UDP 3843
+through; the error says so when nothing arrives there. The two computers' own firewalls need
+no rule for it: Stem reads the frames before they do. `TestATwoWayTrialNeedsNoOpenPort`
+closes the port at both ends and runs a trial (CI, 2026-12-26: 512 bytes, 10 Mbps each way,
+2 seconds measured):
+
+| UDP 3843 | Arrived, each way | ICMP refusals, test master / reflector |
+| --- | --- | --- |
+| Open | 4,700 of 4,700 | 0 / 0 |
+| Dropped, as ufw does | 4,700 of 4,700 | 0 / 0 |
+| Refused, as firewalld does | 4,700 of 4,700 | 9 / 10 |
+
+Linux is known to send such refusals at most about once a second to each address, after a
+short burst. We did not measure that limit. So Stem does not ask anyone to open the port.
 
 A reflector that cannot send refuses the request, and says in a check whether it can. The
 test master asks first, and tells its user to update a reflector that cannot. It takes counts

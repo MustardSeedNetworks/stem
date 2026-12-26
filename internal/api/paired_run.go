@@ -423,10 +423,11 @@ func sessionEnded(why refsession.Reason) error {
 		failure = i18n.SessionStopped
 	case refsession.ReasonExceeded, refsession.ReasonExpired:
 		failure = i18n.SessionExceeded
+	case refsession.ReasonLink, refsession.ReasonLinkShared, refsession.ReasonLinkUnknown:
+		failure = i18n.SessionLink
 	case refsession.ReasonDisconnect, refsession.ReasonQuiet, refsession.ReasonFinished,
 		refsession.ReasonCredentials, refsession.ReasonBusy, refsession.ReasonEnding, refsession.ReasonRate,
-		refsession.ReasonRateLow, refsession.ReasonLink, refsession.ReasonLinkShared, refsession.ReasonLinkUnknown,
-		refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
+		refsession.ReasonRateLow, refsession.ReasonDuration, refsession.ReasonStreams, refsession.ReasonRequest:
 	}
 	return &failureError{
 		failure: failure.Failure(),

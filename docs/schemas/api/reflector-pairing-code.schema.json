@@ -66,6 +66,13 @@
         "port": {
           "type": "integer"
         },
+        "twoWay": {
+          "type": "string",
+          "enum": [
+            "ending",
+            "restart"
+          ]
+        },
         "firewall": {
           "items": {
             "$ref": "#/$defs/FirewallCommand"

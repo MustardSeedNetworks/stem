@@ -57,3 +57,7 @@ type Story = StoryObj<typeof ReflectorPairing>;
 export const NotPaired: Story = { beforeEach: daemonAnswers(off) };
 
 export const InUse: Story = { beforeEach: daemonAnswers(inUse) };
+
+export const NeedsARestart: Story = {
+  beforeEach: daemonAnswers({ ...inUse, session: undefined, twoWay: 'restart' }),
+};

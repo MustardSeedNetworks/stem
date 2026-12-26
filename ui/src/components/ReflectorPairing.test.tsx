@@ -51,6 +51,7 @@ describe('ReflectorPairing', () => {
     expect(makePairingCode).toHaveBeenCalledWith('192.0.2.10', 50, 'my password');
     expect(await screen.findByTestId('reflector-pairing-code')).toHaveTextContent(CODE);
     expect(byId('reflector-pairing-firewall')).toHaveTextContent('sudo ufw allow 3842/tcp');
+    expect(byId('reflector-pairing-firewall')).not.toHaveTextContent('3843');
 
     expect(byId('reflector-pairing')).toHaveTextContent('50 Mbps');
 
@@ -95,6 +96,16 @@ describe('ReflectorPairing', () => {
     await makeACode();
 
     await waitFor(() => expect(screen.queryByTestId('reflector-pairing-restored')).toBeNull());
+  });
+
+  it.each([
+    ['ending', /Other two-way tests are refused until it has/],
+    ['restart', /until you restart Stem under Settings > Daemon/],
+  ] as const)('says what an earlier two-way test holds up: %s', async (twoWay, text) => {
+    vi.mocked(readPairing).mockResolvedValue({ ...on, twoWay });
+    render(<ReflectorPairing supported={true} />);
+
+    expect(await screen.findByTestId('reflector-pairing-two-way')).toHaveTextContent(text);
   });
 
   it('names the test master using the reflector, and turns pairing off', async () => {
