@@ -153,17 +153,18 @@ const uint8_t *without_tags(const void *pkt, uint32_t *len, void *tags)
     return NULL;
 }
 
-bool came_this_way(const void *way, const uint8_t *frame, uint32_t len)
+bool came_this_way(const void *ctx, const void *way, const uint8_t *frame, uint32_t len)
 {
+    (void)ctx;
     (void)way;
     (void)frame;
     (void)len;
     return false;
 }
 
-const uint8_t *untagged_frame(const void *way, const void *pkt, uint32_t *len, void *tags)
+const uint8_t *untagged_frame(const void *ctx, const void *pkt, uint32_t *len, void *tags)
 {
-    (void)way;
+    (void)ctx;
     return without_tags(pkt, len, tags);
 }
 

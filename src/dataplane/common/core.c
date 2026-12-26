@@ -591,23 +591,33 @@ int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_
 
 /* A port may also receive what other computers send each other. Another test master's
  * frames have the same signatures and numbers, and times of its own clock, so only the
- * addresses tell them apart. A reflector may leave them in place. */
-bool came_this_way(const frame_way_t *way, const uint8_t *frame, uint32_t len)
+ * addresses tell them apart, and the ports where it runs on this computer. A reflector may
+ * leave either in place. */
+bool came_this_way(const rfc2544_ctx_t *ctx, const frame_way_t *way, const uint8_t *frame,
+                   uint32_t len)
 {
     enum {
         SOURCE      = 26,
         DESTINATION = 30,
-        END         = 34
+        PORTS       = 34,
+        END         = 38
     };
     if (len < END) {
         return false;
     }
-    uint32_t from;
-    uint32_t to;
-    memcpy(&from, frame + SOURCE, sizeof(from));
-    memcpy(&to, frame + DESTINATION, sizeof(to));
-    return (from == way->remote_ip && to == way->local_ip) ||
-           (from == way->local_ip && to == way->remote_ip);
+    uint32_t source;
+    uint32_t destination;
+    memcpy(&source, frame + SOURCE, sizeof(source));
+    memcpy(&destination, frame + DESTINATION, sizeof(destination));
+    const bool addresses_fit = (source == way->remote_ip && destination == way->local_ip) ||
+                               (source == way->local_ip && destination == way->remote_ip);
+
+    uint16_t ports[2];
+    memcpy(ports, frame + PORTS, sizeof(ports));
+    const uint16_t from = ntohs(ports[0]);
+    const uint16_t to   = ntohs(ports[1]);
+    return addresses_fit && ((from == ctx->remote_port && to == ctx->source_port) ||
+                             (from == ctx->source_port && to == ctx->remote_port));
 }
 
 static int set_vlan(frame_way_t *way, uint16_t id, uint8_t priority)
@@ -745,11 +755,11 @@ void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept)
     rfc2544_kept_program_release(before);
 }
 
-const uint8_t *untagged_frame(const frame_way_t *way, const packet_t *pkt, uint32_t *len,
+const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uint32_t *len,
                               vlan_tags_t *tags)
 {
     const uint8_t *frame = without_tags(pkt, len, tags);
-    return came_this_way(way, frame, *len) ? frame : NULL;
+    return came_this_way(ctx, &ctx->way, frame, *len) ? frame : NULL;
 }
 
 void note_marks(frame_way_t *way, const uint8_t *frame, vlan_tags_t came_back)
@@ -1134,7 +1144,7 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
     for (int i = 0; i < recv_count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
-        const uint8_t *data = untagged_frame(&ctx->way, &rx_pkts[i], &len, &tags);
+        const uint8_t *data = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
         if (rx->content) {
             receive_content(rx, data, len);
             continue;
@@ -1892,7 +1902,7 @@ static uint64_t numbered_stream_receive(rfc2544_ctx_t *ctx, numbered_stream_t *s
     for (int i = 0; i < count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
-        const uint8_t *data = untagged_frame(&ctx->way, &s->rx_pkts[i], &len, &tags);
+        const uint8_t *data = untagged_frame(ctx, &s->rx_pkts[i], &len, &tags);
         if (!rfc2544_is_valid_response(data, len)) {
             continue;
         }

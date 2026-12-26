@@ -7,6 +7,8 @@
  * so it counts, and only the comparison of the tags says so.
  */
 
+#include <arpa/inet.h>
+
 #include "fake_clock.h"
 #include "fake_platform.h"
 
@@ -113,12 +115,13 @@ static const struct platform_ops vlan_ops = {
 static int failures;
 
 /* Another test master's frames have the signature, the numbers and later times, so only
- * the addresses say that they are not answers. */
+ * the addresses and ports say that they are not answers. */
 static void others(rfc2544_ctx_t *ctx)
 {
     enum {
         SOURCE = 26,
-        TAGGED = 34 + VLAN_HDR_LEN
+        PORTS  = 34,
+        TAGGED = 38 + VLAN_HDR_LEN
     };
     const uint32_t own   = 0x0100000a;
     const uint32_t peer  = 0x0200000a;
@@ -127,26 +130,36 @@ static void others(rfc2544_ctx_t *ctx)
         const char *what;
         uint32_t    source;
         uint32_t    destination;
+        uint16_t    from;
+        uint16_t    to;
         bool        answer;
     } cases[] = {
-        {"the peer's answer", peer, own, true},
-        {"an answer with the addresses left in place", own, peer, true},
-        {"another master's frame to the peer", other, peer, false},
-        {"the peer's answer to another master", peer, other, false},
-        {"an answer from another reflector", other, own, false},
+        {"the peer's answer", peer, own, 3842, 12345, true},
+        {"an answer with the addresses left in place", own, peer, 12345, 3842, true},
+        {"an answer with only the ports left in place", peer, own, 12345, 3842, true},
+        {"another master's frame to the peer", other, peer, 12345, 3842, false},
+        {"the peer's answer to another master", peer, other, 3842, 12345, false},
+        {"an answer from another reflector", other, own, 3842, 12345, false},
+        {"the peer's answer to another master on this computer", peer, own, 3842, 40000, false},
+        {"a frame of another master on this computer", own, peer, 40000, 3842, false},
+        {"an answer from another port of the peer", peer, own, 3843, 12345, false},
     };
     ctx->way.local_ip  = own;
     ctx->way.remote_ip = peer;
+    ctx->source_port   = 12345;
+    ctx->remote_port   = 3842;
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         uint8_t        frame[TAGGED] = {[12] = 0x81, [15] = 100, [16] = 0x08};
         const uint32_t addresses[]   = {cases[i].source, cases[i].destination};
         uint32_t       len;
         vlan_tags_t    tags;
+        const uint16_t ports[] = {htons(cases[i].from), htons(cases[i].to)};
         memcpy(frame + SOURCE + VLAN_HDR_LEN, addresses, sizeof(addresses));
+        memcpy(frame + PORTS + VLAN_HDR_LEN, ports, sizeof(ports));
         const packet_t in_frame = {.data = frame, .len = sizeof(frame)};
         const packet_t cut      = {.data = frame, .len = sizeof(frame) - 1};
-        if ((untagged_frame(&ctx->way, &in_frame, &len, &tags) != NULL) != cases[i].answer ||
-            untagged_frame(&ctx->way, &cut, &len, &tags) != NULL) {
+        if ((untagged_frame(ctx, &in_frame, &len, &tags) != NULL) != cases[i].answer ||
+            untagged_frame(ctx, &cut, &len, &tags) != NULL) {
             fprintf(stderr, "FAIL: %s: want answer %d\n", cases[i].what, cases[i].answer);
             failures++;
         }

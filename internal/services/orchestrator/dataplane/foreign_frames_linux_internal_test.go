@@ -6,6 +6,7 @@ package dataplane
 
 import (
 	"encoding/binary"
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -40,7 +41,7 @@ func TestAnotherMastersFramesAreNoAnswers(t *testing.T) {
 	frame = append(frame, 0x45, 0, 0, 128, 0, 1, 0x40, 0, 64, unix.IPPROTO_UDP, 0, 0)
 	frame = append(append(frame, 192, 0, 2, 77), 192, 0, 2, 78)
 	frame = binary.BigEndian.AppendUint16(frame, reflectorPort)
-	frame = binary.BigEndian.AppendUint16(frame, defaultSourcePort)
+	frame = binary.BigEndian.AppendUint16(frame, usualSourcePort)
 	frame = append(append(frame, 0, 108, 0, 0), "CUSTOM "+strings.Repeat("\x00", 93)...)
 	frame[clock] = 0x7f
 
@@ -65,5 +66,40 @@ func TestAnotherMastersFramesAreNoAnswers(t *testing.T) {
 	}
 	if result.PacketsSent == 0 || result.PacketsRecv != result.PacketsSent {
 		t.Errorf("sent %d frames, counted %d answers", result.PacketsSent, result.PacketsRecv)
+	}
+}
+
+// Two Stems on one computer test against the same reflector, one of them at a port that
+// nobody answers. The answers to the other one must not hide its loss.
+func TestAnotherTestOnThisComputerHidesNoLoss(t *testing.T) {
+	requireRoot(t)
+	answered, _ := newReflectedLink(t, 1, false)
+	ignored := newLinkMaster(t)
+	configure := func(master *Context, port uint16) {
+		cfg := PeerConfig(vethMaster, reflectorIP, port)
+		cfg.LineRate = 10_000_000
+		cfg.PacketSocket = true
+		if err := master.Configure(&cfg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	configure(answered, reflectorPort)
+	configure(ignored, reflectorPort+1)
+
+	stream := &TrafficGenConfig{FrameSize: 512, RatePct: 10, DurationSec: 2}
+	lost := make(chan error, 1)
+	go func() {
+		_, err := ignored.RunCustomStreamTest(stream)
+		lost <- err
+	}()
+	result, err := answered.RunCustomStreamTest(stream)
+	if ignoredErr := <-lost; !errors.Is(ignoredErr, ErrNoFramesReturned) {
+		t.Errorf("the ignored test ended with %v, want %v", ignoredErr, ErrNoFramesReturned)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.PacketsSent == 0 || result.PacketsRecv != result.PacketsSent {
+		t.Errorf("the answered test sent %d frames and counted %d answers", result.PacketsSent, result.PacketsRecv)
 	}
 }

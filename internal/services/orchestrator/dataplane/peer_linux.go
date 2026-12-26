@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	defaultSourcePort     = 12345
 	neighborPollInterval  = 20 * time.Millisecond
 	peerResolutionTimeout = time.Second
 )
@@ -27,7 +26,6 @@ type resolvedPeer struct {
 	localIP    [4]byte
 	remoteIP   [4]byte
 	remoteMAC  [6]byte
-	sourcePort uint16
 	remotePort uint16
 }
 
@@ -58,7 +56,6 @@ func resolvePeer(ifaceName, host string, port uint16) (resolvedPeer, error) {
 		localIP:    [4]byte(localIP.To4()),
 		remoteIP:   [4]byte(remoteIP.To4()),
 		remoteMAC:  [6]byte(remoteMAC),
-		sourcePort: defaultSourcePort,
 		remotePort: port,
 	}, nil
 }

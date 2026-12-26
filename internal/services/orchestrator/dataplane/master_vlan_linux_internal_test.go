@@ -473,7 +473,7 @@ func anotherMastersFrame(t *testing.T) []byte {
 	copy(frame, mac(t, "02:57:45:4d:00:77"))
 	copy(frame[addresses:], net.IPv4(10, 251, 33, 77).To4())
 	copy(frame[addresses+net.IPv4len:], net.IPv4(10, 251, 33, 78).To4())
-	binary.BigEndian.PutUint16(frame[toPort:], defaultSourcePort)
+	binary.BigEndian.PutUint16(frame[toPort:], usualSourcePort)
 	copy(frame[signature:], "CUSTOM ")
 	binary.BigEndian.PutUint64(frame[othersNumber+4:], math.MaxUint32<<30)
 	return frame

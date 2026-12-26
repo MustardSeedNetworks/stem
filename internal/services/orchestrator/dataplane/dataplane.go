@@ -76,6 +76,8 @@ type Context struct {
 	port string
 	// endWait ends the wait for the card's link, nil while there is none.
 	endWait atomic.Pointer[context.CancelCauseFunc]
+	// source is the UDP port the test sends from, nil before it has a peer.
+	source *sourcePort
 }
 
 // NewContext creates a new RFC2544 test context.
@@ -224,9 +226,14 @@ func (c *Context) setPeer(cfg *Config) error {
 	if err != nil {
 		return err
 	}
+	if c.source == nil {
+		if c.source, err = holdSourcePort(context.Background()); err != nil {
+			return err
+		}
+	}
 	if ret := C.rfc2544_set_peer(c.ctx, (*C.uint8_t)(&peer.remoteMAC[0]),
 		(*C.uint8_t)(&peer.localIP[0]), (*C.uint8_t)(&peer.remoteIP[0]),
-		C.uint16_t(peer.sourcePort), C.uint16_t(peer.remotePort)); ret < 0 {
+		C.uint16_t(c.source.number), C.uint16_t(peer.remotePort)); ret < 0 {
 		return fmt.Errorf("configure peer failed: %d", ret)
 	}
 	return nil
@@ -572,6 +579,10 @@ func (c *Context) closeC() func() {
 	if c.ctx != nil {
 		c.restart(func() { C.rfc2544_cleanup(c.ctx) })
 		c.ctx = nil
+	}
+	if c.source != nil {
+		c.source.release()
+		c.source = nil
 	}
 	release := c.releaseTags
 	c.releaseTags = nil
