@@ -154,6 +154,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
 		src/dataplane/common/latency.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_pattern tests/c/test_pattern.c $(C_PATTERN_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_broadcast_session tests/c/test_broadcast_session.c \
@@ -264,6 +265,7 @@ else ifeq ($(UNAME),Darwin)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
 		src/dataplane/common/latency.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_pattern tests/c/test_pattern.c $(C_PATTERN_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_broadcast_session tests/c/test_broadcast_session.c \
@@ -273,6 +275,7 @@ else ifeq ($(UNAME),Darwin)
 	./bin/test_packet_parse
 	./bin/test_latency_percentiles
 	./bin/test_imix_schedule
+	./bin/test_pattern
 	./bin/test_netally_reflector
 	./bin/test_broadcast_session
 	@echo "Note: Protocol tests require Linux networking APIs"
@@ -309,6 +312,8 @@ c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UB
 		tests/c/test_latency_percentiles.c src/dataplane/common/latency.c -pthread -lm
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_imix_schedule_asan \
 		tests/c/test_imix_schedule.c $(C_IMIX_SRCS) -pthread -lm
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_pattern_asan \
+		tests/c/test_pattern.c $(C_PATTERN_SRCS) -pthread -lm
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_netally_reflector_asan \
 		tests/c/test_netally_reflector.c src/reflector/netally.c src/reflector/packet.c \
 		src/reflector/util.c -pthread -lm
@@ -409,6 +414,7 @@ endif
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_parse_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_percentiles_asan
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_imix_schedule_asan
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_pattern_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_netally_reflector_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_broadcast_session_asan
 ifeq ($(UNAME),Linux)
