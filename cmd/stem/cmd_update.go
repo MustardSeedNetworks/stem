@@ -178,7 +178,7 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
 		Blocked:       blocked,
-		ServiceDirs:   []string{dataDir}, // what prepareDaemon verifies on Windows
+		ServiceDirs:   updateServiceDirs(dataDir).all(),
 		SetupComplete: setupComplete(dataDir),
 		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Log:           slog.Default(),
@@ -204,6 +204,15 @@ func updateDataDir() (string, error) {
 		}
 	}
 	return daemonconn.ServiceDataDir(), nil
+}
+
+// updateServiceDirs are the directories the installed Windows service starts on. Its
+// own setting for the certificates comes before this process's environment, as it
+// does for the service. Settings that cannot be read are updateDataDir's to report.
+func updateServiceDirs(dataDir string) installedDirs {
+	env, _ := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
+	certs := cmp.Or(winservice.Setting(env, "STEM_TLS_CERTS_DIR"), os.Getenv("STEM_TLS_CERTS_DIR"))
+	return installedDirsOn(dataDir, certs)
 }
 
 func describeUpdateSettings(settings update.Settings) string {

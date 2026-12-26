@@ -144,13 +144,19 @@ type installedDirs struct{ data, certs string }
 
 func (d installedDirs) all() []string { return []string{d.data, d.certs} }
 
+// installedDirsOn are the directories of a service whose data is in data and whose
+// STEM_TLS_CERTS_DIR is certs, "" for none. The service starts on these, and an
+// update looks at them before it stops the service.
+func installedDirsOn(data, certs string) installedDirs {
+	return installedDirs{data: data, certs: cmp.Or(certs, filepath.Join(data, "certs"))}
+}
+
 // serviceDirs are the ones the service's own settings name, or its package's. Those
 // settings are for administrators to read; to anybody else it seems to have none.
 func serviceDirs() installedDirs {
 	env, _ := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
 	data := cmp.Or(winservice.Setting(env, "STEM_DATA_DIR"), daemonconn.PackagedDataDir())
-	certs := cmp.Or(winservice.Setting(env, "STEM_TLS_CERTS_DIR"), filepath.Join(data, "certs"))
-	return installedDirs{data: data, certs: certs}
+	return installedDirsOn(data, winservice.Setting(env, "STEM_TLS_CERTS_DIR"))
 }
 
 func packagedService() hostservice.Service {
