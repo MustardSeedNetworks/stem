@@ -106,15 +106,25 @@ func pairedSending(
 	t *testing.T, f *broadcastReflector, linkMbps float64, stream refsession.Handler, farEnd refsession.FarEnd,
 ) pairing.Code {
 	t.Helper()
+	return pairedAs(t, &pairedSessions{
+		reflector: func() broadcaster { return f },
+		linkMbps:  func(*refsession.Session) float64 { return linkMbps },
+		twoWay: &twoWaySessions{
+			link: func(*refsession.Session) (string, linkspeed.Speed) { return "eth1", linkspeed.Speed{Mbps: linkMbps} },
+		},
+		halt:  func() { f.set(func() { f.stopped = true }) },
+		every: time.Millisecond,
+	}, linkMbps, stream, farEnd)
+}
+
+// pairedAs serves paired sessions with sessions and returns the test master's code.
+func pairedAs(
+	t *testing.T, sessions *pairedSessions, linkMbps float64, stream refsession.Handler, farEnd refsession.FarEnd,
+) pairing.Code {
+	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
-	}
-	sessions := &pairedSessions{
-		reflector: func() broadcaster { return f },
-		linkMbps:  func(*refsession.Session) float64 { return linkMbps },
-		halt:      func() { f.set(func() { f.stopped = true }) },
-		every:     time.Millisecond,
 	}
 	store := pairing.NewStore(t.TempDir(), securedir.Options{})
 	host := refsession.NewHost(refsession.HostConfig{

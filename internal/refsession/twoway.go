@@ -24,6 +24,12 @@ const (
 	// twoWayLate is how long each end waits for the last frames.
 	twoWayLate = 2 * time.Second
 
+	// The reflector sends a stream of its own in such a session, so one that loses its test
+	// master ends much sooner than another: when neither a message nor a frame has come for
+	// twoWayQuiet.
+	twoWayAliveEvery = time.Second
+	twoWayQuiet      = 3 * time.Second
+
 	// The frames that have room for their mark, and the longest that Stem sends.
 	minTwoWayFrame = 70
 	maxTwoWayFrame = 9216
@@ -40,15 +46,16 @@ type TwoWay struct {
 	Seconds int `json:"seconds"`
 }
 
-// trialTakes is how long a trial of w lasts.
-func (w TwoWay) trialTakes() time.Duration {
-	return TwoWayWarmup + time.Duration(w.Seconds)*time.Second + TwoWayWarmup + twoWayLate
+// TrialTakes is how long a trial of w lasts at most. The reflector's half begins with the
+// test master's first frame, for which it waits as long as a warm-up lasts.
+func (w TwoWay) TrialTakes() time.Duration {
+	return TwoWayWarmup + TwoWayWarmup + time.Duration(w.Seconds)*time.Second + TwoWayWarmup + twoWayLate
 }
 
 // possible is whether at least one trial of w fits into a session of duration.
 func (w TwoWay) possible(duration time.Duration) bool {
 	return w.FrameSize >= minTwoWayFrame && w.FrameSize <= maxTwoWayFrame &&
-		w.Seconds > 0 && time.Duration(w.Seconds) <= duration/time.Second && w.trialTakes() <= duration
+		w.Seconds > 0 && time.Duration(w.Seconds) <= duration/time.Second && w.TrialTakes() <= duration
 }
 
 // Trial is one trial of a two-way test. Its rates are of frame bits, like the session's.
@@ -104,6 +111,9 @@ const (
 	TrialNothingArrived TrialFailure = "nothing_arrived"
 	// TrialTwoTags is frames that arrive with two VLAN tags, which the reflector cannot send.
 	TrialTwoTags TrialFailure = "two_tags"
+	// TrialLink is a trial that the reflector's link does not carry, as it is now or with the
+	// VLAN tag that the frames came with.
+	TrialLink TrialFailure = "link"
 	// TrialFailed is any other fault of the reflector's.
 	TrialFailed TrialFailure = "failed"
 )
@@ -119,6 +129,8 @@ func (e *TrialError) Error() string {
 		return "none of the test's frames reached the reflector"
 	case TrialTwoTags:
 		return "the test's frames reach the reflector with two VLAN tags"
+	case TrialLink:
+		return "the reflector's link does not carry this trial"
 	case TrialFailed:
 	}
 	return "the reflector could not run its half of the trial"
@@ -128,10 +140,31 @@ func (e *TrialError) Error() string {
 // which reads the request as one for no test that it knows.
 var ErrSendsNothing = errors.New("this reflector cannot send a stream of its own; update it")
 
+// Heard notes a sign of life of the test master: a message, or a frame of its trial.
+func (s *Session) Heard() { s.heard.Store(int64(time.Since(s.Started))) }
+
+// endWhenQuiet ends the session once nothing has been heard for limit. A deadline on the
+// connection would not do: a full link can hold its messages up while the frames arrive.
+func (s *Session) endWhenQuiet(limit time.Duration) {
+	for {
+		left := time.Duration(s.heard.Load()) + limit - time.Since(s.Started)
+		if left <= 0 {
+			s.end(ReasonQuiet)
+			return
+		}
+		select {
+		case <-s.ended:
+			return
+		case <-time.After(left):
+		}
+	}
+}
+
 // FarEnd runs the reflector's half of a trial. It calls listening once the test master's
 // frames can arrive, and then sends to the session's peer and to nobody else, at no more
 // than the trial's rate. It adds the bytes of each batch of frames to s.Sent as it sends it,
-// well under a second apart, because the session is held to its rate by them. It returns
+// well under a second apart, because the session is held to its rate by them, and calls
+// s.Heard while the test master's frames arrive. It returns
 // when the trial is over, or when none of the test master's frames has come within the
 // warm-up; ctx ends with the session.
 type FarEnd func(ctx context.Context, s *Session, t Trial, listening func()) TrialCounts

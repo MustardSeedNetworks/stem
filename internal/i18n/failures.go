@@ -32,6 +32,7 @@ const (
 	RefusedRate        Code = "refused_rate"
 	RefusedRateLow     Code = "refused_rate_low"
 	RefusedLink        Code = "refused_link"
+	RefusedLinkShared  Code = "refused_link_shared"
 	RefusedDuration    Code = "refused_duration"
 	RefusedStreams     Code = "refused_streams"
 	BroadcastTooLong   Code = "broadcast_too_long"
@@ -146,6 +147,12 @@ func UnderRate(mbps float64) Failure {
 // OverLink is a reflector whose link carries no more than mbps.
 func OverLink(mbps float64) Failure {
 	return Failure{RefusedLink, map[string]any{"limit": mbps}}
+}
+
+// OverSharedLink is a reflector whose half duplex link carries no more than mbps both ways
+// together.
+func OverSharedLink(mbps float64) Failure {
+	return Failure{RefusedLinkShared, map[string]any{"limit": mbps}}
 }
 
 // OverTime is a reflector that serves no longer than minutes.

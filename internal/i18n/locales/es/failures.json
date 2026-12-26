@@ -99,6 +99,10 @@
     "message": "Esta prueba envía más de lo que admite el enlace de {{limit, number(useGrouping: false)}} Mbps del reflector.",
     "hint": "Introduzca {{limit, number(useGrouping: false)}} Mbps como velocidad de la interfaz de este equipo, o como tasa de la ruta en una prueba TCP, y repítala."
   },
+  "refused_link_shared": {
+    "message": "El enlace del reflector es semidúplex y admite {{limit, number(useGrouping: false)}} Mbps en total entre ambos sentidos, menos de lo que envía esta prueba.",
+    "hint": "Conecte el reflector en dúplex completo o elija tasas más bajas."
+  },
   "refused_link_unknown": {
     "message": "El reflector no conoce la velocidad de su enlace.",
     "hint": "En el reflector, introduzca la velocidad del enlace junto a la interfaz en la página Reflector, o ejecute `stem interface speed`. Después, repita la prueba."
