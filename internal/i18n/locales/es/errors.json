@@ -54,7 +54,7 @@
       },
       "bad_signature": {
         "message": "Esta clave de licencia no es válida. Ha sido modificada o una clave nueva la ha sustituido.",
-        "hint": "Escriba una clave de licencia nueva en Ajustes > Licencia. Si esta ya es la más reciente, cópiela de nuevo del correo electrónico en el que la recibió. Si sigue fallando, contacte con soporte e indique de qué pedido se trata. No envíe la clave."
+        "hint": "Escriba una clave de licencia nueva en Configuración > Licencia. Si esta ya es la más reciente, cópiela de nuevo del correo electrónico en el que la recibió. Si sigue fallando, contacte con soporte e indique de qué pedido se trata. No envíe la clave."
       },
       "unsupported_version": {
         "message": "Esta versión de Stem no puede leer la clave de licencia.",
@@ -74,11 +74,11 @@
       },
       "expired": {
         "message": "La licencia venció el {{date}}.",
-        "hint": "Para renovarla, contacte con Mustard Seed Networks y escriba la clave nueva en Ajustes > Licencia."
+        "hint": "Para renovarla, contacte con Mustard Seed Networks y escriba la clave nueva en Configuración > Licencia."
       },
       "withdrawn": {
         "message": "Esta clave de licencia ya no es válida.",
-        "hint": "Contacte con Mustard Seed Networks para obtener una clave nueva y escríbala en Ajustes > Licencia."
+        "hint": "Contacte con Mustard Seed Networks para obtener una clave nueva y escríbala en Configuración > Licencia."
       },
       "trial_used": {
         "message": "Este dispositivo ya tuvo una licencia o una prueba, así que no se puede iniciar una prueba nueva.",
@@ -86,7 +86,7 @@
       },
       "wrong_device": {
         "message": "Este archivo de licencia no se puede abrir en este dispositivo.",
-        "hint": "Escriba su clave de licencia actual en Ajustes > Licencia."
+        "hint": "Escriba su clave de licencia actual en Configuración > Licencia."
       },
       "newer_version": {
         "message": "Una versión más reciente de Stem guardó esta licencia y esta versión no puede leerla.",
@@ -110,11 +110,11 @@
       },
       "trial_ended": {
         "message": "Su prueba ha terminado, por lo que ahora solo funciona el reflector. Sus resultados guardados se conservan, pero un informe PDF de ellos necesita una licencia.",
-        "hint": "Para volver a usar las pruebas, pida una clave de licencia a Mustard Seed Networks y luego introdúzcala en Ajustes > Licencia."
+        "hint": "Para volver a usar las pruebas, pida una clave de licencia a Mustard Seed Networks y luego introdúzcala en Configuración > Licencia."
       },
       "trial_start": {
         "message": "Su prueba no tiene una fecha de inicio válida en este equipo, por lo que no está en uso. Suele deberse a que el reloj de este equipo no está bien.",
-        "hint": "Ajuste la fecha y la hora de este equipo y reinicie el servicio. Si eso no lo resuelve, introduzca una clave de licencia en Ajustes > Licencia."
+        "hint": "Ajuste la fecha y la hora de este equipo y reinicie el servicio. Si eso no lo resuelve, introduzca una clave de licencia en Configuración > Licencia."
       },
       "unreadable": {
         "message": "Stem no puede leer la licencia guardada, por lo que ahora solo funciona el reflector.",
@@ -122,7 +122,7 @@
       },
       "not_in_force": {
         "message": "La licencia guardada no está en vigor en este equipo, por lo que ahora solo funciona el reflector.",
-        "hint": "Escriba su clave de licencia actual en Ajustes > Licencia."
+        "hint": "Escriba su clave de licencia actual en Configuración > Licencia."
       },
       "unavailable": {
         "message": "La gestión de licencias no pudo iniciarse en este equipo, por lo que ahora solo funciona el reflector.",

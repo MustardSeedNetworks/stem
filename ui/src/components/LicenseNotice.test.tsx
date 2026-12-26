@@ -228,21 +228,21 @@ describe('LicenseNotice', () => {
       'cannot be opened',
       'in Settings > License',
       'no se puede abrir',
-      'en Ajustes > Licencia',
+      'en Configuración > Licencia',
     ],
     [
       'withdrawn',
       'no longer valid',
       'in Settings > License',
       'ya no es válida',
-      'en Ajustes > Licencia',
+      'en Configuración > Licencia',
     ],
     [
       'not_in_force',
       'not in force',
       'in Settings > License',
       'no está en vigor',
-      'en Ajustes > Licencia',
+      'en Configuración > Licencia',
     ],
     [
       'trial_start',
@@ -256,7 +256,7 @@ describe('LicenseNotice', () => {
       'trial has ended',
       'in Settings > License',
       'prueba ha terminado',
-      'en Ajustes > Licencia',
+      'en Configuración > Licencia',
     ],
     ['unreadable', 'cannot read', 'stem logs', 'no puede leer', 'stem logs'],
     [

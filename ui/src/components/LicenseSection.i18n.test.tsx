@@ -141,7 +141,7 @@ describe('LicenseSection — real locale copy', () => {
     const problem = screen.getByTestId('license-problem');
     expect(problem).toHaveTextContent('no se puede abrir en este dispositivo.');
     expect(problem).toHaveTextContent(
-      'Escriba su clave de licencia actual en Ajustes > Licencia.',
+      'Escriba su clave de licencia actual en Configuración > Licencia.',
     );
     expect(problem).not.toHaveTextContent('unused');
   });

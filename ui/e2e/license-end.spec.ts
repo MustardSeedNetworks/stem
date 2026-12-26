@@ -97,14 +97,14 @@ test.describe('the end of a license', () => {
  * nothing (D-STEM-187), with what the page says of it.
  */
 const PROBLEMS = [
-  ['wrong_device', /cannot be opened.*Settings > License/, /no se puede abrir.*Ajustes > Licencia/],
-  ['withdrawn', /no longer valid.*Settings > License/, /ya no es válida.*Ajustes > Licencia/],
-  ['not_in_force', /not in force.*Settings > License/, /no está en vigor.*Ajustes > Licencia/],
+  ['wrong_device', /cannot be opened.*Settings > License/, /no se puede abrir.*Configuración > Licencia/],
+  ['withdrawn', /no longer valid.*Settings > License/, /ya no es válida.*Configuración > Licencia/],
+  ['not_in_force', /not in force.*Settings > License/, /no está en vigor.*Configuración > Licencia/],
   ['unreadable', /cannot read.*stem logs/, /no puede leer.*stem logs/],
   ['no_machine_id', /machine ID.*systemd-machine-id-setup/, /máquina.*systemd-machine-id-setup/],
   ['unavailable', /could not start.*stem logs/, /no pudo iniciarse.*stem logs/],
   ['trial_start', /no valid start date.*date and time/, /inicio válida.*la fecha y la hora/],
-  ['trial_ended', /trial has ended.*Settings > License/, /prueba ha terminado.*Ajustes > Licencia/],
+  ['trial_ended', /trial has ended.*Settings > License/, /prueba ha terminado.*Configuración > Licencia/],
 ] as const;
 
 test.describe('a license that does not work', () => {
