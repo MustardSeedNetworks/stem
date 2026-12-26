@@ -6,12 +6,14 @@ package dataplane
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/big"
 	"net"
 	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,6 +125,7 @@ func turnOffIPv6(t *testing.T, ports ...string) {
 func newLinkMaster(t *testing.T) *Context {
 	t.Helper()
 	ip(t, "neigh", "replace", reflectorIP, "lladdr", reflectorMAC, "dev", vethMaster, "nud", "permanent")
+	logLinkOnFailure(t)
 
 	master, err := NewContext(vethMaster)
 	if err != nil {
@@ -130,6 +133,33 @@ func newLinkMaster(t *testing.T) *Context {
 	}
 	t.Cleanup(master.Close)
 	return master
+}
+
+// logLinkOnFailure shows how the link stood now and how it stands at the end of a test that
+// fails: a lookup that finds no neighbour may have lost it or have read another table.
+func logLinkOnFailure(t *testing.T) {
+	t.Helper()
+	before := linkState()
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the link before:\n%s\nand after:\n%s", before, linkState())
+		}
+	})
+}
+
+func linkState() string {
+	var state strings.Builder
+	state.WriteString(time.Now().Format(time.RFC3339Nano) + "\n")
+	for _, args := range [][]string{
+		{"ip", "neigh", "show", "nud", "all"},
+		{"ip", "-d", "link", "show"},
+		{"ip", "addr", "show"},
+		{"cat", "/proc/net/arp"},
+	} {
+		out, err := exec.Command(args[0], args[1:]...).CombinedOutput()
+		fmt.Fprintf(&state, "%v (error: %v)\n%s", args, err, out)
+	}
+	return state.String()
 }
 
 // runTrial runs one RFC 2544 trial of frameSize-byte frames at rate and

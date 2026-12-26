@@ -1,2 +1,1 @@
 internal/daemonconn/daemonconntest   # test helper: only _test.go files import it
-internal/twoway                      # until the two-way test uses it (D-STEM-179); the PR that connects it removes this line

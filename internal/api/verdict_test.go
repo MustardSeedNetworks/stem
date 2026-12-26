@@ -178,6 +178,10 @@ func (d *scriptedDataplane) RunTSNLatencyTest(cfg *dp.TSNConfig) (*dp.TSNLatency
 	return scripted[*dp.TSNLatencyResult](d, *cfg)
 }
 
+func (d *scriptedDataplane) RunTwoWayTrial([16]byte, *dp.TwoWayTrial) (*dp.TwoWayOutcome, error) {
+	return scripted[*dp.TwoWayOutcome](d)
+}
+
 func (d *scriptedDataplane) RunCustomStreamTest(cfg *dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
 	return scripted[*dp.TrafficGenResult](d, *cfg)
 }

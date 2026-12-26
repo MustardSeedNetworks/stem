@@ -16,6 +16,7 @@ type Dataplane interface {
 	rfc2889Runner
 	pathCheckRunner
 	tsnRunner
+	twoWayRunner
 
 	Configure(cfg *dataplane.Config) error
 	PacketPath() (packetpath.PacketPath, bool)
@@ -33,6 +34,10 @@ type rfc2889Runner interface {
 type pathCheckRunner interface {
 	RunPathCheckThroughputTest(cfg *dataplane.PathCheckConfig) (*dataplane.PathThroughputResult, error)
 	RunPathCheckRTTTest(cfg *dataplane.PathCheckConfig) (*dataplane.PathRTTResult, error)
+}
+
+type twoWayRunner interface {
+	RunTwoWayTrial(key [16]byte, trial *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error)
 }
 
 type tsnRunner interface {

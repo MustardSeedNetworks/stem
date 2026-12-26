@@ -49,6 +49,9 @@ func Ends(reflector Reflector, master Master, test Test, lineMbps float64) Runne
 		if err != nil {
 			return nil, fmt.Errorf("run trial %d: %w", trial.Number, err)
 		}
+		if here.Sent == 0 {
+			return nil, dataplane.ErrNoTrialsRun
+		}
 		there, err := reflector.TrialCounts(ctx, trial.Number)
 		if err != nil {
 			return nil, fmt.Errorf("get the counts of trial %d: %w", trial.Number, err)

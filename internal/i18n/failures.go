@@ -47,6 +47,9 @@ const (
 	NoLink             Code = "no_link"
 	SettingOutside     Code = "setting_outside"
 	SettingNotWhole    Code = "setting_not_whole"
+	TwoWayPortHeld     Code = "two_way_port_held"
+	TwoWayNotReached   Code = "two_way_not_reached"
+	TwoWayNoneBack     Code = "two_way_none_back"
 )
 
 // Plain is a code whose texts name no value.
@@ -81,6 +84,10 @@ const (
 	SessionStopped     Plain = "session_stopped"
 	SessionExceeded    Plain = "session_exceeded"
 	SessionLink        Plain = "session_link"
+	SendsNothing       Plain = "two_way_sends_nothing"
+	TwoTags            Plain = "two_way_two_tags"
+	TrialOverLink      Plain = "two_way_over_link"
+	FarEndFailed       Plain = "two_way_far_end_failed"
 	AnswersNetAlly     Plain = "answers_netally"
 	AnswersOthers      Plain = "answers_others"
 )
@@ -118,6 +125,21 @@ func LinkFellTo(from, to float64) Failure {
 // NoLinkFor is a port that got no link within the seconds that Stem waited between two tests.
 func NoLinkFor(seconds int) Failure {
 	return Failure{NoLink, map[string]any{"seconds": seconds}}
+}
+
+// PortHeldAtReflector is a two-way test whose UDP port another program on the reflector holds.
+func PortHeldAtReflector(port int) Failure {
+	return Failure{TwoWayPortHeld, map[string]any{"port": port}}
+}
+
+// NothingReached is a two-way test of which no frame reached the reflector's UDP port.
+func NothingReached(port int) Failure {
+	return Failure{TwoWayNotReached, map[string]any{"port": port}}
+}
+
+// NothingBackFrom is a two-way test in which no frame came back from the reflector's UDP port.
+func NothingBackFrom(port int) Failure {
+	return Failure{TwoWayNoneBack, map[string]any{"port": port}}
 }
 
 // OtherReflectorAt is a reflector at address that is not the paired one.

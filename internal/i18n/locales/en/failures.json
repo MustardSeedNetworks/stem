@@ -159,6 +159,34 @@
     "message": "The reflector ended the test because it passed the agreed rate or time.",
     "hint": "Run the test again. If it happens again, run `stem support-bundle` and report it."
   },
+  "two_way_sends_nothing": {
+    "message": "This reflector cannot send a stream of its own, which the two-way test needs.",
+    "hint": "Update Stem on the reflector, or run the test with a reflector on Linux."
+  },
+  "two_way_port_held": {
+    "message": "Another program on the reflector holds UDP port {{port}}, which the two-way test needs.",
+    "hint": "Stop that program, or run the test with another reflector."
+  },
+  "two_way_not_reached": {
+    "message": "None of the test's frames reached the reflector on UDP port {{port}}, though the two computers can talk to each other.",
+    "hint": "Check that every firewall on the path lets UDP port {{port}} through to the reflector. This is not a loss of 100%: nothing was measured."
+  },
+  "two_way_none_back": {
+    "message": "The reflector sent its stream, and none of its frames reached this computer.",
+    "hint": "Check that every firewall on the path lets UDP from the reflector's port {{port}} through to this computer. This is not a loss of 100%: nothing was measured."
+  },
+  "two_way_two_tags": {
+    "message": "The test's frames reach the reflector with two VLAN tags, and Stem sends no more than one.",
+    "hint": "Run the test without a VLAN, or connect the reflector to a port where at most one tag is left."
+  },
+  "two_way_over_link": {
+    "message": "The reflector's link does not carry the rate asked of it, as the link is now or with the VLAN tag that the frames arrive with.",
+    "hint": "Check the reflector's link speed, or enter a lower rate from the reflector."
+  },
+  "two_way_far_end_failed": {
+    "message": "The reflector could not run its half of the test.",
+    "hint": "Look at the log on the reflector, then run the test again."
+  },
   "answers_netally": {
     "message": "The reflector is on the NetAlly profile, which does not answer Stem's tests.",
     "hint": "On the reflector's Reflector page, stop it, choose the profile MSN and start it. Then run the test again."

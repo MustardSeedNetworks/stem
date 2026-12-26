@@ -158,7 +158,7 @@ func TestADoubtAtTheRatesEnteredHasNoVerdict(t *testing.T) {
 	p.alter = func(trial *twoway.Trial) { *trial.Ways[down].Dropped = trial.Ways[down].Lost() }
 	r := p.result(t)
 	if got := r.Judge(); got.Verdict != modtypes.VerdictInconclusive || r.Down.Asked.LossPct <= r.Down.MaxLossPct ||
-		r.Down.AtAsked != modtypes.VerdictInconclusive || r.Up.AtAsked != modtypes.VerdictPass {
+		r.Down.Loss != modtypes.Unjudged(modtypes.ComputerBehind) || r.Up.Loss.State != modtypes.Met {
 		t.Errorf("%+v of %+v, want no verdict, though up held", got, r)
 	}
 	got := (&twoway.Result{}).Judge()
@@ -177,5 +177,32 @@ func TestDropsThatNobodyKnowsAreKeptAsNull(t *testing.T) {
 	if text := string(kept); strings.Count(text, `"receiverDropped":null`) != 1 ||
 		strings.Count(text, `"receiverDropped":0`) != 1 || strings.Contains(text, `"held"`) {
 		t.Errorf("%s, want null up, 0 down, and no rates that held", text)
+	}
+}
+
+// A measurement of a link that became slower meanwhile is held against nothing.
+func TestAResultWhoseMarksWereTakenDoesNotFail(t *testing.T) {
+	for _, p := range []path{{up: 20, down: 100}, {down: 100}, {up: 100, down: 100}} {
+		r := p.result(t)
+		if r.Up.Nothing != (p.up == 0) {
+			t.Fatalf("%v up: Nothing is %t", p.up, r.Up.Nothing)
+		}
+		modtypes.TakeMarks(r, modtypes.LinkSlower)
+		if got := r.Judge(); got.Verdict == modtypes.VerdictPass || got.Verdict == modtypes.VerdictFail {
+			t.Errorf("%v up and %v down: %+v, want neither a pass nor a failure", p.up, p.down, got)
+		}
+	}
+}
+
+func TestTheMarkSaysWhyALossWasNotJudged(t *testing.T) {
+	for want, alter := range map[modtypes.MarkReason]func(*twoway.Way){
+		modtypes.Unmeasured:     func(w *twoway.Way) { w.Dropped = nil },
+		modtypes.SentTooLittle:  func(w *twoway.Way) { w.Sent, w.NotSent, w.Received = w.Sent/2, w.Sent/2, w.Sent/2 },
+		modtypes.ComputerBehind: func(w *twoway.Way) { w.Received, *w.Dropped = w.Sent/2, w.Sent },
+	} {
+		p := path{up: 100, down: 100, alter: func(trial *twoway.Trial) { alter(&trial.Ways[up]) }}
+		if r := p.result(t); r.Up.Loss != modtypes.Unjudged(want) || r.Down.Loss.State != modtypes.Met {
+			t.Errorf("%+v up and %+v down, want up not judged because of %s", r.Up.Loss, r.Down.Loss, want)
+		}
 	}
 }
