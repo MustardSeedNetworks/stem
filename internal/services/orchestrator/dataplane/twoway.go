@@ -16,8 +16,13 @@ var (
 	ErrNothingArrived = errors.New("none of the test master's frames arrived")
 	// ErrTwoTags is frames that arrive with two VLAN tags, which Stem cannot send.
 	ErrTwoTags = errors.New("the test master's frames arrive with two VLAN tags")
+	// ErrTagDoesNotFit is frames that arrive with a VLAN tag, when the link has no room for
+	// one on each frame sent back.
+	ErrTagDoesNotFit = errors.New("the link does not carry the trial with a VLAN tag on each frame")
 	// ErrStillRuns is a trial that did not end when it was told to. It sends nothing any more.
 	ErrStillRuns = errors.New("the two-way trial did not end and was cut off")
+	// ErrStillSends is one that could not be cut off either.
+	ErrStillSends = errors.New("the two-way trial did not end and may still send")
 )
 
 // FarEndConfig is where the reflector's half of a two-way trial sends and listens.
@@ -38,6 +43,8 @@ type TwoWayTrial struct {
 	// RatePct is of the link, with the preamble and the gap of each frame.
 	RatePct          float64
 	Warmup, Measured time.Duration
+	// TagFits is whether the far end's link carries the trial with a VLAN tag on each frame.
+	TagFits bool
 }
 
 // TwoWayOutcome is what one end sent and received in the measured part of a trial.

@@ -32,6 +32,8 @@ type pairedSessions struct {
 	reflector func() broadcaster
 	// linkMbps is how fast the link that a session's test runs on is here, or 0.
 	linkMbps func(*refsession.Session) float64
+	// twoWay is nil where this computer cannot send a stream of its own.
+	twoWay *twoWaySessions
 	// halt stops the reflector.
 	halt func()
 	// every is how often the bytes sent are checked.
@@ -43,8 +45,17 @@ type pairedSessions struct {
 }
 
 func (p *pairedSessions) prepare(session *refsession.Session) *refsession.RefusedError {
+	if p.twoWay != nil {
+		if refused := p.twoWay.ready(session.Request.Test); refused != nil {
+			return refused
+		}
+	}
 	if session.Request.Test != refsession.TestBroadcast {
-		refused := p.fitsLink(session)
+		fits := p.fitsLink
+		if session.Request.Test == refsession.TestTwoWay {
+			fits = p.twoWay.fits
+		}
+		refused := fits(session)
 		if refused == nil {
 			go p.watch(session, func() bool { return true }) // Whoever sends counts it.
 		}

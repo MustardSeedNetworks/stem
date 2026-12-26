@@ -63,6 +63,8 @@ func (e *RefusedError) Error() string {
 		return fmt.Sprintf("the reflector needs a rate of at least %g Mbps", e.Limit)
 	case ReasonLink:
 		return fmt.Sprintf("the reflector's link carries at most %g Mbps", e.Limit)
+	case ReasonLinkShared:
+		return fmt.Sprintf("the reflector's half duplex link carries at most %g Mbps both ways together", e.Limit)
 	case ReasonLinkUnknown:
 		return "the reflector does not know how fast its link is"
 	case ReasonDuration:
@@ -403,7 +405,11 @@ func (c *Client) listen() {
 }
 
 func (c *Client) stayAlive() {
-	ticker := time.NewTicker(aliveEvery)
+	every := aliveEvery
+	if c.twoWay != nil {
+		every = twoWayAliveEvery
+	}
+	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
 		select {

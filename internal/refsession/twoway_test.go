@@ -388,3 +388,44 @@ func TestAnAnswerThatDoesNotFitEndsTheSession(t *testing.T) {
 		<-stopped
 	})
 }
+
+// The reflector must not go on sending for a test master that is gone. A full link can hold up
+// the messages of one that is not, while its frames arrive.
+func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
+	for name, tc := range map[string]struct {
+		frames bool
+		lasts  time.Duration
+	}{
+		"silent":     {false, 3 * time.Second},
+		"its frames": {true, 5 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := startFarEnd(t, sending(make(chan struct{}, 1), make(chan struct{}, 1)))
+			conn := refsession.GreetForTest(t, r.code, twoWayRequest())
+			defer func() { _ = conn.Close() }()
+			began := time.Now()
+			if tc.frames {
+				session := r.Current()
+				for time.Since(began) < tc.lasts-3*time.Second {
+					session.Heard()
+					time.Sleep(10 * time.Millisecond)
+				}
+			}
+			r.endedFor(t, refsession.ReasonQuiet)
+			if took := time.Since(began); took < tc.lasts-200*time.Millisecond || took > tc.lasts+time.Second {
+				t.Errorf("it ended after %v, want %v", took, tc.lasts)
+			}
+		})
+	}
+}
+
+func TestATestMasterKeepsItsTwoWaySessionOpen(t *testing.T) {
+	r := startFarEnd(t, counting)
+	client := open(t, r.code, twoWayRequest())
+	select {
+	case <-client.Done():
+		t.Fatalf("the session ended for %q", client.Why())
+	case <-time.After(3500 * time.Millisecond):
+	}
+}
