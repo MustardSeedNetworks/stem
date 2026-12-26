@@ -1921,7 +1921,7 @@ jobs:
       setup-command: E2E_ADMIN_PASSWORD="$(cat "$RUNNER_TEMP/stem-phone-width/admin-password")" node ui/e2e/phone-width-sign-in.ts
       storage-state: phone-width-state.json
       routes: '["/reflector", "/tests/benchmark", "/tests/servicetest", "/tests/trafficgen", "/tests/measure", "/tests/certify", "/devices", "/campaigns", "/results"]'
-      rail-testid: desktop-sidebar
+      rail-testid: sidebar-desktop
       primary-action-testid: start-test-button
 
   # ============================================================================

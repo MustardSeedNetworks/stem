@@ -38,6 +38,8 @@ process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--no-experimental-webstor
   .filter(Boolean)
   .join(' ');
 
+const CLASS_NAMES = 'src/test/classNames.test.ts';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -72,12 +74,31 @@ export default defineConfig({
         throw new Error(`Unexpected test warning: ${log}`);
       }
     },
-    setupFiles: ['./src/test/setup.ts'],
     // Above what one findBy may take (src/test/setup.ts), so that a failure
     // names the element and not the clock.
     testTimeout: 30_000,
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['src/components/__stories__/**', 'node_modules/'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          setupFiles: ['./src/test/setup.ts'],
+          include: ['src/**/*.{test,spec}.{ts,tsx}'],
+          exclude: [CLASS_NAMES, 'src/components/__stories__/**', 'node_modules/'],
+        },
+      },
+      {
+        // Reads the CSS the build makes. Tailwind loads only outside the app's
+        // browser environment.
+        extends: true,
+        test: {
+          name: 'class-names',
+          environment: 'node',
+          pool: 'threads',
+          include: [CLASS_NAMES],
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'json-summary', 'html', 'lcov'],

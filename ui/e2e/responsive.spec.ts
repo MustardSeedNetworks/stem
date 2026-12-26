@@ -1,5 +1,5 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './fixtures';
 import { rail } from './helpers/rail';
 import { useRole } from './helpers/role';
@@ -19,6 +19,9 @@ const viewports = {
 } as const;
 
 const MIN_TOUCH_TARGET_PX = 32;
+// An icon button inside a page may be drawn at the WCAG 2.5.8 minimum: ui-shared
+// gives it a 44px hit area on a touch screen.
+const MIN_PAGE_ICON_BUTTON_PX = 24;
 const MIN_READABLE_FONT_PX = 12;
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -31,8 +34,8 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   );
 }
 
-async function expectTouchTargetsMeetMinimum(page: Page): Promise<void> {
-  const buttons = page.locator('button');
+async function expectTouchTargetsMeetMinimum(within: Page | Locator): Promise<void> {
+  const buttons = within.locator('button:visible');
   const count = await buttons.count();
   expect(count, 'page should render at least one button').toBeGreaterThan(0);
 
@@ -43,8 +46,12 @@ async function expectTouchTargetsMeetMinimum(page: Page): Promise<void> {
     if (!(await button.isVisible())) continue;
     const box = await button.boundingBox();
     if (!box) continue;
-    expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    const pageIcon = await button.evaluate(
+      (node) => node.closest('main') !== null && node.textContent?.trim() === '',
+    );
+    const least = pageIcon ? MIN_PAGE_ICON_BUTTON_PX : MIN_TOUCH_TARGET_PX;
+    expect(box.width).toBeGreaterThanOrEqual(least);
+    expect(box.height).toBeGreaterThanOrEqual(least);
   }
 }
 
@@ -112,19 +119,8 @@ test.describe('Responsive Design', () => {
 });
 
 /**
- * Mobile navigation.
- *
- * #639 asked why no phone or tablet layout is exercised. Half of that was
- * already wrong — the tests above drive 375px and 768px viewports and assert
- * overflow, touch-target size and font size. What genuinely could not be
- * tested was the part the issue cares most about: "a control that is
- * unreachable behind a collapsed nav".
- *
- * Below the `lg` breakpoint the desktop rail is `display:none`, so every
- * existing spec's `sidebar-*` locator is unclickable, and the mobile drawer
- * that replaces it rendered with no test ids at all (`body(false)`). There was
- * no way in. The toggle now carries `mobile-nav-toggle` and the drawer
- * `mobile-sidebar`.
+ * Mobile navigation: below the `lg` breakpoint the rail is `display:none`, and
+ * the top bar's menu is the only way to another page.
  *
  * These run with `hasTouch` so the taps are real touch events rather than
  * synthetic mouse clicks — a target that only responds to a mouse would pass
@@ -152,49 +148,59 @@ test.describe('Mobile navigation', () => {
     await expect(rail(page, 'rail-settings')).toBeHidden();
   });
 
-  test('the drawer opens on tap and exposes the module links', async ({ page }) => {
-    const drawer = page.getByTestId('mobile-sidebar');
-    const toggle = page.getByTestId('mobile-nav-toggle');
+  const toggle = (page: Page) => page.getByTestId('mobile-menu-toggle');
+  const menu = (page: Page) => page.getByTestId('sidebar-mobile');
+  const benchmark = (page: Page) => menu(page).getByTestId('nav-item-tests/benchmark');
 
-    await expect(toggle).toBeVisible();
-    await toggle.tap();
+  test('the menu names its pages, also when the rail was left collapsed', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await rail(page, 'rail-collapse').click();
+    await page.setViewportSize(viewports.mobile);
 
-    await expect(drawer).toBeInViewport();
-    await expect(drawer.getByTestId('nav-tests-benchmark')).toBeVisible();
+    await toggle(page).tap();
+    await expect(benchmark(page)).toHaveText('Throughput (RFC 2544)');
+    await expect(menu(page).getByTestId('rail-sign-out')).toBeInViewport({ ratio: 1 });
+    await expectTouchTargetsMeetMinimum(menu(page));
   });
 
-  test('the closed drawer is hidden, not parked off-screen', async ({ page }) => {
-    const drawer = page.getByTestId('mobile-sidebar');
-    const toggle = page.getByTestId('mobile-nav-toggle');
-
-    // Off-canvas alone left the drawer's links in the tab order and its box at
-    // x -288..0, which the fleet's 390px gate fails as leaving the viewport.
-    await expect(drawer).toBeHidden();
-
-    await toggle.tap();
-    await expect(drawer).toBeVisible();
-    await toggle.tap();
-    await expect(drawer).toBeHidden();
-  });
-
-  test('a module link in the drawer navigates', async ({ page }) => {
-    await page.getByTestId('mobile-nav-toggle').tap();
-
-    const drawer = page.getByTestId('mobile-sidebar');
-    await drawer.getByTestId('nav-tests-benchmark').tap();
-
+  test('a link in the menu navigates, and browser back closes it too', async ({ page }) => {
+    await page.goto('/results');
+    await toggle(page).tap();
+    await benchmark(page).tap();
     await expect(page).toHaveURL(/\/tests\/benchmark$/);
     await expect(page.getByTestId('page-header-title')).toHaveText('Throughput (RFC 2544)');
-    // The drawer covers the page it was asked for.
-    await expect(drawer).toBeHidden();
+    await expect(menu(page)).toBeHidden();
+
+    await toggle(page).tap();
+    await expect(benchmark(page)).toHaveAttribute('aria-current', 'page');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/results$/);
+    await expect(menu(page)).toBeHidden();
   });
 
-  test('the toggle is labelled for its current state, in the active locale', async ({ page }) => {
-    const toggle = page.getByTestId('mobile-nav-toggle');
-
-    // Both attributes were hardcoded English regardless of locale.
-    await expect(toggle).toHaveAttribute('aria-label', 'Open menu');
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute('aria-label', 'Close menu');
+  test('the menu keeps Tab inside, and Escape closes it', async ({ page }) => {
+    await toggle(page).tap();
+    await expect(benchmark(page)).toBeVisible();
+    for (const key of ['Shift+Tab', 'Tab', 'Tab']) {
+      await page.keyboard.press(key);
+      expect(await menu(page).evaluate((el) => el.contains(document.activeElement)), key).toBe(
+        true,
+      );
+    }
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await expect(toggle(page)).toBeFocused();
   });
+
+  for (const [action, drawer] of [
+    ['rail-help', 'help-drawer'],
+    ['rail-settings', 'settings-drawer'],
+  ] as const) {
+    test(`the menu closes when ${action} opens its drawer`, async ({ page }) => {
+      await toggle(page).tap();
+      await menu(page).getByTestId(action).tap();
+      await expect(page.getByTestId(drawer)).toBeVisible();
+      await expect(menu(page)).toBeHidden();
+    });
+  }
 });

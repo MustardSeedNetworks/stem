@@ -3,13 +3,13 @@
  * a refusal is reported.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { safeGetItem, safeSetItem } from './storage';
+import { safeStorage } from './storage';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('safeGetItem and safeSetItem', () => {
+describe('safeStorage', () => {
   it('reports a refused read and write through the logger', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubGlobal('localStorage', {
@@ -21,8 +21,8 @@ describe('safeGetItem and safeSetItem', () => {
       },
     });
 
-    expect(safeGetItem('k')).toBeNull();
-    expect(safeSetItem('k', 'v')).toBe(false);
+    expect(safeStorage.getItem('k')).toBeNull();
+    expect(safeStorage.setItem('k', 'v')).toBe(false);
 
     expect(warn.mock.calls.map(([, context]) => context)).toMatchObject([
       { message: 'localStorage read refused', component: 'storage', additionalData: { key: 'k' } },

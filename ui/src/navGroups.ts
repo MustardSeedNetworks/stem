@@ -14,26 +14,17 @@
  * registry uses, and the group label from the same common.sections.* key the
  * page kicker uses, so the rail and the page header cannot disagree.
  */
-import {
-  Award,
-  BarChart3,
-  History,
-  ListChecks,
-  Repeat,
-  Router,
-  Settings2,
-  Waves,
-  Zap,
-} from 'lucide-react';
+import type { AppNavGroup } from '@mustardseednetworks/ui-shared/AppNav';
+import { productIcons } from '@mustardseednetworks/ui-shared/productIcons';
+import { Award, BarChart3, History, ListChecks, Repeat, Settings2, Waves, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useRole } from './contexts/RoleContext';
-import type { SidebarNavGroup } from './ui/Sidebar';
 
-export function useNavGroups(): SidebarNavGroup[] {
+export function useNavGroups(): AppNavGroup[] {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
   const { role } = useRole();
-  const results: SidebarNavGroup = {
+  const results: AppNavGroup = {
     id: 'results',
     label: '',
     items: [{ path: '/results', label: t('history.label'), icon: History }],
@@ -71,7 +62,7 @@ export function useNavGroups(): SidebarNavGroup[] {
     {
       ...results,
       items: [
-        { path: '/devices', label: t('devices.label'), icon: Router },
+        { path: '/devices', label: t('devices.label'), icon: productIcons.devices },
         { path: '/campaigns', label: t('campaigns.label'), icon: ListChecks },
         ...results.items,
       ],

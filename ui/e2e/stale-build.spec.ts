@@ -19,7 +19,7 @@ async function openResults(page: Page): Promise<void> {
   await useRole(page, 'test_master');
   await page.goto('/');
   await expect(page.getByTestId('page-header-title')).toBeVisible();
-  await rail(page, 'nav-results').click();
+  await rail(page, 'nav-item-results').click();
   await expect(page).toHaveURL(/\/results$/);
 }
 
@@ -50,5 +50,5 @@ test('a page file that stays missing says Stem was updated', async ({ page }) =>
   await expect(page.getByTestId('page-load-error')).toContainText('Stem was updated');
   await expect(page.getByTestId('page-load-reload')).toBeVisible();
   // The rest of the app stays up.
-  await expect(rail(page, 'nav-results')).toBeVisible();
+  await expect(rail(page, 'nav-item-results')).toBeVisible();
 });

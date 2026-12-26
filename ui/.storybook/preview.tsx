@@ -3,6 +3,7 @@ import { I18nextProvider } from 'react-i18next';
 import { ToastProvider } from '../src/components/ui/Toast';
 import { RoleProvider } from '../src/contexts/RoleContext';
 import i18n from '../src/i18n';
+import '../src/fonts';
 import '../src/index.css';
 
 /* Storybook has no daemon behind it, so useBuildVersion's fetch of /__version

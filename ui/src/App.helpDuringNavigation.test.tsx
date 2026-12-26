@@ -52,7 +52,9 @@ it('opens help for the destination once its page arrives, not over the page bein
   );
   const help = screen.getByTestId('page-header-help-button');
 
-  fireEvent.click(within(screen.getByTestId('desktop-sidebar')).getByTestId('nav-tests-measure'));
+  fireEvent.click(
+    within(screen.getByTestId('sidebar-desktop')).getByTestId('nav-item-tests/measure'),
+  );
   fireEvent.click(help);
   expect(window.location.pathname).toBe('/tests/measure');
   await act(async () => {});

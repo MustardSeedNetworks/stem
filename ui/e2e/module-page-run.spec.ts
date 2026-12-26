@@ -86,7 +86,7 @@ test.describe('configure and run a test from its module page', () => {
 
     // Measure: tick one test and run from here. Client-side navigation keeps the
     // selection, as moving between rail pages does.
-    await page.getByTestId('desktop-sidebar').getByTestId('nav-tests-measure').click();
+    await page.getByTestId('sidebar-desktop').getByTestId('nav-item-tests/measure').click();
     await expect(page.getByTestId('test-picker-probe')).toBeVisible({ timeout: 10000 });
     await testCheckbox(page, 'udp_probe').check();
 
@@ -95,7 +95,7 @@ test.describe('configure and run a test from its module page', () => {
     expect(fromMeasure.tests?.[0]?.config?.probe).toBeTruthy();
 
     // Back on Benchmark, Run starts the throughput test with the edited config.
-    await page.getByTestId('desktop-sidebar').getByTestId('nav-tests-benchmark').click();
+    await page.getByTestId('sidebar-desktop').getByTestId('nav-item-tests/benchmark').click();
     await expect(page.getByTestId('rfc2544-config-form')).toBeVisible({ timeout: 10000 });
     await expect(testCheckbox(page, 'rfc2544_throughput')).toBeChecked();
 
