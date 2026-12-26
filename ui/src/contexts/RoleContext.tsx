@@ -147,8 +147,8 @@ export interface RoleContextValue {
   clearRoleSwitchError: () => void;
   /** The daemon took the last switch and could not save it: it holds until a restart. */
   roleNotSaved: boolean;
-  /** The reflector's settings were saved, and the role with them. */
-  markRoleSaved: () => void;
+  /** The reflector's settings were saved, and this role with them. */
+  markRoleSaved: (saved: StemRole) => void;
 }
 
 const RoleContext = createContext<RoleContextValue | null>(null);
@@ -239,9 +239,12 @@ export function RoleProvider({ children }: RoleProviderProps) {
     setRoleSwitchError(null);
   }, []);
 
-  const markRoleSaved = useCallback((): void => {
-    setRoleNotSaved(false);
-  }, []);
+  const markRoleSaved = useCallback(
+    (saved: StemRole): void => {
+      if (saved === role) setRoleNotSaved(false);
+    },
+    [role],
+  );
 
   const value = useMemo<RoleContextValue>(
     () => ({

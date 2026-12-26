@@ -95,6 +95,8 @@ describe('BackupSection', () => {
     await restoreFile();
 
     expect(await screen.findByTestId('restore-done')).toHaveTextContent('will not start at boot');
+    // Only a reload leads on: the page then reads the role and the settings again.
+    await userEvent.keyboard('{Escape}');
     expect(screen.getByTestId('restore-reload')).toBeInTheDocument();
     const sent = fetchMock.mock.calls.find(([url]) => url === SETTINGS_RESTORE_ENDPOINT)?.[1];
     expect(sent.body).toBe(BACKUP);

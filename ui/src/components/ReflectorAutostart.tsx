@@ -68,13 +68,14 @@ function AutostartCard({ interfaceName, profile, onApproved }: AutostartCardProp
     };
   }, []);
 
-  const { markRoleSaved } = useRole();
+  const { role, markRoleSaved } = useRole();
   const save = async (request: AutostartRequest): Promise<void> => {
     setSaving(true);
     setSaveError(null);
     try {
       setRecorded(await saveReflectorAutostart(request));
-      markRoleSaved();
+      // Turning it on saves the Reflector role, whichever one is on screen.
+      markRoleSaved(request.enabled ? 'reflector' : role);
     } catch (thrown) {
       setSaveError(toActionError(thrown));
     } finally {

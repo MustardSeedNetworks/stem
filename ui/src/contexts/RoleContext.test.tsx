@@ -304,7 +304,10 @@ describe('switching succeeds', () => {
     await waitFor(() => expect(result.current.roleNotSaved).toBe(true));
     expect(result.current.role).toBe('test_master');
 
-    act(() => result.current.markRoleSaved());
+    act(() => result.current.markRoleSaved('reflector'));
+    expect(result.current.roleNotSaved).toBe(true);
+
+    act(() => result.current.markRoleSaved('test_master'));
     expect(result.current.roleNotSaved).toBe(false);
   });
 
