@@ -330,6 +330,17 @@ func TestARecordKeepsTheCodeOfAFailure(t *testing.T) {
 			failure: &i18n.Failure{Code: "port_gone"},
 			message: "The test was not measured: this computer's port disappeared while the test ran.",
 		},
+		"the port is off": {
+			err:     fmt.Errorf("probe failed: UDP probe: %w", dataplane.ErrPortOff),
+			failure: &i18n.Failure{Code: "port_off"},
+			message: "The test was not measured: this computer's port was turned off while the test ran.",
+		},
+		"the link was lost": {
+			err:     fmt.Errorf("certify failed: %w", errors.Join(dataplane.ErrCancelled, dataplane.ErrLinkLost)),
+			failure: &i18n.Failure{Code: "link_lost"},
+			message: "The test was not measured: the link of this computer's port went down while the test ran. " +
+				"The cable, the port or the device at the other end can be the cause.",
+		},
 		"Stem's program taken off": {
 			err:     fmt.Errorf("probe failed: UDP probe: %w", dataplane.ErrProgramRemoved),
 			failure: &i18n.Failure{Code: "program_removed"},

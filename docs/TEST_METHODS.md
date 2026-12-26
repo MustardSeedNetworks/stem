@@ -59,6 +59,13 @@ test type has no section, or when a section's verdict does not match the code
   the run stops, and a test during which it fell is inconclusive. The far end's link is
   checked before each test only when the device is paired. Otherwise a slower link there
   looks like loss on the path.
+- **A lost link.** A test is not measured if the port it runs on was without a link at
+  any moment while it ran, or was turned off: frames are lost then, and nothing shows
+  whether the cable, the port or the device was the cause. No further trial starts.
+  Restarting the Reflector on the other computer during a test can also take the link
+  down, and then the test is not measured either. Only the stream of `rfc2544_reset` may
+  lose its link, because a device on the same cable takes it down when it restarts. On a
+  bond or a bridge, Stem watches the network cards below it too, but not virtual ports.
 - **Timing.** Every frame that comes back is timed on the test master's own
   clock. Minimum, mean and maximum are exact. A percentile is never too low, and
   is too high by 0.78 % at most.

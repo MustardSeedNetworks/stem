@@ -175,6 +175,14 @@
     "message": "La prueba no se pudo medir: el puerto de este equipo desapareció durante la prueba.",
     "hint": "Si el puerto es un adaptador USB, compruebe que esté bien conectado. Si no lo es, compruebe si la interfaz se eliminó de este equipo. Después, repita las pruebas."
   },
+  "port_off": {
+    "message": "La prueba no se pudo medir: el puerto de este equipo fue desactivado durante la prueba.",
+    "hint": "El resultado no dice nada sobre el dispositivo. Active el puerto y repita las pruebas."
+  },
+  "link_lost": {
+    "message": "La prueba no se pudo medir: el puerto de este equipo perdió el enlace durante la prueba. La causa puede estar en el cable, en el puerto o en el dispositivo del otro extremo.",
+    "hint": "Compruebe el cable y los puertos de ambos extremos y repita las pruebas. Si el dispositivo está conectado directamente y esto vuelve a ocurrir bajo carga, compruebe si el dispositivo se reinicia."
+  },
   "program_removed": {
     "message": "La prueba no se pudo medir por una causa en este equipo: el programa XDP de Stem fue retirado del puerto durante la prueba.",
     "hint": "El resultado no dice nada sobre el dispositivo. Averigüe si otro programa u otro administrador de este equipo retira programas XDP y repita las pruebas."

@@ -760,6 +760,9 @@ func CalcPPS(_ uint64, _ uint32) uint64 {
 // LineRateBps is 0: a build with no dataplane asks no driver (stub).
 func LineRateBps(string) uint64 { return 0 }
 
+// WatchPort finds nothing: no test runs in this build.
+func WatchPort(string) func() error { return func() error { return nil } }
+
 // RunProbeTest sends UDP probes (stub).
 func (c *Context) RunProbeTest(_ *ProbeConfig) (*ProbeResult, error) {
 	return nil, ErrNotSupported

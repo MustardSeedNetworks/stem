@@ -347,12 +347,13 @@ func (s *endedSession) Close() error         { s.closed = true; return nil }
 type recordingExecutor struct {
 	session   any
 	cancelled chan struct{}
+	err       error
 }
 
 func (e *recordingExecutor) Execute(_ string, cfg *modtypes.TestConfig) (*modtypes.Result, error) {
 	e.session = cfg.Params[certify.ParamPairedSession]
 	<-e.cancelled
-	return &modtypes.Result{}, nil
+	return &modtypes.Result{}, e.err
 }
 func (e *recordingExecutor) Cancel() { close(e.cancelled) }
 func (*recordingExecutor) Close()    {}
@@ -360,15 +361,28 @@ func (*recordingExecutor) Close()    {}
 // Frames sent after the session has ended are not answered, which would read as
 // the switch losing them.
 func TestATestWhoseSessionEndedHasNoResult(t *testing.T) {
+	for name, tc := range map[string]struct {
+		testErr error
+		reason  string
+	}{
+		"ended by the reflector": {dataplane.ErrCancelled, "code replaced"},
+		"broke with the link":    {errors.Join(dataplane.ErrCancelled, dataplane.ErrLinkLost), "port went down"},
+	} {
+		t.Run(name, func(t *testing.T) { testWhoseSessionEnded(t, tc.testErr, tc.reason) })
+	}
+}
+
+func testWhoseSessionEnded(t *testing.T, testErr error, reason string) {
+	t.Helper()
 	session := &endedSession{}
 	s := &Server{}
 	s.reflectorSession = func(context.Context, runDevice, string, *modtypes.TestConfig) (pairedSession, error) {
 		return session, nil
 	}
-	exec := &recordingExecutor{cancelled: make(chan struct{})}
+	exec := &recordingExecutor{cancelled: make(chan struct{}), err: testErr}
 	cfg := &modtypes.TestConfig{Params: map[string]any{}}
 	result, err := s.executeOne(t.Context(), exec, runDevice{}, certify.TestRFC2889Broadcast, cfg)
-	if result != nil || err == nil || !strings.Contains(classifyRunFailure(err).Message, "code replaced") {
+	if result != nil || err == nil || !strings.Contains(classifyRunFailure(err).Message, reason) {
 		t.Errorf("result %v, err %v; want no result and the reason", result, err)
 	}
 	if exec.session != (refsession.FrameKey{7}) || !session.closed {

@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
 )
 
@@ -71,6 +72,9 @@ func (s *Server) executeOne(
 	close(finished)
 	select {
 	case <-session.Done():
+		if dataplane.PortFailed(err) { // The session broke for want of a link.
+			return nil, err
+		}
 		return nil, sessionEnded(session.Why())
 	default:
 	}
