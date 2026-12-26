@@ -178,6 +178,7 @@ export interface TestResultResponse {
   stemVersion?: string;
   stemCommit?: string;
   packetPath?: PacketPath;
+  packetPathsDiffer?: boolean;
   linkSpeed?: Speed;
   linkFell?: boolean;
   farEndUnchecked?: boolean;

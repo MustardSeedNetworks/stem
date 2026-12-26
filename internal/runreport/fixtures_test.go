@@ -112,7 +112,7 @@ func (m measured) step(t *testing.T) api.RunPlanStep {
 	result := &api.TestResultResponse{
 		Status: "completed", TestType: m.testType, Module: module.Name(), Verdict: verdict,
 		Criteria: m.criteria, Data: data,
-		PacketPath:      &packetpath.PacketPath{Path: packetpath.PathXDP},
+		PacketPath:      xdpPath(),
 		FarEndUnchecked: !certify.NeedsPairing(m.testType),
 	}
 	status, reason := "passed", ""
@@ -590,4 +590,11 @@ func fixtures() map[string][]measured {
 			},
 		}},
 	}
+}
+
+func xdpPath() *packetpath.PacketPath {
+	path := packetpath.FromFacts(packetpath.Facts{
+		Path: packetpath.PathXDP, Attach: packetpath.AttachNative, ZeroCopy: true, Queues: 1,
+	}, true)
+	return &path
 }

@@ -41,8 +41,8 @@ Started: 2026-12-22 22:01:00 UTC-07:00
 Ended: 2026-12-22 22:05:00 UTC-07:00
 Run ID: run-1
 Link speed: 1000 Mbps, reported by the driver
-Packet path: AF_XDP
-Run record (SHA-256): 847e491428bd4b6a8ba6a9b9e466c564d4da6e7c3d67c29d433b8c5f5da07315
+Packet path in the test computer: XDP (native, zero-copy)
+Run record (SHA-256): 08c5116b306d3a73ec6d43e3e46387ee1922b24c7c05e2dd71f14fd83ef8121f
 
 The far end's link speed was not checked.
 
@@ -53,6 +53,7 @@ Pass or fail: Passes when every step is within your FLR, FD and FDV limits, and 
 Standard: ITU-T Y.1564 (02/2016) clause 8: the CIR step test, and the non-color-aware EIR (B.2) and traffic policing (C.2) tests.
 CIR: 100 Mbit/s
 Time per step: 60 s
+Packet path in the test computer: XDP (native, zero-copy)
 EIR: Not tested in this run
 Traffic policing: Not tested in this run
 
@@ -109,8 +110,8 @@ Started: 2026-12-22 22:01:00 UTC-07:00
 Ended: 2026-12-22 22:05:00 UTC-07:00
 Run ID: run-other
 Link speed: 1000 Mbps, reported by the driver
-Packet path: AF_XDP
-Run record (SHA-256): 2248f05523023e13fdfbae368a4ba5c231b2fc8df882439e9aba900b3b8fe823
+Packet path in the test computer: XDP (native, zero-copy)
+Run record (SHA-256): 6f23971ba8356f9a1de9d7bee791586182cbf7d71d054c7541f250175cd8d49f
 
 Another version of Stem recorded the run of this device, and this version cannot print its measurements. The verdict is the one the campaign recorded.
 

@@ -7,6 +7,7 @@
  * the stored records as they are.
  */
 
+import type { PacketPath } from '../types/generated/test-result';
 import type { HistoricalResult, Metrics } from './runHistory';
 
 const SUMMARY_COLUMNS = [
@@ -21,6 +22,7 @@ const SUMMARY_COLUMNS = [
   'linkSpeedMbps',
   'linkSpeedSource',
   'linkSpeedPortMbps',
+  'packetPath',
   'error',
 ] as const;
 
@@ -45,7 +47,7 @@ function neutralize(value: string): string {
   return value.trim() !== '' && Number.isFinite(Number(value)) ? value : `'${value}`;
 }
 
-type Row = Omit<HistoricalResult, 'steps'>;
+type Row = Omit<HistoricalResult, 'steps'> & { packetPath?: PacketPath };
 
 /**
  * A row per test of the run. A limit is a column beside the measurements,
@@ -63,6 +65,7 @@ function rowsOf({ steps, ...run }: HistoricalResult): Row[] {
     status: step.status,
     verdict: step.verdict,
     error: step.reason,
+    packetPath: step.packetPath,
     metrics: { ...limitsOf(step.criteria), ...step.metrics },
   }));
 }
@@ -82,6 +85,14 @@ function cell(value: string | number | boolean | undefined): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/** Such as `xdp native zero-copy`, so that a sheet can group the tests that compare. */
+function pathOf(path: PacketPath | undefined): string | undefined {
+  if (path?.path !== 'xdp') {
+    return path?.path;
+  }
+  return ['xdp', path.xdpAttach, path.zeroCopy ? 'zero-copy' : 'copy'].filter(Boolean).join(' ');
+}
+
 export function historyToCsv(results: readonly HistoricalResult[]): string {
   const tests = results.flatMap(rowsOf);
   const metricColumns = [...new Set(tests.flatMap((r) => Object.keys(r.metrics ?? {})))].sort();
@@ -98,6 +109,7 @@ export function historyToCsv(results: readonly HistoricalResult[]): string {
       r.linkSpeed?.mbps,
       r.linkSpeed?.source,
       r.linkSpeed?.portMbps,
+      pathOf(r.packetPath),
       r.error,
       ...metricColumns.map((key) => r.metrics?.[key]),
     ]

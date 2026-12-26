@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -24,8 +25,20 @@ func (s *Server) planResult(verdict modtypes.Verdict, message string) *TestResul
 	if link := s.runPlan.Link; link.Mbps > 0 {
 		result.LinkSpeed = &link
 	}
+	result.PacketPathsDiffer = packetpath.Differ(s.runPlan.packetPaths())
 	s.stampRunRecordLocked(result)
 	return result
+}
+
+// packetPaths are the paths of the plan's steps, nil for a step whose path is not known.
+func (p *runPlan) packetPaths() []*packetpath.PacketPath {
+	paths := make([]*packetpath.PacketPath, len(p.Steps))
+	for i, step := range p.Steps {
+		if step.Result != nil {
+			paths[i] = step.Result.PacketPath
+		}
+	}
+	return paths
 }
 
 // names lists what the plan's steps are called, each once, in plan order.

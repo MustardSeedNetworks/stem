@@ -161,6 +161,43 @@ describe('HistoryPage — list + detail', () => {
     );
   });
 
+  it('says which packet path each test took, and that two paths cannot be compared', async () => {
+    const xdp = {
+      path: 'xdp',
+      xdpAttach: 'native',
+      zeroCopy: true,
+      inKernelReflect: false,
+      queues: 1,
+      realtime: true,
+      fallbackReason: null,
+      detail: '',
+    } as const;
+    const slower = { ...xdp, path: 'af_packet', xdpAttach: null, zeroCopy: false } as const;
+    const step = { testType: 'udp_probe', module: 'measure', status: 'passed' } as const;
+    daemon = new FakeRunHistory([
+      storedRun({
+        id: 'two-paths',
+        testType: 'udp_probe',
+        completedAt: '2026-08-17T10:00:00Z',
+        result: {
+          status: 'completed',
+          packetPathsDiffer: true,
+          steps: [
+            { ...step, result: { status: 'completed', packetPath: xdp } },
+            { ...step, result: { status: 'completed', packetPath: slower } },
+          ],
+        },
+      }),
+    ]);
+    await renderHistory();
+    const paths = await within(detail()).findAllByTestId('test-packet-path');
+    expect(paths.map((path) => path.textContent)).toEqual([
+      'Packet path in the test computer: XDP (native, zero-copy)',
+      'Packet path in the test computer: AF_PACKET',
+    ]);
+    expect(within(detail()).getByTestId('paths-differ')).toBeVisible();
+  });
+
   it('makes the report of the run that was picked, not of the newest', async () => {
     daemon.runs = [noVerdict, passed];
     captureDownloads();

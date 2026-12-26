@@ -5,26 +5,13 @@
  */
 
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
-import type { TFunction } from 'i18next';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { packetPathText } from '../lib/packetPathText';
 import type { PacketPath } from '../types/api';
 
 interface PacketPathLineProps {
   path: PacketPath;
-}
-
-function pathLabel(path: PacketPath, t: TFunction<'common'>): string {
-  if (path.path !== 'xdp') {
-    return t(`reflector.packetPath.path.${path.path}`);
-  }
-  const attach = t(`reflector.packetPath.attach.${path.xdpAttach ?? 'generic'}`);
-  // An in-kernel reply binds no AF_XDP socket, so zero-copy or copy does not apply.
-  let mode = path.zeroCopy ? t('reflector.packetPath.zeroCopy') : t('reflector.packetPath.copy');
-  if (path.inKernelReflect) {
-    mode = t('reflector.packetPath.inKernel');
-  }
-  return `${t('reflector.packetPath.path.xdp')} (${attach}, ${mode})`;
 }
 
 export function PacketPathLine({ path }: PacketPathLineProps): ReactElement {
@@ -33,7 +20,10 @@ export function PacketPathLine({ path }: PacketPathLineProps): ReactElement {
     <div className="flex flex-col gap-tight text-sm" data-testid="packet-path">
       <span className="flex items-center gap-default">
         <span className="text-text-muted">{t('reflector.packetPath.label')}</span>
-        <StatusPill tone={path.path === 'xdp' ? 'success' : 'warning'} label={pathLabel(path, t)} />
+        <StatusPill
+          tone={path.path === 'xdp' ? 'success' : 'warning'}
+          label={packetPathText(t, path)}
+        />
       </span>
       {path.fallbackReason ? (
         <span

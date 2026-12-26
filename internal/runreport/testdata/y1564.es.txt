@@ -22,7 +22,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: AF_XDP
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -36,6 +36,7 @@ Aprobado o fallido: Se aprueba cuando cada escalón está dentro de sus límites
 Norma: ITU-T Y.1564 (02/2016), cláusula 8: la prueba de escalones del CIR, y las pruebas, sin reconocimiento de color, del EIR (B.2) y de policing del tráfico (C.2).
 CIR: 100 Mbit/s
 Tiempo por escalón: 60 s
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 EIR: No se probó en esta ejecución
 Limitación de tráfico (policing): No se probó en esta ejecución
 
@@ -63,6 +64,7 @@ Aprobado o fallido: Se aprueba cuando la ejecución está dentro de sus límites
 Norma: ITU-T Y.1564 (02/2016), cláusula 8, prueba de rendimiento del servicio.
 CIR: 100 Mbit/s
 Duración: 900 s
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 
 ### Frente a los límites
 Límite | Permitido | Peor valor medido | Resultado
@@ -89,7 +91,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 9863ab8d116fcbfc087280c3849417c023e5653d86a39a4b1f75fc2ba9854a15
+Registro de la ejecución (SHA-256): 9ec6838a6dce3465cdd5f3fb8f6899df9d9a0e3b12170c6ac2173f5f404204aa
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

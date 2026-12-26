@@ -48,9 +48,9 @@ test.describe('History export', () => {
     expect(download.suggestedFilename()).toMatch(/^stem-history-\d{8}-\d{6}\.csv$/);
     const csv = await readFile(await download.path(), 'utf8');
     expect(csv.trimEnd().split('\r\n')).toEqual([
-      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,error,throughput_mbps',
-      'stem-0a-2,Y.1564,servicetest,error,FAIL,2026-08-17T10:59:00Z,2026-08-17T11:00:00Z,60000,,,,peer unreachable,',
-      'stem-0a-1,RFC 2544,benchmark,completed,PASS,2026-08-17T09:58:00Z,2026-08-17T10:00:00Z,120000,,,,,940',
+      'id,testType,module,status,verdict,startedAt,completedAt,durationMs,linkSpeedMbps,linkSpeedSource,linkSpeedPortMbps,packetPath,error,throughput_mbps',
+      'stem-0a-2,Y.1564,servicetest,error,FAIL,2026-08-17T10:59:00Z,2026-08-17T11:00:00Z,60000,,,,,peer unreachable,',
+      'stem-0a-1,RFC 2544,benchmark,completed,PASS,2026-08-17T09:58:00Z,2026-08-17T10:00:00Z,120000,,,,,,940',
     ]);
   });
 

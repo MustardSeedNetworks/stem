@@ -172,6 +172,9 @@ func (p *page) describe(phase phase, stored step) {
 			p.field("setting."+cmp.Or(setting.label, setting.name), value)
 		}
 	}
+	if stored.Result != nil && stored.Result.PacketPath != nil {
+		p.field("run.path", p.packetPath(*stored.Result.PacketPath))
+	}
 	if stored.Result != nil && stored.Result.VLAN != nil {
 		p.field("field.vlan", p.say("vlan.sent", "tag", p.tag(stored.Result.VLAN.Sent)))
 	}

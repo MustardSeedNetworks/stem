@@ -226,7 +226,8 @@ func (t *texts) deviceTests(entry *deviceReport, record runstore.Record) error {
 	if entry.State == campaign.Tested && allPassed != (entry.Verdict == modtypes.VerdictPass) {
 		return ErrInconsistent
 	}
-	entry.about.Paragraphs, entry.tests = t.farEnd(stored.Steps), tests
+	entry.about.Paragraphs = append(t.pathsDiffer(stored.Steps), t.farEnd(stored.Steps)...)
+	entry.tests = tests
 	return nil
 }
 

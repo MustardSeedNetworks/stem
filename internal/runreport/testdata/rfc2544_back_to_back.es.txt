@@ -21,7 +21,7 @@ Fin: 2026-12-22 09:19:31 UTC-07:00
 Cuenta con sesión iniciada: admin
 Interfaz: enp3s0
 Velocidad del enlace: 1000 Mbps, según el controlador
-Ruta de paquetes: AF_XDP
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 Reflector: 192.0.2.20, puerto 3842 (solo la dirección: la prueba no demuestra qué reflector respondió)
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
@@ -34,6 +34,7 @@ Método: Ráfagas a la tasa de línea con las separaciones mínimas, de hasta do
 Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una ráfaga en la que el equipo se detuvo se envía de nuevo, hasta tres veces. Si se detuvo en todos los intentos, una que perdió tramas cuenta como demasiado larga y una que volvió completa no demuestra nada: la prueba sigue con una ráfaga más corta y el resultado es un límite inferior. Queda sin veredicto y sin cifra cuando ni siquiera una ráfaga corta salió sin pausas.
 Norma: RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor predeterminado es 3.
 Ensayos: 3
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
 
 
 Tamaño de trama | Ráfaga media, tramas | Más corta | Más larga | Ensayos | Tramas enviadas | Tramas devueltas
@@ -49,7 +50,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): a2aedbb4bc1a827f0f46fb0e1c0425379971d028a4b0d32af8405b27b26aad23
+Registro de la ejecución (SHA-256): dd5d079384e7c2aebeed366a7e0edd248e084e0a05ec31fc289f63afb391a8d3
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

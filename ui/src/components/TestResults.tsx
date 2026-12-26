@@ -23,6 +23,7 @@ import type { RunPlanStep } from '../types/generated/test-result';
 import { ActionErrorNotice } from './ActionErrorNotice';
 import { DscpResultNote } from './DscpResultNote';
 import { TagNote } from './TagNote';
+import { PathsDifferNote, TestPacketPath } from './TestPacketPath';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -186,6 +187,7 @@ export function TestResults({
         </p>
       ) : null}
 
+      <PathsDifferNote differ={result.packetPathsDiffer} />
       <HostLimitedWarning data={result.data} className="mt-3" />
       <HostDelayNote data={result.data} />
 
@@ -218,6 +220,7 @@ export function TestResults({
               {step.result?.farEndUnchecked ? (
                 <p className="mt-1 text-sm text-text-muted">{t('link.farEndUnchecked')}</p>
               ) : null}
+              <TestPacketPath path={step.result?.packetPath} differs={result.packetPathsDiffer} />
               <TagNote tag={step.result?.vlan} />
               <DscpResultNote dscp={step.result?.dscp} />
               <HostLimitedWarning data={step.result?.data} className="mt-2" />

@@ -30,6 +30,7 @@ import { ActionErrorNotice } from '../components/ActionErrorNotice';
 import { DscpResultNote } from '../components/DscpResultNote';
 import { RunReportDialog } from '../components/RunReportDialog';
 import { TagNote } from '../components/TagNote';
+import { PathsDifferNote, TestPacketPath } from '../components/TestPacketPath';
 import { type ApiError, toActionError } from '../lib/apiError';
 import { failureText } from '../lib/failureText';
 import { downloadFile, exportFileName, historyToCsv, historyToJson } from '../lib/history-export';
@@ -314,8 +315,13 @@ export function HistoryPage(): JSX.Element {
 
           <ActionErrorNotice error={full.error ? toActionError(full.error) : null} />
           <Measurements title={t('history.metrics')} values={full.data?.metrics} />
+          <PathsDifferNote differ={full.data?.packetPathsDiffer} />
           {full.data?.steps?.map((step, index) => (
-            <StepDetail key={`${step.testType}-${index}`} step={step} />
+            <StepDetail
+              key={`${step.testType}-${index}`}
+              step={step}
+              pathsDiffer={full.data.packetPathsDiffer}
+            />
           ))}
 
           <div className="mt-4 border-t border-hairline pt-3">
@@ -366,7 +372,13 @@ export function HistoryPage(): JSX.Element {
 }
 
 /** One test of the run: its verdict and reason, its limits, its measurements. */
-function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
+function StepDetail({
+  step,
+  pathsDiffer,
+}: {
+  step: HistoricalStep;
+  pathsDiffer: boolean | undefined;
+}): JSX.Element {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
   const moduleLabel = useModuleLabel();
@@ -384,6 +396,7 @@ function StepDetail({ step }: { step: HistoricalStep }): JSX.Element {
       {step.farEndUnchecked ? (
         <p className="mt-1 text-sm text-text-muted">{tCommon('link.farEndUnchecked')}</p>
       ) : null}
+      <TestPacketPath path={step.packetPath} differs={pathsDiffer} />
       <TagNote tag={step.vlan} />
       <DscpResultNote dscp={step.dscp} />
       <Measurements title={t('history.criteria')} values={step.criteria} />
