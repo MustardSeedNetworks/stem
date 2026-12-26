@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+
+	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
 // countStarts replaces what starts the updater, answers with err, and records
@@ -34,7 +36,7 @@ func pressable(t *testing.T) (*Server, func(action string) *httptest.ResponseRec
 	t.Helper()
 	s, bearer, _ := updateServer(t)
 	send(t, s, http.MethodPost, "/api/v1/update/check", bearer, "{}", nil)
-	point := `{"version":"0.45.0","replacedBy":"0.45.1","at":"2026-12-19T10:00:00Z"}`
+	point := `{"version":"0.45.0","replacedBy":"` + version.GetVersion() + `","at":"2026-12-19T10:00:00Z"}`
 	if err := os.WriteFile(filepath.Join(s.dataDir, update.RollbackName), []byte(point), 0o600); err != nil {
 		t.Fatal(err)
 	}
