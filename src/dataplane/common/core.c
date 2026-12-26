@@ -602,12 +602,12 @@ bool came_this_way(const frame_way_t *way, const uint8_t *frame, uint32_t len)
     if (len < END) {
         return false;
     }
-    uint32_t source;
-    uint32_t destination;
-    memcpy(&source, frame + SOURCE, sizeof(source));
-    memcpy(&destination, frame + DESTINATION, sizeof(destination));
-    return (source == way->remote_ip && destination == way->local_ip) ||
-           (source == way->local_ip && destination == way->remote_ip);
+    uint32_t from;
+    uint32_t to;
+    memcpy(&from, frame + SOURCE, sizeof(from));
+    memcpy(&to, frame + DESTINATION, sizeof(to));
+    return (from == way->remote_ip && to == way->local_ip) ||
+           (from == way->local_ip && to == way->remote_ip);
 }
 
 static int set_vlan(frame_way_t *way, uint16_t id, uint8_t priority)
