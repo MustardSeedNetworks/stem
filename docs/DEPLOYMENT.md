@@ -61,6 +61,10 @@ Every tag publishes a macOS .pkg, a Windows .msi, .deb, .rpm, Linux/macOS tarbal
 each with a cosign bundle, an SBOM and a SLSA provenance attestation. Asset
 names carry the version, so pin one rather than using `latest/download`.
 
+Supported Linux systems: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10
+and its rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still
+supports; x86_64 and ARM64.
+
 ```bash
 VERSION=0.24.63   # or the tag you want
 

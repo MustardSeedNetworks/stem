@@ -204,6 +204,7 @@ nfpms:
       deb:
         dependencies:
           - systemd
+          - libc6 (>= 2.39)
           - libcap2-bin
           - libbpf1
           - libelf1
@@ -212,6 +213,7 @@ nfpms:
       rpm:
         dependencies:
           - systemd
+          - glibc >= 2.39
           - libcap
           - elfutils-libelf
           - libbpf
