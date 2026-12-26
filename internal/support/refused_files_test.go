@@ -4,14 +4,16 @@ package support_test
 
 import (
 	"bytes"
+	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
@@ -41,7 +43,7 @@ func assertStopsTheBackup(t *testing.T, name string, content []byte, later bool)
 	storedfiletest.Put(t, path, content)
 
 	var archive bytes.Buffer
-	_, err := support.Backup(dir, api.CheckReflectorSettings, &archive)
+	_, err := support.Backup(dir, backupChecks(), &archive)
 	if err == nil || archive.Len() != 0 {
 		t.Fatalf("Backup = %v with %d bytes, want a refusal and nothing written", err, archive.Len())
 	}
@@ -73,7 +75,7 @@ func TestRunsAndCampaignsThatCannotBeReadAreLeftOutAndCounted(t *testing.T) {
 
 	want := support.LeftOut{Runs: 2, Campaigns: 1}
 	var archive bytes.Buffer
-	if left, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil || left != want {
+	if left, err := support.Backup(source, backupChecks(), &archive); err != nil || left != want {
 		t.Fatalf("Backup left out %+v, %v; want %+v", left, err, want)
 	}
 	content := archive.Bytes()
@@ -107,15 +109,23 @@ func TestABackupCarriesTheSettingsThatWereSetAside(t *testing.T) {
 		"session/devices/OSLO1.json" + at: "a secret",
 	}
 	never := map[string]string{
-		"tokens/tokens.json" + at:         "of a token",
+		"api-tokens/tokens.json" + at:     "of a token",
 		"reflector-resume.json" + at:      "a marker",
 		"reflector.json.unread-by-hand":   "not Stem's",
 		"session/devices/no-id.json" + at: "nobody's",
+		"reflector.json.unread-Z":         "no time",
+		"reflector.json" + at + "-":       "no number",
 	}
 	writeTree(t, source, managedFiles())
 	writeTree(t, source, aside)
 	writeTree(t, source, never)
-	writeTree(t, target, map[string]string{"devices.json" + at: "set aside here"})
+	here := map[string]string{
+		"devices.json" + at:                  "set aside here",
+		"reflector.json" + at:                "another one of the same second",
+		"api-tokens/tokens.json" + at:        "old tokens",
+		"api-tokens/tokens.json" + at + "-2": "older tokens",
+	}
+	writeTree(t, target, here)
 
 	archive := backupOf(t, source)
 	names := entryNames(t, archive)
@@ -135,11 +145,127 @@ func TestABackupCarriesTheSettingsThatWereSetAside(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(restored.Previous) })
 	got := readTree(t, target)
-	aside["devices.json"+at] = "set aside here"
+	maps.Copy(aside, here)
+	for name := range here {
+		if strings.HasPrefix(name, "api-tokens/") {
+			aside[name] = "" // gone, like the tokens
+		}
+	}
 	for name, want := range aside {
 		if got[name] != want {
 			t.Errorf("%s after the restore = %q, want %q", name, got[name], want)
 		}
+	}
+}
+
+// Whatever a backup holds, a restore takes: nobody finds out before the backup is needed.
+func TestABackupIsNeverMoreThanARestoreTakes(t *testing.T) {
+	const mb = 1 << 20
+	files := func(kind string, count, size int) map[string]string {
+		made := map[string]string{}
+		for i := range count {
+			made[fmt.Sprintf("%s.unread-20261226T080000Z-%d", kind, i+2)] = strings.Repeat("x", size)
+		}
+		return made
+	}
+	tests := map[string]struct {
+		aside   map[string]string
+		leftOut int
+	}{
+		"as many as fit":           {files("reflector.json", 100, 10), 0},
+		"more than fit":            {files("reflector.json", 400, 10), 300},
+		"as large as fits":         {files("devices.json", 16, mb), 0},
+		"larger than fits":         {files("devices.json", 40, mb), 24},
+		"larger than its own kind": {files("reflector.json", 3, 64<<10+1), 3},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			source, target := t.TempDir(), t.TempDir()
+			writeTree(t, source, managedFiles())
+			writeTree(t, source, tc.aside)
+			var archive bytes.Buffer
+			left, err := support.Backup(source, backupChecks(), &archive)
+			if err != nil || left.SetAside != tc.leftOut {
+				t.Fatalf("Backup left out %+v, %v; want %d", left, err, tc.leftOut)
+			}
+			restored, err := support.Restore(&archive, target, restoreTime())
+			if err != nil || restored.LeftOut != left {
+				t.Fatalf("Restore says %+v, %v; want %+v", restored.LeftOut, err, left)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(restored.Previous) })
+			assertNewestRestored(t, readTree(t, target), tc.aside, tc.leftOut)
+		})
+	}
+}
+
+// assertNewestRestored wants all but the leftOut lowest numbers: they are the oldest of a second.
+func assertNewestRestored(t *testing.T, got, aside map[string]string, leftOut int) {
+	t.Helper()
+	for file := range aside {
+		_, last, _ := strings.Cut(file, "Z-")
+		number, err := strconv.Atoi(last)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, there := got[file]; there != (number-2 >= leftOut) {
+			t.Errorf("%s restored = %v", file, there)
+		}
+	}
+}
+
+func TestABackupOfFilesThatNoRestoreTakesIsRefused(t *testing.T) {
+	many := map[string]string{}
+	for i := range 2000 {
+		many[fmt.Sprintf("certs/%d", i)] = "x"
+	}
+	for name, files := range map[string]map[string]string{
+		"many": many, "large": {"certs/a": strings.Repeat("x", 16<<20+1)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTree(t, dir, managedFiles())
+			writeTree(t, dir, files)
+			var archive bytes.Buffer
+			if _, err := support.Backup(dir, backupChecks(), &archive); err == nil || archive.Len() != 0 {
+				t.Fatalf("Backup = %v with %d bytes, want a refusal and nothing written", err, archive.Len())
+			}
+		})
+	}
+}
+
+// A file with a new number needs a new number of the backup: an earlier version would
+// restore the file and then be unable to use it. Whoever raises one here raises backupNumber.
+func TestTheBackupsNumberGoesUpWithThatOfAnyFile(t *testing.T) {
+	const backupNumber = 1
+	numbers := map[string]int{
+		"reflector.json": 1, "devices.json": 1, "link-speeds.json": 1, "session/pairing.json": 1,
+		"session/devices/OSLO1.json": 1, "runs/stem-0a-1.json": 1, "campaigns/C1.json": 1,
+	}
+	later := func(content string, number int) string {
+		return strings.Replace(content, `{"format":`+strconv.Itoa(number), `{"format":`+strconv.Itoa(number+1), 1)
+	}
+	for name, content := range managedFiles() {
+		if !strings.HasPrefix(content, `{"format":`) {
+			continue
+		}
+		number, known := numbers[name]
+		if !known || !strings.HasPrefix(content, `{"format":`+strconv.Itoa(number)+",") {
+			t.Errorf("%s has another number than here (%d): %s", name, number, content)
+			continue
+		}
+		dir := t.TempDir()
+		writeTree(t, dir, map[string]string{"certs/server.crt": "CERT", name: later(content, number)})
+		left, err := support.Backup(dir, backupChecks(), io.Discard)
+		if err == nil && left == (support.LeftOut{}) {
+			t.Errorf("%s: number %d is in use, so raise that of the backup too", name, number+1)
+		}
+	}
+
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	manifest := unpack(t, backupOf(t, dir))["backup.json"]
+	if !strings.HasPrefix(manifest, `{"format":`+strconv.Itoa(backupNumber)+",") {
+		t.Errorf("the backup has another number than %d: %s", backupNumber, manifest)
 	}
 }
 

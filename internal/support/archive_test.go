@@ -64,6 +64,11 @@ func managedFiles() map[string]string {
 	}
 }
 
+// backupChecks are those that need no real license or account: cmd/stem has the others.
+func backupChecks() support.Checks {
+	return support.Checks{support.ReflectorSettings: api.CheckReflectorSettings}
+}
+
 func runFile(id string) string { return `{"format":1,"id":"` + id + `"}` }
 
 type madePairing struct{ reflector, device string }
@@ -143,7 +148,7 @@ func readTree(t *testing.T, dir string) map[string]string {
 func backupOf(t *testing.T, dir string) []byte {
 	t.Helper()
 	var archive bytes.Buffer
-	if _, err := support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatalf("Backup: %v", err)
 	}
 	return archive.Bytes()
@@ -199,7 +204,7 @@ func TestBackupRefusesAnEmptyDirectory(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, leftAlone())
 
-	_, err := support.Backup(dir, api.CheckReflectorSettings, io.Discard)
+	_, err := support.Backup(dir, backupChecks(), io.Discard)
 	if !errors.Is(err, support.ErrNothingToBackUp) {
 		t.Fatalf("Backup = %v, want ErrNothingToBackUp", err)
 	}
@@ -331,7 +336,7 @@ func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, managedFiles())
 	var archive bytes.Buffer
-	if _, err := support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	var kept []string
@@ -362,7 +367,7 @@ func TestRestoreAddsTheRunsOfTheBackup(t *testing.T) {
 		"runs/notes.txt":                "not a run",
 	})
 	var archive bytes.Buffer
-	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(source, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	writeTree(t, target, map[string]string{
@@ -398,7 +403,7 @@ func TestAFullRunHistoryCanBeRestored(t *testing.T) {
 	}
 	writeTree(t, source, files)
 	var archive bytes.Buffer
-	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(source, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
@@ -420,7 +425,7 @@ func TestABackupWithoutRunsLeavesTheRunsAlone(t *testing.T) {
 	delete(files, "runs/stem-0a-1.json")
 	writeTree(t, source, files)
 	var archive bytes.Buffer
-	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(source, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	writeTree(t, target, map[string]string{"runs/stem-0d-1.json": "measured here"})
@@ -445,7 +450,7 @@ func TestBackupRefusesARunHistoryTooLargeToRestore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, err := support.Backup(dir, api.CheckReflectorSettings, io.Discard)
+	_, err := support.Backup(dir, backupChecks(), io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "528 MB") || !strings.Contains(err.Error(), "delete them") {
 		t.Errorf("Backup = %v, want the size and what to do", err)
 	}
@@ -676,7 +681,7 @@ func TestBackupRefusesHalfReplacedState(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, managedFiles())
 	writeTree(t, dir, map[string]string{update.MixedName: "{}"})
-	_, err := support.Backup(dir, api.CheckReflectorSettings, io.Discard)
+	_, err := support.Backup(dir, backupChecks(), io.Discard)
 	if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo stem update") {
 		t.Errorf("Backup = %v, want the refusal and the command that finishes the update", err)
 	}
@@ -692,7 +697,7 @@ func TestBackupRefusesWhileTheDaemonRuns(t *testing.T) {
 	defer func() { _ = lock.Release() }()
 
 	var archive bytes.Buffer
-	if _, err = support.Backup(dir, api.CheckReflectorSettings, &archive); !errors.Is(err, support.ErrDaemonRunning) {
+	if _, err = support.Backup(dir, backupChecks(), &archive); !errors.Is(err, support.ErrDaemonRunning) {
 		t.Fatalf("Backup = %v, want ErrDaemonRunning", err)
 	}
 	if archive.Len() != 0 {

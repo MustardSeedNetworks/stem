@@ -22,7 +22,8 @@ import (
 const FileName = "link-speeds.json"
 
 const (
-	maxFileBytes = 1 << 20
+	// MaxFileBytes is far more than the speeds of any computer's ports take.
+	MaxFileBytes = 1 << 20
 
 	// The speeds that can be entered: 1 Mbps to 800 Gbps.
 	minMbps = 1
@@ -195,7 +196,7 @@ func inRange(mbps float64) bool { return mbps >= minMbps && mbps <= maxMbps }
 
 func (s *Store) path() string { return filepath.Join(s.dataDir, FileName) }
 
-func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+func fileKind() storedfile.Kind { return storedfile.First(MaxFileBytes) }
 
 // speedFile holds the speeds by interface.
 type speedFile struct {

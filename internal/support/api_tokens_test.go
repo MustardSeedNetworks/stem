@@ -18,7 +18,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
-	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/support"
@@ -59,7 +58,7 @@ func TestRestoreBringsNoAPITokenBack(t *testing.T) {
 	kept, _ := newToken(t, tokens)
 
 	var archive bytes.Buffer
-	if _, err := support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tokens.Revoke(record.ID); err != nil {
@@ -90,7 +89,7 @@ func TestBackupHoldsNoAPITokens(t *testing.T) {
 	writeTree(t, dir, managedFiles())
 	newToken(t, openTokens(t, dir))
 	var archive bytes.Buffer
-	if _, err := support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	empty := t.TempDir()

@@ -545,12 +545,20 @@ If Stem's account may not read a file, or other accounts can change it, Stem doe
 it either, and no action replaces it: make the account Stem runs as its owner again.
 
 What replaces a file keeps the old one beside it, as `<name>.unread-<date and time>`.
-Nothing is replaced without one of these actions.
+Nothing is replaced without one of these actions. `stem restore` is different: it keeps the
+whole state from before in the `.pre-restore-` folder, not beside the files.
 
 `stem backup` stops at settings that Stem cannot read, and names the file and the way on:
-a daemon could not use them after a restore either. Runs and campaigns that it cannot read
-are left out. The backup counts them, and `stem restore` says so again. The old files with
-`.unread-` in their names are in the backup too, except those of API tokens.
+a daemon could not use them after a restore either. That includes the administrator's
+account and the report signing key. Runs and campaigns that Stem cannot read are left out.
+The backup counts them, and `stem restore` says so again. A license of another computer,
+or a damaged one, is left out too: enter its key again. A restore of such a backup keeps
+the license on the computer.
+
+The old files with `.unread-` in their names are in the backup too, except those of API
+tokens: the newest 100, up to 16 MB together. The backup counts the others. `stem restore`
+adds them to those already on the computer, and never replaces one. It removes the API
+tokens and their old files.
 
 `stem restore` takes only backups that begin with a numbered `backup.json`. It refuses a
 backup of a later version of Stem, and one from before backups had a number: restore that

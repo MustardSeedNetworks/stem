@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
@@ -61,7 +60,7 @@ func TestCampaignsSurviveABackupAndRestore(t *testing.T) {
 	}
 
 	var archive bytes.Buffer
-	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(source, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {

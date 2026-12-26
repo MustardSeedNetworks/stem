@@ -291,6 +291,7 @@ STEM_DATA_DIR, else the installed service's.
 
 Settings that Stem cannot read stop the backup, and the message names the file
 and the way on. Runs and campaigns that it cannot read are left out and counted.
+So is a license of another computer: enter its key again.
 
 The daemon must be stopped: the command refuses while it holds the data
 directory. The TLS pair is read from <data directory>/certs, where the packaged

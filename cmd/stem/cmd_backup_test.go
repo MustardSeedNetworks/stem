@@ -12,17 +12,22 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/report"
+	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
 // stateDir is a data directory holding the state a backup carries and some it
@@ -32,10 +37,9 @@ func stateDir(t *testing.T) string {
 
 	dir := filepath.Join(t.TempDir(), "stem")
 	for name, content := range map[string]string{
-		"auth/credentials.sealed": `{"username":"admin","passwordHash":"hash"}`,
-		"certs/server.crt":        "CERT",
-		"certs/server.key":        "KEY",
-		"setup/setup-code":        "never archived",
+		"certs/server.crt": "CERT",
+		"certs/server.key": "KEY",
+		"setup/setup-code": "never archived",
 	} {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -45,8 +49,19 @@ func stateDir(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := credstore.Open(filepath.Join(dir, "auth"), credstore.Options{Trust: trust})
+	if err == nil {
+		err = account.Claim("admin", "hash")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range update.NeverExported() {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(sentinelUndoneLog), 0o600); err != nil {
+		if err = os.WriteFile(filepath.Join(dir, name), []byte(sentinelUndoneLog), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,7 +103,7 @@ func TestBackupCmdWritesAnOwnerOnlyArchive(t *testing.T) {
 	}
 
 	got := strings.Join(archiveEntries(t, archive), ",")
-	if got != "backup.json,auth/credentials.sealed,certs/server.crt,certs/server.key" {
+	if got != "backup.json,auth/credential.key,auth/credentials.sealed,certs/server.crt,certs/server.key" {
 		t.Errorf("archive entries = %s", got)
 	}
 	if runtime.GOOS != "windows" {
@@ -153,6 +168,7 @@ func TestBackupAndRestoreSayWhatWasLeftOut(t *testing.T) {
 	dir := stateDir(t)
 	for name, content := range map[string]string{
 		"runs/stem-0a-1.json": `{"format":2,"id":"stem-0a-1"}`, "campaigns/C1.json": "damaged",
+		"reflector.json.unread-20261226T080000Z": strings.Repeat("x", support.MaxReflectorBytes+1),
 	} {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -162,6 +178,8 @@ func TestBackupAndRestoreSayWhatWasLeftOut(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	certs := t.TempDir()
+	t.Setenv(certsDirEnv, certs)
 	archive := filepath.Join(t.TempDir(), "stem.tar.gz")
 	var backedUp, restored bytes.Buffer
 	if err := backupCmd([]string{"-o", archive}, &backedUp, io.Discard); err != nil {
@@ -171,9 +189,123 @@ func TestBackupAndRestoreSayWhatWasLeftOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	for command, said := range map[string]string{"backup": backedUp.String(), "restore": restored.String()} {
-		if !strings.Contains(said, "runs: 1, campaigns: 1") {
-			t.Errorf("stem %s does not count them:\n%s", command, said)
+		for _, want := range []string{"runs: 1, campaigns: 1", "room for", `".unread-"`} {
+			if !strings.Contains(said, want) {
+				t.Errorf("stem %s does not say %q:\n%s", command, want, said)
+			}
 		}
+	}
+	if !strings.Contains(backedUp.String(), "certificate and key in "+certs) {
+		t.Errorf("stem backup does not name the certificate that is elsewhere:\n%s", &backedUp)
+	}
+}
+
+// A restored daemon would have no sign-in, or not the report key that customers know.
+func TestBackupStopsAtAnAccountOrReportKeyThatCannotBeUsed(t *testing.T) {
+	for _, name := range []string{support.SignIn, "auth/credential.key", report.KeyRelPath} {
+		t.Run(name, func(t *testing.T) {
+			dir := stateDir(t)
+			path := filepath.Join(dir, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("damaged"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			named := path
+			if name == "auth/credential.key" { // the account is what it opens
+				named = filepath.Join(dir, filepath.FromSlash(support.SignIn))
+			}
+			var stderr bytes.Buffer
+			err := backupCmd([]string{"-o", filepath.Join(t.TempDir(), "b.tar.gz")}, io.Discard, &stderr)
+			if err == nil || !strings.Contains(stderr.String(), named) ||
+				!strings.Contains(stderr.String(), "run this again") {
+				t.Errorf("backup = %v, and says %q", err, stderr.String())
+			}
+		})
+	}
+}
+
+func TestBackupTakesALicenseAccountAndReportKeyThatWork(t *testing.T) {
+	dir := stateDir(t)
+	if err := licenseCmd([]string{"--trial"}); err != nil {
+		t.Fatal(err)
+	}
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = report.OpenSigner(dir, trust); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "b.tar.gz")
+	var stdout bytes.Buffer
+	if err = backupCmd([]string{"-o", archive}, &stdout, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stdout.String(), "Not checked") {
+		t.Errorf("a file was not checked:\n%s", stdout.String())
+	}
+	entries := archiveEntries(t, archive)
+	for _, name := range []string{license.FileName, support.SignIn, report.KeyRelPath} {
+		if !slices.Contains(entries, name) {
+			t.Errorf("the backup is without %s: %v", name, entries)
+		}
+	}
+}
+
+// After a move the license is still that of the old computer, and a backup is needed most.
+func TestBackupIsMadeWithoutALicenseOfAnotherComputer(t *testing.T) {
+	dir := stateDir(t)
+	path := filepath.Join(dir, license.FileName)
+	if err := os.WriteFile(path, []byte("sealed for another computer"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "b.tar.gz")
+	var backedUp, restored bytes.Buffer
+	if err := backupCmd([]string{"-o", archive}, &backedUp, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if entries := archiveEntries(t, archive); slices.Contains(entries, license.FileName) {
+		t.Errorf("the backup carries it: %v", entries)
+	}
+	if err := os.WriteFile(path, []byte("the one of this computer"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := restoreCmd([]string{archive}, &restored, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "the one of this computer" {
+		t.Errorf("the license after the restore = %q, %v", got, err)
+	}
+	for want, said := range map[string]string{
+		"The license is not in this backup": backedUp.String(), "made without a license": restored.String(),
+	} {
+		if !strings.Contains(said, want) {
+			t.Errorf("it does not say %q:\n%s", want, said)
+		}
+	}
+}
+
+// The file may be good: only this account cannot tell.
+func TestBackupNamesWhatItCouldNotCheck(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a mode keeps nobody out on Windows")
+	}
+	dir := stateDir(t)
+	if err := os.Chmod(filepath.Join(dir, "auth"), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "b.tar.gz")
+	var stdout bytes.Buffer
+	if err := backupCmd([]string{"-o", archive}, &stdout, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(archiveEntries(t, archive), support.SignIn) {
+		t.Error("the backup is without the file")
+	}
+	if !strings.Contains(stdout.String(), "Not checked: "+filepath.Join(dir, filepath.FromSlash(support.SignIn))) {
+		t.Errorf("it does not name the file:\n%s", stdout.String())
 	}
 }
 
@@ -266,15 +398,19 @@ func TestBackupCmdTakesNoPositionalArgument(t *testing.T) {
 func TestRestoreCmdRoundTripKeepsThePreviousState(t *testing.T) {
 	dir := stateDir(t)
 	archive := filepath.Join(t.TempDir(), "stem.tar.gz")
-	if err := backupCmd([]string{"-o", archive}, io.Discard, io.Discard); err != nil {
+	sealed, err := os.ReadFile(filepath.Join(dir, "auth/credentials.sealed"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "auth/credentials.sealed"), []byte("drifted"), 0o600); err != nil {
+	if err = backupCmd([]string{"-o", archive}, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "auth/credentials.sealed"), []byte("drifted"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout bytes.Buffer
-	if err := restoreCmd([]string{archive}, &stdout, io.Discard); err != nil {
+	if err = restoreCmd([]string{archive}, &stdout, io.Discard); err != nil {
 		t.Fatalf("restoreCmd: %v", err)
 	}
 	for _, want := range []string{"The runs in the backup were added", "API tokens are not restored"} {
@@ -284,7 +420,7 @@ func TestRestoreCmdRoundTripKeepsThePreviousState(t *testing.T) {
 	}
 
 	got, _ := os.ReadFile(filepath.Join(dir, "auth/credentials.sealed"))
-	if string(got) != `{"username":"admin","passwordHash":"hash"}` {
+	if !bytes.Equal(got, sealed) {
 		t.Errorf("auth/credentials.sealed = %q", got)
 	}
 	matches, _ := filepath.Glob(dir + ".pre-restore-*")
@@ -367,10 +503,11 @@ func TestRestoreCmdWarnsOfAPairingInUseTwice(t *testing.T) {
 	if out := backUpAndRestore(t); strings.Contains(out, warning) {
 		t.Errorf("warned without a pairing: %s", out)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "session"), 0o700); err != nil {
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, pairing.File), []byte("{}"), 0o600); err != nil {
+	if _, _, err = pairing.NewStore(dir, trust).Create("192.0.2.10:3842", 0); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Second) // a second restore within the same second is refused
@@ -384,7 +521,8 @@ func TestRestoreCmdSaysWhichPairingFilesItLeftOut(t *testing.T) {
 	var archive, logged, stdout bytes.Buffer
 	backup := supportbundle.NewBackup(&archive)
 	if err := errors.Join(
-		backup.Add("update.json", []byte("{}")), backup.Add("session/unknown.json", []byte("{}")), backup.Close(),
+		backup.Add("backup.json", []byte(`{"format":1,"leftOut":{}}`)), backup.Add("update.json", []byte("{}")),
+		backup.Add("session/unknown.json", []byte("{}")), backup.Close(),
 	); err != nil {
 		t.Fatal(err)
 	}

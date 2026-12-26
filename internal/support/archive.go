@@ -18,6 +18,7 @@ package support
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,9 +71,9 @@ var (
 func stateFiles() []string {
 	return []string{
 		license.FileName,
-		"auth/credentials.sealed",
+		SignIn,
 		"auth/credential.key",
-		reflectorSettings,
+		ReflectorSettings,
 		pairing.File,
 		update.SettingsName,
 		device.FileName,
@@ -80,8 +82,14 @@ func stateFiles() []string {
 	}
 }
 
-// reflectorSettings is the file of the reflector's settings.
-const reflectorSettings = "reflector.json"
+// SignIn is the file of the administrator's account, whose key lies beside it.
+const SignIn = "auth/credentials.sealed"
+
+// ReflectorSettings is the file of the reflector's settings.
+const ReflectorSettings = "reflector.json"
+
+// MaxReflectorBytes bounds that file; a real one is a few hundred bytes.
+const MaxReflectorBytes = 64 << 10
 
 // stateDir is the one directory a backup carries recursively: the daemon's
 // own TLS pair.
@@ -99,14 +107,16 @@ const archiveFileMode = 0o600
 
 // What a restore will expand, so a crafted archive cannot fill the disk. A
 // real backup holds a handful of files, each well under a megabyte, and the
-// runs, a few kilobytes per test each. Backup keeps to maxRunBytes, so that what
-// it writes can be restored.
+// runs, a few kilobytes per test each. Backup keeps to the same limits, so that
+// what it writes can be restored.
 const (
 	megabyte      = 1 << 20
-	maxEntries    = 257 + device.MaxDevices + runstore.Limit + campaign.Limit
+	maxAsides     = 100
+	maxAsideBytes = 16 * megabyte
+	maxEntries    = 257 + device.MaxDevices + maxAsides + runstore.Limit + campaign.Limit
 	maxEntryBytes = runstore.MaxFileBytes
 	maxRunBytes   = 512 * megabyte
-	maxTotalBytes = 64*megabyte + maxRunBytes + campaign.Limit*campaign.MaxFileBytes
+	maxTotalBytes = 64*megabyte + maxAsideBytes + maxRunBytes + campaign.Limit*campaign.MaxFileBytes
 )
 
 // managed reports whether name, a slash-separated path relative to the data
@@ -123,11 +133,42 @@ func isSettings(name string) bool {
 // setAsideFrom is the file that Stem set aside as name, or "". A person may still want it,
 // so a backup carries it like the original.
 func setAsideFrom(name string) string {
-	original, when, aside := strings.Cut(name, fileformat.UnreadMark)
-	if !aside || when == "" || strings.Trim(when, "0123456789TZ-") != "" {
-		return ""
+	return parseAside(name).original
+}
+
+// aside is a file that was set aside, by its name.
+type aside struct {
+	name, original string
+	when           string
+	number         int // of the files that were set aside in one second
+}
+
+// asideName is a name that fileformat gives.
+var asideName = regexp.MustCompile(`^(.+)` + regexp.QuoteMeta(fileformat.UnreadMark) + `(\d{8}T\d{6}Z)(?:-(\d+))?$`)
+
+func parseAside(name string) aside {
+	parts := asideName.FindStringSubmatch(name)
+	if parts == nil {
+		return aside{}
 	}
-	return original
+	number, _ := strconv.Atoi(parts[3]) // the first has none
+	return aside{name: name, original: parts[1], when: parts[2], number: number}
+}
+
+// asideLimit is the most that the kind of file that original is can hold.
+func asideLimit(original string) int64 {
+	switch {
+	case original == ReflectorSettings:
+		return MaxReflectorBytes
+	case isPairing(original):
+		return pairing.MaxFileBytes
+	case original == device.FileName:
+		return device.MaxFileBytes
+	case original == linkspeed.FileName:
+		return linkspeed.MaxFileBytes
+	default:
+		return megabyte // more than roots keeps in any of its files
+	}
 }
 
 // isPairing reports a file with a key or a secret of a pairing in it.
@@ -206,9 +247,10 @@ func holdDataDir(dataDir, action string) (*instance.Lock, error) {
 // byte-identical.
 //
 // Settings that Stem cannot read stop the backup, because the restored daemon could not use
-// them either. Runs and campaigns that it cannot read are left out and counted.
-// checkReflector tells whether the daemon can use the content of a reflector.json.
-func Backup(dataDir string, checkReflector func(data []byte) error, w io.Writer) (LeftOut, error) {
+// them either. Runs and campaigns that it cannot read are left out and counted, and so is a
+// license: its key can be entered again, and who has moved to another computer still needs
+// a backup.
+func Backup(dataDir string, checks Checks, w io.Writer) (LeftOut, error) {
 	var left LeftOut
 	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return left, err
@@ -229,13 +271,14 @@ func Backup(dataDir string, checkReflector func(data []byte) error, w io.Writer)
 	if err != nil {
 		return left, err
 	}
+	names, noLicense, err := usable(root, dataDir, names, checks)
+	if err != nil {
+		return left, err
+	}
 	if len(names) == 0 {
 		return left, fmt.Errorf("%w in %s", ErrNothingToBackUp, dataDir)
 	}
-	if err = checkSettings(root, dataDir, names, checkReflector); err != nil {
-		return left, err
-	}
-	aside, err := setAside(root)
+	asides, unfit, err := setAside(root)
 	if err != nil {
 		return left, err
 	}
@@ -247,13 +290,16 @@ func Backup(dataDir string, checkReflector func(data []byte) error, w io.Writer)
 	if err != nil {
 		return left, err
 	}
-	left = LeftOut{Runs: unreadRuns, Campaigns: unreadCampaigns}
+	left = LeftOut{Runs: unreadRuns, Campaigns: unreadCampaigns, SetAside: unfit, License: noLicense}
 	manifest, err := storedfile.Encode(backupManifestKind(), backupManifest{LeftOut: left})
 	if err != nil {
 		return left, err
 	}
-	names = slices.Concat(names, aside, runs, campaigns)
+	names = slices.Concat(names, asides, runs, campaigns)
 	slices.Sort(names)
+	if err = checkFits(root, dataDir, names, int64(len(manifest))); err != nil {
+		return left, err
+	}
 
 	backup := supportbundle.NewBackup(w)
 	if err = backup.Add(backupManifestName, manifest); err != nil {
@@ -267,13 +313,47 @@ func Backup(dataDir string, checkReflector func(data []byte) error, w io.Writer)
 	return left, backup.Close()
 }
 
-// checkSettings refuses settings that a daemon could not use after a restore.
-func checkSettings(root *os.Root, dataDir string, names []string, checkReflector func(data []byte) error) error {
+// Checks tell whether a daemon could use the content of a file, by the file's name. They are
+// for the files that this package cannot read itself.
+type Checks map[string]func(data []byte) error
+
+// checkFits refuses what Restore would not take. That needs files in certs, or pairings,
+// that Stem did not make.
+func checkFits(root *os.Root, dataDir string, names []string, size int64) error {
 	for _, name := range names {
-		var check func(data []byte) error
+		info, err := root.Lstat(name)
+		if err != nil {
+			return fmt.Errorf("inspect %s: %w", name, err)
+		}
+		if info.Size() > maxEntryBytes {
+			return fmt.Errorf("no backup was made: %s takes %d MB, and a restore takes at most %d MB for a file",
+				filepath.Join(dataDir, filepath.FromSlash(name)), info.Size()/megabyte, maxEntryBytes/megabyte)
+		}
+		size += info.Size()
+	}
+	if len(names)+1 > maxEntries || size > maxTotalBytes {
+		return fmt.Errorf(
+			"no backup was made: it would hold %d files and %d MB, and a restore takes at most %d and %d MB. "+
+				"Move files that are not Stem's out of %s, then run this again",
+			len(names)+1,
+			size/megabyte,
+			maxEntries,
+			maxTotalBytes/megabyte,
+			dataDir,
+		)
+	}
+	return nil
+}
+
+// usable refuses settings that a daemon could not use after a restore. It leaves out such a
+// license, which it reports.
+func usable(root *os.Root, dataDir string, names []string, checks Checks) ([]string, bool, error) {
+	noLicense := false
+	kept := make([]string, 0, len(names))
+	for _, name := range names {
+		check, given := checks[name]
 		switch {
-		case name == reflectorSettings:
-			check = checkReflector
+		case given:
 		case name == update.SettingsName:
 			check = func([]byte) error {
 				_, err := update.LoadSettings(dataDir)
@@ -286,23 +366,29 @@ func checkSettings(root *os.Root, dataDir string, names []string, checkReflector
 		case isPairing(name):
 			check = func(data []byte) error { return pairing.CheckFile(name, data) }
 		default:
+			kept = append(kept, name)
 			continue
 		}
 		data, err := readForBackup(root, name)
 		if err != nil {
-			return err
+			return nil, false, err
 		}
 		if err = check(data); err == nil {
+			kept = append(kept, name)
+			continue
+		}
+		if name == license.FileName {
+			noLicense = true
 			continue
 		}
 		way := "Put a good copy in its place, or move it away and set up in Stem what it held"
 		if storedfile.Later(err) {
 			way = "Make the backup with that version, or move the file away"
 		}
-		return fmt.Errorf("no backup was made, because Stem cannot use %s (%w). %s, then run this again",
+		return nil, false, fmt.Errorf("no backup was made, because Stem cannot use %s (%w). %s, then run this again",
 			filepath.Join(dataDir, filepath.FromSlash(name)), err, way)
 	}
-	return nil
+	return kept, noLicense, nil
 }
 
 // readForBackup reads a file of the state, also a key that is kept from Administrators.
@@ -319,37 +405,45 @@ func readForBackup(root *os.Root, name string) ([]byte, error) {
 	return data, nil
 }
 
-// setAside lists the settings that Stem set aside because it could not read them.
-func setAside(root *os.Root) ([]string, error) {
+// setAside lists the settings that Stem set aside because it could not read them, as far as a
+// backup has room for them: the newest first. It counts the others.
+func setAside(root *os.Root) ([]string, int, error) {
 	dirs := []string{pairing.DevicesDir}
 	for _, name := range stateFiles() {
 		dirs = append(dirs, path.Dir(name))
 	}
 	slices.Sort(dirs)
-	var names []string
+	var found []aside
 	for _, dir := range slices.Compact(dirs) {
 		files, err := fs.ReadDir(root.FS(), dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("list %s: %w", dir, err)
+			return nil, 0, fmt.Errorf("list %s: %w", dir, err)
 		}
 		for _, file := range files {
-			name := path.Join(dir, file.Name())
-			if !file.Type().IsRegular() || !isSettings(setAsideFrom(name)) {
-				continue
+			if a := parseAside(path.Join(dir, file.Name())); file.Type().IsRegular() && isSettings(a.original) {
+				found = append(found, a)
 			}
-			info, infoErr := file.Info()
-			if infoErr != nil {
-				return nil, fmt.Errorf("inspect %s: %w", name, infoErr)
-			}
-			if info.Size() > maxEntryBytes {
-				logging.Warn("a file that was set aside is too large for the backup",
-					"event", "backup.aside_skipped", "name", name)
-				continue
-			}
-			names = append(names, name)
 		}
 	}
-	return names, nil
+	slices.SortFunc(found, func(a, b aside) int {
+		return cmp.Or(cmp.Compare(b.when, a.when), cmp.Compare(b.number, a.number), cmp.Compare(a.name, b.name))
+	})
+	var names []string
+	var size int64
+	for _, a := range found {
+		info, err := root.Lstat(a.name)
+		if err != nil {
+			return nil, 0, fmt.Errorf("inspect %s: %w", a.name, err)
+		}
+		if len(names) == maxAsides || info.Size() > asideLimit(a.original) || size+info.Size() > maxAsideBytes {
+			logging.Warn("a file that was set aside does not fit in the backup",
+				"event", "backup.aside_left_out", "name", a.name, "bytes", info.Size())
+			continue
+		}
+		size += info.Size()
+		names = append(names, a.name)
+	}
+	return names, len(found) - len(names), nil
 }
 
 // presentRuns lists the stored runs, and counts those that Stem cannot read.
@@ -552,7 +646,11 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 		_ = os.RemoveAll(previous)
 		return Restored{}, err
 	}
-	if removeErr := removeStale(root, &staged, taken.names); removeErr != nil {
+	present := taken.names
+	if taken.leftOut.License {
+		present = append(present, license.FileName) // the one here may be good
+	}
+	if removeErr := removeStale(root, &staged, present); removeErr != nil {
 		_ = os.RemoveAll(previous)
 		return Restored{}, removeErr
 	}
@@ -583,6 +681,19 @@ func campaignBody(entry supportbundle.Entry) (io.Reader, bool, error) {
 	}
 	data, err := io.ReadAll(entry.Body)
 	return bytes.NewReader(data), err == nil && isScheduled(data), err
+}
+
+// asideHere reports a set-aside file that this computer has under the same name. It stays:
+// it may be another one, and nobody would look for it in the state before the restore.
+func asideHere(root *os.Root, name string) (bool, error) {
+	if setAsideFrom(name) == "" {
+		return false, nil
+	}
+	_, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // archived is what stage found in an archive.
@@ -619,6 +730,9 @@ func stage(
 		if readErr != nil || waiting {
 			return readErr // a backup holds none that waits, and it would run
 		}
+		if kept, keptErr := asideHere(root, entry.Name); keptErr != nil || kept {
+			return keptErr
+		}
 		found.names = append(found.names, entry.Name)
 		return stageFile(root, swap, trust, entry.Name, body)
 	})
@@ -645,16 +759,21 @@ func stageFile(root *os.Root, swap *supportbundle.Swap, trust securedir.Options,
 	return swap.WriteKey(root, pairing.RestoredFile, bytes.NewReader(mark), trust)
 }
 
-// dropAPITokens marks the API tokens for removal. They were created for the
-// state being replaced.
+// dropAPITokens marks the API tokens for removal, also those that were set aside. They were
+// created for the state being replaced.
 func dropAPITokens(root *os.Root, swap *supportbundle.Swap) error {
-	if _, err := root.Lstat(apitoken.RelPath); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return fmt.Errorf("inspect the API tokens: %w", err)
+	files, err := fs.ReadDir(root.FS(), apitoken.DirName)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("list the API tokens: %w", err)
 	}
-	if err := swap.Remove(root, apitoken.RelPath); err != nil {
-		return fmt.Errorf("remove the API tokens: %w", err)
+	for _, file := range files {
+		name := apitoken.DirName + "/" + file.Name()
+		if name != apitoken.RelPath && setAsideFrom(name) != apitoken.RelPath {
+			continue
+		}
+		if err = swap.Remove(root, name); err != nil {
+			return fmt.Errorf("remove the API tokens: %w", err)
+		}
 	}
 	return nil
 }

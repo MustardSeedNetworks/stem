@@ -35,7 +35,8 @@ const (
 	dirName      = "session"
 	pairingFile  = "pairing.json"
 	restoredFile = "restored"
-	maxStateSize = 64 << 10
+	// MaxFileBytes bounds the file of a pairing, on either side.
+	MaxFileBytes = 64 << 10
 	// validity is long because nothing checks it: the test master pins this
 	// exact certificate, and the pairing ends when it is replaced.
 	validity = 100 * 365 * 24 * time.Hour
@@ -233,7 +234,7 @@ func newCertificate() ([]byte, []byte, error) {
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}), nil
 }
 
-func fileKind() storedfile.Kind { return storedfile.FirstSecret(maxStateSize) }
+func fileKind() storedfile.Kind { return storedfile.FirstSecret(MaxFileBytes) }
 
 // replace writes a pairing that a person makes. One that cannot be read is kept beside it.
 func replace[T any](s *Store, name string, state T) error {

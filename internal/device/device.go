@@ -37,8 +37,8 @@ const (
 	// MaxNameLength bounds a device's name, in characters.
 	MaxNameLength = 64
 
-	// maxFileBytes is far more than MaxDevices of the longest entries take.
-	maxFileBytes = 1 << 20
+	// MaxFileBytes is far more than MaxDevices of the longest entries take.
+	MaxFileBytes = 1 << 20
 )
 
 // idPattern is what an ID looks like: it is part of a URL.
@@ -86,7 +86,7 @@ type Device struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+func fileKind() storedfile.Kind { return storedfile.First(MaxFileBytes) }
 
 type deviceFile struct {
 	Devices []Device `json:"devices"`

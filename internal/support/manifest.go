@@ -17,18 +17,24 @@ const backupManifestName = "backup.json"
 
 const maxBackupManifestBytes = 4 << 10
 
-// LeftOut is how many files were left out of a backup, because Stem could not read them: a
-// later version wrote them, or they are damaged.
+// LeftOut is how many files were left out of a backup.
 type LeftOut struct {
+	// Runs and campaigns that Stem could not read: a later version wrote them, or they are
+	// damaged.
 	Runs      int `json:"runs"`
 	Campaigns int `json:"campaigns"`
+	// SetAside are files that Stem had set aside, and that did not fit. The newest are kept.
+	SetAside int `json:"setAside"`
+	// License is that this computer's license is of no use here: it belongs to another
+	// computer, or it is damaged. Its key can be entered again.
+	License bool `json:"license"`
 }
 
 // backupManifest numbers the layout of a backup. It has no time in it: two backups of
 // unchanged state are the same.
 //
 // Its number goes up when that of any file in a backup does: a restore then refuses as a
-// whole what this version could not use.
+// whole what this version could not use. A test holds the numbers side by side.
 type backupManifest struct {
 	LeftOut LeftOut `json:"leftOut"`
 }

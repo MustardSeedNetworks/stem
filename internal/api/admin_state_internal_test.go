@@ -153,7 +153,7 @@ func TestBackupAndRestoreCarryTheCredentialStore(t *testing.T) {
 	code := enrolFactors(t, openAuthManager(t, source))
 
 	var archive bytes.Buffer
-	if _, err := support.Backup(source, CheckReflectorSettings, &archive); err != nil {
+	if _, err := support.Backup(source, nil, &archive); err != nil {
 		t.Fatalf("Backup: %v", err)
 	}
 	target := t.TempDir()

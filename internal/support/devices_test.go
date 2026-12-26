@@ -9,7 +9,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
-	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
@@ -27,7 +26,7 @@ func TestTheDeviceListSurvivesABackupAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer
-	if _, err = support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
+	if _, err = support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = devices.Remove(saved.ID); err != nil {
