@@ -67,17 +67,15 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 	if extraArgs > 0 {
 		return errors.New("backup takes no arguments; name the archive with -o")
 	}
-	if output == "" {
-		output = defaultArchiveName("stem-backup", time.Now())
-	}
 	dataDir := daemonconn.ServiceDataDir()
-	if err := writeArchive(output, func(file *os.File) error {
+	archive, err := writeArchive(output, "stem-backup", time.Now(), func(file *os.File) error {
 		return support.Backup(dataDir, file)
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n"+
-		"API tokens, and campaigns that have yet to start, are not in it.\n", dataDir, output)
+		"API tokens, and campaigns that have yet to start, are not in it.\n", dataDir, archive)
 	return nil
 }
 

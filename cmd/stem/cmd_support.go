@@ -74,9 +74,6 @@ Flags:`)
 
 func runSupportBundle(output, logFile string, lines int, stdout, stderr io.Writer) error {
 	now := time.Now()
-	if output == "" {
-		output = defaultArchiveName("stem-support", now)
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
@@ -98,12 +95,13 @@ func runSupportBundle(output, logFile string, lines int, stdout, stderr io.Write
 	}
 	options.Log = log
 
-	if err = writeArchive(output, func(file *os.File) error {
+	bundle, err := writeArchive(output, "stem-support", now, func(file *os.File) error {
 		return support.WriteBundle(options, file)
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(stdout, "Support bundle written to %s\n", output)
+	_, _ = fmt.Fprintf(stdout, "Support bundle written to %s\n", bundle)
 	return nil
 }
 

@@ -51,7 +51,7 @@ const HEALTHY: Record<string, Answer> = {
 
 function daemonAnswers(
   answers: Record<string, Answer>,
-  otherwise: Answer = json({ error: 'not found' }, 404),
+  otherwise: Answer = json({ message: 'not found' }, 404),
 ): void {
   vi.mocked(global.fetch).mockImplementation((input) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -237,7 +237,7 @@ describe('a daemon that does not answer well', () => {
   });
 
   it.each([
-    ['a refused interface list', '/api/v1/interfaces', json({ error: 'boom' }, 500)],
+    ['a refused interface list', '/api/v1/interfaces', json({ message: 'boom' }, 500)],
     ['no interfaces', '/api/v1/interfaces', json([])],
     ['unreadable stats', '/api/v1/stats', async () => new Response('not valid json{{{')],
   ] as const)('keeps the page through %s', async (_name, path, answer) => {
@@ -377,7 +377,7 @@ describe('the controls act on the daemon', () => {
   });
 
   it('says so when the daemon could not end the session, until dismissed', async () => {
-    daemonAnswers({ ...HEALTHY, '/api/v1/auth/logout': json({ error: 'boom' }, 500) });
+    daemonAnswers({ ...HEALTHY, '/api/v1/auth/logout': json({ message: 'boom' }, 500) });
     await open('/reflector', 'reflector');
 
     fireEvent.click(rail().getByTestId('rail-sign-out'));

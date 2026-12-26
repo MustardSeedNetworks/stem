@@ -319,14 +319,36 @@ type ListenAddr struct {
 // administrator's interface approvals: ifapproval.Installed for the service,
 // ifapproval.Own for a daemon run with --interface-policy-file.
 func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) {
-	// Before anything under the data directory is opened or created: an update
-	// that was cut off can leave it with entries missing, which would read as a
-	// new install.
 	dataDir, err := daemonconn.DataDir()
 	if err != nil {
 		return nil, fmt.Errorf("find the data directory: %w", err)
 	}
-	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+	// One daemon per data directory (#1336), and the lock comes before
+	// anything under it is touched: the port is not the guard, since the
+	// +1..+9 fallback lets a second `stem web` bind a neighbour, and opening
+	// the setup-code directory removes a code file a live daemon left there.
+	lock, err := instance.Acquire(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	s, err := newLockedServer(listen, dataDir)
+	if err != nil {
+		_ = lock.Release()
+		return nil, err
+	}
+	s.instanceLock = lock
+	s.interfaces = interfaces
+	return s, nil
+}
+
+// newLockedServer builds the Server once the instance lock on dataDir is held. An
+// updater that is about to replace the data makes CheckState refuse and then looks for
+// a holder of the lock, so a daemon that asked without it could still open them.
+func newLockedServer(listen ListenAddr, dataDir string) (*Server, error) {
+	// Before anything under the data directory is opened or created: an update
+	// that was cut off can leave it with entries missing, which would read as a
+	// new install.
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return nil, err
 	}
 
@@ -362,22 +384,7 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 		return nil, err
 	}
 
-	// One daemon per data directory (#1336), and the lock comes before
-	// anything under it is touched: the port is not the guard, since the
-	// +1..+9 fallback lets a second `stem web` bind a neighbour, and opening
-	// the setup-code directory removes a code file a live daemon left there.
-	lock, err := instance.Acquire(dataDir)
-	if err != nil {
-		return nil, err
-	}
-	s, err := newLockedServer(listen, dataDir, licMgr, defaultIface, trustedProxies, publicOrigin)
-	if err != nil {
-		_ = lock.Release()
-		return nil, err
-	}
-	s.instanceLock = lock
-	s.interfaces = interfaces
-	return s, nil
+	return buildServer(listen, dataDir, licMgr, defaultIface, trustedProxies, publicOrigin)
 }
 
 // credentials is the administrator account and its one-time-code flows.
@@ -419,8 +426,8 @@ func openCredentials(dataDir string) (credentials, error) {
 	return credentials{manager: manager, setupCodes: setupCodes, recovery: recoveryMgr, trust: trust}, nil
 }
 
-// newLockedServer builds the Server once the instance lock on dataDir is held.
-func newLockedServer(
+// buildServer builds the Server from what newLockedServer has read.
+func buildServer(
 	listen ListenAddr,
 	dataDir string,
 	licMgr *license.Manager,
@@ -480,7 +487,7 @@ func newLockedServer(
 	s.refreshLimiter = ratelimit.NewRefreshRateLimiter(trustedProxies)
 	s.auditor = logging.NewAuditor(trustedProxies)
 	s.apiLimiter = ratelimit.NewAPIRateLimiter(trustedProxies)
-	s.initTransport(listen)
+	s.initTransport(listen, dataDir)
 	s.fleet, err = fleet.NewDirectory(fleet.Stem)
 	if err != nil {
 		return nil, err
@@ -736,10 +743,6 @@ func (s *Server) RunContext(parent context.Context) error {
 	ctx, stop := signal.NotifyContext(parent, syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
-	// Background goroutines (#296). Started after ctx is created so they die
-	// with the server on SIGINT/SIGTERM; Shutdown also stops them explicitly
-	// and waits for them to exit. The reflector-stats publisher is always-on
-	// but cheap when nobody's subscribed.
 	// The local CLI is a client of this daemon (#1166); publish how to
 	// reach it before the listener accepts, and withdraw it in Shutdown.
 	// This is after the bind so the URL names the port actually bound
@@ -748,16 +751,10 @@ func (s *Server) RunContext(parent context.Context) error {
 		return fmt.Errorf("publish daemon descriptor: %w", connErr)
 	}
 
-	s.background = newBackgroundComponents(s)
-	s.background.Start(ctx)
-	s.resumePairing(ctx)
-
-	go s.updates.Run(ctx)
 	hangup := make(chan os.Signal, 1)
 	signal.Notify(hangup, syscall.SIGHUP)
 	defer signal.Stop(hangup)
 	go s.reloadCertificateOnHangup(ctx, ln, hangup)
-	s.startReflectorAtBoot(ctx)
 
 	httpServer := &http.Server{
 		Addr:              addr,
@@ -770,7 +767,13 @@ func (s *Server) RunContext(parent context.Context) error {
 
 	logging.Info("Starting HTTPS server", "addr", addr, "cert_file", s.activeCertPath())
 
-	s.serving = httpserver.Start(httpServer, ln)
+	serving, startErr := httpserver.Start(httpServer, ln)
+	if startErr != nil {
+		s.withdrawConnection()
+		return fmt.Errorf("start serving: %w", startErr)
+	}
+	s.serving = serving
+	s.startWork(ctx)
 
 	// Wait for shutdown signal or server error.
 	select {

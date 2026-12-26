@@ -197,7 +197,7 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 func (s *Server) requestRollback(ctx context.Context, shown, by string) (update.RollbackPoint, error) {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
-	point, found, err := update.LoadRollbackPoint(s.dataDir)
+	point, found, err := update.LoadRollbackPoint(s.dataDir, version.GetVersion())
 	switch {
 	case err != nil:
 		return point, updateFileUnreadable(err)
@@ -310,7 +310,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	if state.Undone, err = undoneUpdate(s.dataDir, mode != nil && settings.CallsOut()); err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
-	point, found, err := update.LoadRollbackPoint(s.dataDir)
+	point, found, err := update.LoadRollbackPoint(s.dataDir, version.GetVersion())
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
@@ -343,7 +343,7 @@ func undoneUpdate(dataDir string, updatesOn bool) (*UndoneUpdate, error) {
 	}
 	out := &UndoneUpdate{
 		Version: undone.Version, At: undone.At, Cause: string(undone.Cause),
-		Held: updatesOn && undone.Held(time.Now()), Until: nil,
+		Held: updatesOn && undone.Held(time.Now()), Until: nil, Room: undone.Room,
 	}
 	if updatesOn && !undone.Until.IsZero() {
 		out.Until = &undone.Until

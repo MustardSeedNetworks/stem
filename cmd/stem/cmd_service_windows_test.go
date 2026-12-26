@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
+	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
@@ -90,17 +91,35 @@ func TestWindowsServiceEnsureDataDirCreatesAPrivateDirectory(t *testing.T) {
 	}
 }
 
-// An update is refused where the service would not start afterwards, so both
-// have to look at the same folder.
-func TestWindowsServiceFolderIsTheOneAnUpdateChecks(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("STEM_DATA_DIR", dir)
-	cli, err := updateCLI(io.Discard)
-	if err != nil {
-		t.Fatalf("updateCLI: %v", err)
+// An update is refused where the service would not start afterwards, so it has to
+// look at every folder the service starts on, certificates kept elsewhere included.
+func TestWindowsServiceFoldersAreTheOnesAnUpdateChecks(t *testing.T) {
+	requireElevated(t)
+	root := filepath.Join(os.Getenv("ProgramData"), "stem-test-"+filepath.Base(t.TempDir()))
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	data := filepath.Join(root, "data")
+	if err := securedir.Ensure(data, dataDirOptions()); err != nil {
+		t.Fatal(err)
 	}
-	if !slices.Equal(cli.ServiceDirs, []string{daemonconn.ServiceDataDir()}) {
-		t.Fatalf("the update looks at %v, the service at %s", cli.ServiceDirs, daemonconn.ServiceDataDir())
+	for name, setting := range map[string]string{
+		"certificates in the data": "", "certificates elsewhere": filepath.Join(root, "certs"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("STEM_DATA_DIR", data)
+			t.Setenv("STEM_TLS_CERTS_DIR", setting)
+			cli, err := updateCLI(io.Discard)
+			if err != nil {
+				t.Fatalf("updateCLI: %v", err)
+			}
+			t.Chdir(t.TempDir()) // enterServiceDirs leaves it, which Windows needs to remove data
+			if _, err = enterServiceDirs(); err != nil {
+				t.Fatalf("enterServiceDirs: %v", err)
+			}
+			used := []string{daemonconn.ServiceDataDir(), api.CertLocator().Resolve().Dir}
+			if !slices.Equal(cli.ServiceDirs, used) {
+				t.Fatalf("the update looks at %v, the service uses %v", cli.ServiceDirs, used)
+			}
+		})
 	}
 }
 

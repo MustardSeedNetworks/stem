@@ -3,7 +3,7 @@ module github.com/MustardSeedNetworks/stem
 go 1.27.5
 
 require (
-	github.com/MustardSeedNetworks/roots v0.79.0
+	github.com/MustardSeedNetworks/roots v0.80.0
 	github.com/digitorus/pdf v0.3.0
 	github.com/digitorus/pdfsign v1.0.1
 	github.com/go-playground/validator/v10 v10.30.6

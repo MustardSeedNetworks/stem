@@ -14,41 +14,46 @@ import (
 // archiveStamp is the timestamp in a default archive name.
 const archiveStamp = "20060102T150405Z"
 
-// defaultArchiveName names an archive for the current directory.
-func defaultArchiveName(prefix string, now time.Time) string {
-	return prefix + "-" + now.UTC().Format(archiveStamp) + ".tar.gz"
-}
-
-// createArchive creates the output file for a backup or bundle. Both carry
-// credentials, so only the operator and the system's administrators can open
-// it, whatever the directory grants, and it must not exist: overwriting an
-// earlier archive on a typo would destroy the only copy.
-func createArchive(path string) (*os.File, error) {
-	file, err := securedir.CreateFile(path, serviceDirs().all())
-	if err != nil {
-		return nil, fmt.Errorf("create %s: %w", path, err)
+// createArchive creates the output file for a backup or bundle and returns its
+// path. Both carry credentials, so only the operator and the system's
+// administrators can open it, whatever the directory grants, and output must not
+// exist: overwriting an earlier archive on a typo would destroy the only copy.
+// Without an output it goes to the current directory, named by prefix and the time,
+// with a number behind it if another took the name in that second.
+func createArchive(output, prefix string, now time.Time) (*os.File, string, error) {
+	if output == "" {
+		stem := prefix + "-" + now.UTC().Format(archiveStamp)
+		file, path, err := securedir.CreateNextFile(stem, ".tar.gz", serviceDirs().all())
+		if err != nil {
+			return nil, "", fmt.Errorf("create %s.tar.gz: %w", stem, err)
+		}
+		return file, path, nil
 	}
-	return file, nil
+	file, err := securedir.CreateFile(output, serviceDirs().all())
+	if err != nil {
+		return nil, "", fmt.Errorf("create %s: %w", output, err)
+	}
+	return file, output, nil
 }
 
-// writeArchive creates path and fills it with write. A half-written archive is
-// removed on failure: an operator must never keep a truncated backup believing
-// it complete.
-func writeArchive(path string, write func(*os.File) error) error {
-	file, err := createArchive(path)
+// writeArchive creates the archive that createArchive names, fills it with write
+// and returns its path. A half-written archive is removed on failure: an operator
+// must never keep a truncated backup believing it complete.
+func writeArchive(output, prefix string, now time.Time, write func(*os.File) error) (string, error) {
+	file, path, err := createArchive(output, prefix, now)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if writeErr := write(file); writeErr != nil {
 		_ = file.Close()
 		_ = removeArchive(path)
-		return writeErr
+		return "", writeErr
 	}
 	if closeErr := file.Close(); closeErr != nil {
 		_ = removeArchive(path)
-		return fmt.Errorf("close %s: %w", path, closeErr)
+		return "", fmt.Errorf("close %s: %w", path, closeErr)
 	}
-	return nil
+	return path, nil
 }
 
 func removeArchive(path string) error {

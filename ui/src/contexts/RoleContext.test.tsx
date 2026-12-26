@@ -324,7 +324,7 @@ describe('switching fails', () => {
     ],
     [
       'a JSON error body with only error',
-      new Response(JSON.stringify({ error: 'mode locked' }), {
+      new Response(JSON.stringify({ message: 'mode locked' }), {
         status: 409,
         headers: { 'Content-Type': 'application/json' },
       }),

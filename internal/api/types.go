@@ -137,13 +137,15 @@ type UpdateState struct {
 
 // UndoneUpdate is a newer release whose update was undone. Held is whether
 // automatic runs leave it alone now; without Until they do so until a newer
-// release is out. While updates are off nothing is held.
+// release is out, or for no_room until Room bytes are free. While updates are off
+// nothing is held.
 type UndoneUpdate struct {
 	Version string     `json:"version"`
 	At      time.Time  `json:"at"`
-	Cause   string     `json:"cause"           jsonschema:"enum=start_limit,enum=start_silent,enum=cut_short,enum=failed"`
+	Cause   string     `json:"cause"           jsonschema:"enum=start_limit,enum=start_silent,enum=cut_short,enum=no_room,enum=failed"`
 	Held    bool       `json:"held"`
 	Until   *time.Time `json:"until,omitempty"`
+	Room    uint64     `json:"room,omitempty"`
 }
 
 // UpdateUndoneLog is the last lines the undone release wrote to its log, oldest

@@ -105,8 +105,8 @@ const accountTestIds: AccountTestIds = {
 /**
  * Setup first; then the session. A setup code the daemon could not write
  * (503) still shows the setup screen, which explains the host step instead
- * of a sign-in form for an account that does not exist yet. A dead session
- * the app still thought live is expired, so the sign-in page says why.
+ * of a sign-in form for an account that does not exist yet. A session that
+ * ended before this page load interrupts nobody, so the sign-in page says nothing.
  */
 async function probe(signal: AbortSignal): Promise<GateState> {
   const store = useAuthStore.getState();
@@ -123,7 +123,7 @@ async function probe(signal: AbortSignal): Promise<GateState> {
     return 'signed-in';
   }
   if (store.isAuthenticated) {
-    store.expireSession();
+    store.expireSession(null);
   }
   return 'signed-out';
 }

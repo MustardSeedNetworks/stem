@@ -19,6 +19,11 @@ test.describe('the app switcher', () => {
     await openWithSiblings(page, [
       { product: 'seed', displayName: 'Seed', port: 8443, version: 'v1.0.0' },
     ]);
+    // The rail draws what an earlier page load heard, so that no button moves.
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('msn-fleet-siblings')))
+      .toContain('seed');
+    await page.reload();
 
     await rail(page, 'rail-apps').click();
     const seed = page.getByTestId('rail-apps-seed');

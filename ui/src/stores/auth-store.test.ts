@@ -31,6 +31,14 @@ function textResponse(body: string, status: number): Response {
   return new Response(body, { status, headers: { 'Content-Type': 'text/plain' } });
 }
 
+/** How the daemon refuses a CSRF token (roots apierr.ErrorFunc). */
+function staleTokenResponse(): Response {
+  return jsonResponse(
+    { code: 'permission_denied', message: 'Invalid CSRF token', field: 'X-Csrf-Token' },
+    403,
+  );
+}
+
 /**
  * Mutating requests now fetch a CSRF token first, so a mock that answers every
  * URL with the case under test would answer the token endpoint with it too.
@@ -295,7 +303,7 @@ describe('authFetch', () => {
         // The daemon CSRF-checks a refresh that presents a live access token,
         // and authFetch's refresh carries no header (routes.go).
         if (accessTokenValid) {
-          return Promise.resolve(textResponse('CSRF token missing', 403));
+          return Promise.resolve(staleTokenResponse());
         }
         accessTokenValid = true;
         return Promise.resolve(new Response(null, { status: 200 }));
@@ -345,7 +353,7 @@ describe('authFetch', () => {
         return Promise.resolve(new Response(null, { status: 401 }));
       }
       if (sentTokens[sentTokens.length - 1] !== currentToken) {
-        return Promise.resolve(textResponse('Invalid CSRF token', 403));
+        return Promise.resolve(staleTokenResponse());
       }
       return Promise.resolve(jsonResponse({ ok: true }));
     });
@@ -384,7 +392,7 @@ describe('authFetch', () => {
 
   it('a mutating 403 that survives the fresh-token retry is returned, and never signs out', async () => {
     useAuthStore.setState({ isAuthenticated: true });
-    mockFetchWithCsrf(() => textResponse('Invalid CSRF token', 403));
+    mockFetchWithCsrf(() => staleTokenResponse());
     const res = await authFetch('/api/v1/alerts', { method: 'PUT', body: '{}' });
     expect(res.status).toBe(403);
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
@@ -402,7 +410,7 @@ describe('authFetch', () => {
       const token = new Headers(init?.headers ?? {}).get('X-Csrf-Token') ?? '';
       sent.push(token);
       return Promise.resolve(
-        token === 'csrf-1' ? textResponse('Invalid CSRF token', 403) : jsonResponse({ ok: true }),
+        token === 'csrf-1' ? staleTokenResponse() : jsonResponse({ ok: true }),
       );
     });
     const res = await authFetch('/api/v1/alerts', { method: 'PUT', body: '{}' });
@@ -466,31 +474,19 @@ describe('authFetch', () => {
     expect(headers.has('X-Csrf-Token')).toBe(false);
   });
 
-  it('a mutating 403 retries once with a fresh token before giving up', async () => {
+  it.each([
+    ['names no field', undefined],
+    ['names the password', 'password'],
+  ])('a mutating 403 that %s is not sent again', async (_name, field) => {
     useAuthStore.setState({ isAuthenticated: true });
-    let tokenIssue = 0;
-    const seen: string[] = [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const url = String(input);
-      if (url.includes('/auth/csrf-token')) {
-        tokenIssue += 1;
-        return Promise.resolve(jsonResponse({ token: `csrf-token-${tokenIssue}` }));
-      }
-      const sent = ((init as RequestInit).headers as Headers).get('X-Csrf-Token') ?? '';
-      seen.push(sent);
-      // The daemon rotates the token on login: the first (stale) one is
-      // refused, the re-fetched one is accepted.
-      return Promise.resolve(
-        sent === 'csrf-token-2'
-          ? jsonResponse({ status: 'stopped' })
-          : textResponse('CSRF token invalid', 403),
-      );
-    });
-
+    const fetchSpy = mockFetchWithCsrf(() =>
+      jsonResponse({ code: 'permission_denied', message: 'No.', field }, 403),
+    );
     const res = await authFetch('/api/v1/test/stop', { method: 'POST' });
-
-    expect(res.status).toBe(200);
-    expect(seen).toEqual(['csrf-token-1', 'csrf-token-2']);
+    expect(res.status).toBe(403);
+    expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/test/stop'))).toHaveLength(
+      1,
+    );
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 

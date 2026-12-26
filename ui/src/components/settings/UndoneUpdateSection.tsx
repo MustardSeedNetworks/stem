@@ -13,6 +13,7 @@ import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { failureFromResponse, toActionError } from '../../lib/apiError';
+import { formatRoom } from '../../lib/formatRoom';
 import { authFetch } from '../../stores/auth-store';
 import type { UndoneUpdate } from '../../types/generated/update-state';
 import type { UpdateUndoneLog } from '../../types/generated/update-undone-log';
@@ -42,6 +43,7 @@ export function UndoneUpdateSection({ undone, mode }: UndoneUpdateSectionProps):
     start_limit: t('update.undone.cause.start_limit', { version }),
     start_silent: t('update.undone.cause.start_silent', { version }),
     cut_short: t('update.undone.cause.cut_short', { version }),
+    no_room: t('update.undone.cause.no_room', { version }),
     failed: t('update.undone.cause.failed', { version }),
   };
   return (
@@ -52,6 +54,10 @@ export function UndoneUpdateSection({ undone, mode }: UndoneUpdateSectionProps):
         title: t('update.undone.title', { version, time }),
         causes,
         waitsForNewer: t('update.undone.waitsForNewer', { version }),
+        waitsForRoom: t('update.undone.waitsForRoom', {
+          version,
+          size: formatRoom(undone.room ?? 0, locale),
+        }),
         waitsUntil: t('update.undone.waitsUntil', { version, until }),
         triedAgain: t('update.undone.triedAgain', { version }),
         onRequestOnly: t('update.undone.onRequestOnly', { version }),

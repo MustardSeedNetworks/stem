@@ -317,13 +317,22 @@ func TestUpdateRollbackNeedsAPointAndTheStepUp(t *testing.T) {
 		t.Fatalf("rollback with no point = %d %s, want 409", w.Code, w.Body.String())
 	}
 
-	point := `{"version":"0.45.0","replacedBy":"0.45.1","at":"2026-12-19T10:00:00Z"}`
+	// Another release was installed by hand since that update.
+	stale := `{"version":"0.45.0","replacedBy":"0.45.1","at":"2026-12-19T10:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(s.dataDir, update.RollbackName), []byte(stale), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if w := rollback(grantedToken(t, s, bearer)); w.Code != http.StatusConflict {
+		t.Fatalf("rollback after a release installed by hand = %d %s, want 409", w.Code, w.Body.String())
+	}
+
+	point := `{"version":"0.45.0","replacedBy":"` + version.GetVersion() + `","at":"2026-12-19T10:00:00Z"}`
 	if err := os.WriteFile(filepath.Join(s.dataDir, update.RollbackName), []byte(point), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got := decodeUpdateState(t, send(t, s, http.MethodGet, "/api/v1/update", bearer, "", nil), http.StatusOK)
-	if got.Rollback == nil || got.Rollback.Version != "0.45.0" || got.Rollback.ReplacedBy != "0.45.1" {
-		t.Fatalf("rollback point = %+v, want 0.45.0 replaced by 0.45.1", got.Rollback)
+	if got.Rollback == nil || got.Rollback.Version != "0.45.0" || got.Rollback.ReplacedBy != version.GetVersion() {
+		t.Fatalf("rollback point = %+v, want 0.45.0 replaced by the running release", got.Rollback)
 	}
 	if w := rollback(""); w.Code != http.StatusForbidden {
 		t.Fatalf("rollback without the step-up = %d %s, want 403", w.Code, w.Body.String())
@@ -527,6 +536,9 @@ func plantUndone(t *testing.T, s *Server, release string, cause update.Cause, un
 	t.Helper()
 	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	record := update.UndoneUpdate{Version: release, At: at, Reason: "it did not come up", Cause: cause, Until: until}
+	if cause == update.CauseNoRoom {
+		record.Room = 1 << 30
+	}
 	for name, v := range map[string]any{
 		update.UndoneName:    record,
 		update.UndoneLogName: map[string]any{"at": at, "lines": []string{"opening the database", "<b>out of memory</b>"}},
@@ -571,6 +583,10 @@ func TestUpdateStateShowsAnUndoneRelease(t *testing.T) {
 		"updates are off": {
 			mode: "off", release: "0.46.0", cause: update.CauseFailed, until: ahead,
 			want: &UndoneUpdate{Version: "0.46.0", Cause: "failed"},
+		},
+		"waits for room": {
+			mode: "automatic", release: "0.46.0", cause: update.CauseNoRoom,
+			want: &UndoneUpdate{Version: "0.46.0", Cause: "no_room", Held: true, Room: 1 << 30},
 		},
 		"this version runs now": {mode: "automatic", release: "0.45.1", cause: update.CauseFailed, until: ahead},
 	} {

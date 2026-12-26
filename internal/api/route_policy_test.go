@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 )
@@ -151,14 +152,19 @@ func TestCookieSessionMutationNeedsItsCSRFToken(t *testing.T) {
 		return w
 	}
 
-	refused := mutate("")
-	if refused.Code != http.StatusForbidden {
-		t.Fatalf("cookie session POST without a token: status %d, want 403: %s", refused.Code, refused.Body)
-	}
-	var envelope apierr.Body
-	if err := json.Unmarshal(refused.Body.Bytes(), &envelope); err != nil ||
-		envelope.Code != apierr.PermissionDenied || !strings.Contains(envelope.Message, "CSRF") {
-		t.Errorf("refusal body %s, want the fleet shape naming the missing CSRF token", refused.Body)
+	// The page sends a write again only when the refusal names the header: another
+	// tab renewed the session and left it with the token of the old one.
+	for _, token := range []string{"", "another-sessions-token"} {
+		refused := mutate(token)
+		if refused.Code != http.StatusForbidden {
+			t.Fatalf("cookie session POST with token %q: status %d, want 403: %s", token, refused.Code, refused.Body)
+		}
+		var envelope apierr.Body
+		if err := json.Unmarshal(refused.Body.Bytes(), &envelope); err != nil ||
+			envelope.Code != apierr.PermissionDenied || !strings.Contains(envelope.Message, "CSRF") ||
+			envelope.Field != csrf.HeaderName {
+			t.Errorf("token %q: refusal body %s, want the fleet shape naming %s", token, refused.Body, csrf.HeaderName)
+		}
 	}
 
 	// The handler answers for itself once CSRF passes: an unknown interface is

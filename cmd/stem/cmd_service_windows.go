@@ -171,32 +171,40 @@ func runAsService(service winservice.Service) error {
 // directory: SYSTEM, Administrators and TrustedInstaller only, no extras.
 func dataDirOptions() securedir.Options { return securedir.Options{} }
 
-// prepareDaemon is the start of stem web as the service runs it. The SCM starts
-// a service in System32 with no console and no environment of its own, so the
-// working directory and data directory are pinned here the way the systemd unit
-// pins WorkingDirectory and StateDirectory. The data directory is resolved once
-// and verified, never repaired: a tree that is not private is a refusal to
-// start.
-func prepareDaemon() (func(context.Context) error, error) {
-	dir, err := securedir.Canonical(daemonconn.ServiceDataDir(), dataDirOptions())
+// enterServiceDirs pins the service's directories. The SCM starts a service in
+// System32 with no console and no environment of its own, so the working directory
+// and data directory are pinned here the way the systemd unit pins WorkingDirectory
+// and StateDirectory. The data directory is resolved once and verified, never
+// repaired: a tree that is not private is a refusal to start. The certificate
+// directory is checked when the server takes its certificate from it.
+func enterServiceDirs() (installedDirs, error) {
+	data, err := securedir.Canonical(daemonconn.ServiceDataDir(), dataDirOptions())
 	if err != nil {
-		return nil, fmt.Errorf("data directory: %w", err)
+		return installedDirs{}, fmt.Errorf("data directory: %w", err)
 	}
-	if err = securedir.Verify(dir, dataDirOptions()); err != nil {
-		return nil, fmt.Errorf("data directory %s is not private: %w", dir, err)
+	if err = securedir.Verify(data, dataDirOptions()); err != nil {
+		return installedDirs{}, fmt.Errorf("data directory %s is not private: %w", data, err)
 	}
-	if err = os.Setenv("STEM_DATA_DIR", dir); err != nil {
-		return nil, fmt.Errorf("set data directory: %w", err)
+	dirs := installedDirsOn(data, os.Getenv("STEM_TLS_CERTS_DIR"))
+	if err = os.Setenv("STEM_DATA_DIR", dirs.data); err != nil {
+		return installedDirs{}, fmt.Errorf("set data directory: %w", err)
 	}
 	// An absolute certificate directory, so nothing depends on the working
 	// directory the daemon is started in.
-	if os.Getenv("STEM_TLS_CERTS_DIR") == "" {
-		if err = os.Setenv("STEM_TLS_CERTS_DIR", filepath.Join(dir, "certs")); err != nil {
-			return nil, fmt.Errorf("set certificate directory: %w", err)
-		}
+	if err = os.Setenv("STEM_TLS_CERTS_DIR", dirs.certs); err != nil {
+		return installedDirs{}, fmt.Errorf("set certificate directory: %w", err)
 	}
-	if err = os.Chdir(dir); err != nil {
-		return nil, fmt.Errorf("enter data directory: %w", err)
+	if err = os.Chdir(dirs.data); err != nil {
+		return installedDirs{}, fmt.Errorf("enter data directory: %w", err)
+	}
+	return dirs, nil
+}
+
+// prepareDaemon is the start of stem web as the service runs it.
+func prepareDaemon() (func(context.Context) error, error) {
+	dirs, err := enterServiceDirs()
+	if err != nil {
+		return nil, err
 	}
 
 	logLevel := os.Getenv("STEM_LOG_LEVEL")
@@ -205,7 +213,7 @@ func prepareDaemon() (func(context.Context) error, error) {
 	}
 	cfg := logging.DefaultConfig()
 	cfg.Level = logLevel
-	cfg.File = filepath.Join(dir, "logs", "stem.log")
+	cfg.File = filepath.Join(dirs.data, "logs", "stem.log")
 	cfg.Component = "stem"
 	if err = logging.Init(cfg); err != nil {
 		return nil, fmt.Errorf("start logging: %w", err)

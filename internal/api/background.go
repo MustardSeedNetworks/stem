@@ -40,6 +40,20 @@ type backgroundWorker struct {
 	run  func(context.Context)
 }
 
+// startWork starts everything that works without a request: the background
+// goroutines (#296), the session port of a pairing, the update check and the
+// reflector. All of them save things, so it runs only once the server serves. Until
+// then an updater may take the data for data that nobody has worked with, and put the
+// older data back without a copy. ctx is the server's, so that they end with it;
+// Shutdown also stops the background goroutines and waits for them.
+func (s *Server) startWork(ctx context.Context) {
+	s.background = newBackgroundComponents(s)
+	s.background.Start(ctx)
+	s.resumePairing(ctx)
+	go s.updates.Run(ctx)
+	s.startReflectorAtBoot(ctx)
+}
+
 // newBackgroundComponents returns a holder bound to srv. Nothing is started
 // until Start is called.
 func newBackgroundComponents(srv *Server) *BackgroundComponents {

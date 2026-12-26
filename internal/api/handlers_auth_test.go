@@ -725,15 +725,9 @@ func TestLogoutRevokesTheRefreshToken(t *testing.T) {
 	if rw.Code != http.StatusUnauthorized {
 		t.Errorf("refresh after logout = %d, want 401: the refresh token outlived the sign-out", rw.Code)
 	}
-	// The browser would otherwise present the dead cookies on every load.
-	cleared = map[string]bool{}
-	for _, c := range rw.Result().Cookies() {
-		if c.MaxAge < 0 {
-			cleared[c.Name] = true
-		}
-	}
-	if !cleared["stem_access"] || !cleared["stem_refresh"] {
-		t.Errorf("the refusal did not expire both cookies: %v", cleared)
+	// Another tab can have signed in meanwhile, and the tabs share the cookies.
+	if touched := rw.Result().Cookies(); len(touched) != 0 {
+		t.Errorf("the refusal touched the shared cookies: %v", touched)
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 // CertLocator decides where stem's certificate lives. The daemon chooses its
@@ -56,8 +57,9 @@ func CertOptions(host string) httpserver.CertOptions {
 }
 
 // initTransport sets where the daemon's one HTTPS listener binds, which
-// certificate it serves, and how its cross-origin policy behaves.
-func (s *Server) initTransport(listen ListenAddr) {
+// certificate it serves, and how its cross-origin policy behaves. Before it serves it
+// takes back the updater's mark in dataDir that this release has not answered yet.
+func (s *Server) initTransport(listen ListenAddr, dataDir string) {
 	certDir := CertLocator().Resolve().Dir
 	s.corsAllowPrivate = corsAllowPrivateEnabled()
 	s.listenConfig = httpserver.Config{
@@ -68,6 +70,8 @@ func (s *Server) initTransport(listen ListenAddr) {
 		CertDir:  certDir,
 		Cert:     CertOptions(listen.Host),
 		Logger:   logging.Get(),
+
+		BeforeServing: updatepolicy.Product().Answering(dataDir),
 	}
 }
 

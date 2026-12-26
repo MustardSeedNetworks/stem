@@ -42,9 +42,12 @@ function isMode(value: string): value is Mode {
 }
 
 // The undone notice says the same and more, so the attempt that led to it, or
-// that passed the release over since, is not repeated below it.
+// that passed the release over since, is not repeated below it. Another copy that
+// had the data is news that the notice does not have.
 function attemptBesideUndone({ lastAttempt, undone }: UpdateState): Status | null {
-  const told = lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined;
+  const told =
+    lastAttempt?.cause !== 'in_use' &&
+    (lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined);
   return told && lastAttempt?.to === undone?.version ? null : lastAttempt;
 }
 
@@ -90,10 +93,18 @@ function LastAttempt({ attempt }: { attempt: Status | null }): ReactElement | nu
     }
   };
 
+  const reason = (): string => {
+    if (attempt.cause !== 'in_use') {
+      return attempt.error ?? '';
+    }
+    return attempt.process
+      ? t('update.outcome.in_use_process', { process: String(attempt.process) })
+      : t('update.outcome.in_use');
+  };
+
   return (
     <p className="text-xs text-text-muted" data-testid="settings-update-last-attempt">
-      {outcomeText()}
-      {attempt.error ? ` ${attempt.error}` : ''}
+      {outcomeText()} {reason()}
     </p>
   );
 }

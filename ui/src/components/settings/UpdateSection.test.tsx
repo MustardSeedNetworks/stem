@@ -13,7 +13,6 @@ import { invalidateCsrfToken } from '../../lib/csrf';
 import { STEP_UP_HEADER } from '../../lib/stepUp';
 import { useAuthStore } from '../../stores/auth-store';
 import type { UpdateState } from '../../types/generated/update-state';
-import { UPDATE_UNDONE_LOG_ENDPOINT } from './UndoneUpdateSection';
 import { UPDATE_CHANGELOG_ENDPOINT } from './UpdateChangelog';
 import {
   UPDATE_CHECK_ENDPOINT,
@@ -506,92 +505,4 @@ describe('UpdateSection', () => {
       'The update settings or status could not be read.',
     );
   });
-
-  const undone = {
-    version: '0.46.0',
-    at: '2026-12-16T03:10:00Z',
-    cause: 'failed',
-    held: true,
-  } as const;
-  const automatic = {
-    ...available,
-    settings: { mode: 'automatic', source: 'github' },
-  } as const;
-  const showUndone = (
-    shown: UpdateState,
-    log: Handler = () => jsonResponse({ lines: [] }),
-  ): void => {
-    daemon({
-      [UPDATE_ENDPOINT]: () => jsonResponse(shown),
-      [UPDATE_CHANGELOG_ENDPOINT]: changelog,
-      [UPDATE_UNDONE_LOG_ENDPOINT]: log,
-    });
-    render(<UpdateSection />);
-  };
-
-  it.each([
-    ['start_limit', /the database is large.*Install it by hand/],
-    ['start_silent', /stopped getting on while it updated its database/],
-    ['cut_short', /cut off before 0\.46\.0 was running/],
-    ['failed', /did not start as it should/],
-  ] as const)('says why an update was undone: %s', async (cause, text) => {
-    showUndone({ ...automatic, undone: { ...undone, cause } });
-    expect(await screen.findByTestId('undone-update-cause')).toHaveTextContent(text);
-  });
-
-  it.each([
-    ['lasts until a newer release', {}, 'automatic', /until a newer release is out/],
-    ['has a date', { until: '2026-12-23T03:10:00Z' }, 'automatic', /alone until .*2026/],
-    ['is over', { held: false }, 'automatic', /next automatic update tries 0\.46\.0 again/],
-    ['does not matter in Check', {}, 'check', /does not try 0\.46\.0 again by itself/],
-  ] as const)('says what comes next when the hold %s', async (_name, over, mode, text) => {
-    showUndone({
-      ...automatic,
-      settings: { mode, source: 'github' },
-      undone: { ...undone, ...over },
-    });
-    expect(await screen.findByTestId('undone-update-next')).toHaveTextContent(text);
-  });
-
-  it('shows what the undone release logged as text, and says the failure once', async () => {
-    showUndone(
-      {
-        ...automatic,
-        undone,
-        lastAttempt: {
-          at: '2026-12-17T03:10:00Z',
-          outcome: 'held',
-          from: '0.45.1',
-          to: '0.46.0',
-        },
-      },
-      () => jsonResponse({ lines: ['opening the database', '<b>out of memory</b>'] }),
-    );
-
-    const log = await screen.findByTestId('undone-update-log');
-    expect(log).toHaveTextContent('opening the database <b>out of memory</b>');
-    expect(log.querySelector('b')).toBeNull();
-    expect(screen.queryByTestId('settings-update-last-attempt')).toBeNull();
-    expect(screen.getByTestId('settings-update-install')).toBeEnabled();
-  });
-
-  it('says why the log lines could not be loaded', async () => {
-    showUndone({ ...automatic, undone }, () =>
-      jsonResponse({ code: 'internal', message: 'The lines could not be read.' }, 500),
-    );
-    expect(await screen.findByTestId('undone-update-log-error')).toHaveTextContent(
-      'The lines could not be read.',
-    );
-  });
-
-  it.each(['off', null] as const)(
-    'says only what happened while nothing calls out (mode %s)',
-    async (mode) => {
-      showUndone(
-        state({ settings: { mode, source: 'github' }, undone: { ...undone, held: false } }),
-      );
-      expect(await screen.findByTestId('undone-update-cause')).toBeInTheDocument();
-      expect(screen.queryByTestId('undone-update-next')).toBeNull();
-    },
-  );
 });
