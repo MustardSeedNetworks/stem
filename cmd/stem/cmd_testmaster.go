@@ -496,7 +496,7 @@ func testCmd(args []string) error {
 	// local check started a trial as a side effect of running a test.
 	request, err := buildStartRequest(flags, tests, frameSizeList, seconds)
 	if err != nil {
-		return err
+		return reportFailure(err)
 	}
 	client, err := daemonclient.Discover()
 	if err != nil {
