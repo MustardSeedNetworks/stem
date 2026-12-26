@@ -445,11 +445,11 @@ var errNoRollbackPoint = apierr.New(apierr.Conflict, "There is no update to roll
 
 var errUpdateSettingsRefused = apierr.New(apierr.Precondition,
 	"The update settings need to be chosen again.",
-	"The saved settings were written by an earlier version or edited by hand, so nothing calls out. "+
+	"The saved settings are not valid, so nothing calls out. "+
 		"Choose a mode in Settings > Updates, or run `stem update --mode off|check|automatic`; either replaces the file.")
 
 // settingsRefused reports whether the settings file was read but refused for
-// its content (fields from before update modes, an empty or unknown mode),
+// its content (an unknown field, an empty or unknown mode),
 // rather than not read at all. roots types only the mode error, so anything
 // the OS did not cause counts as the content.
 func settingsRefused(err error) bool {

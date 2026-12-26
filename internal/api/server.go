@@ -357,9 +357,6 @@ func NewServer(listen ListenAddr, interfaces ifapproval.Store) (*Server, error) 
 	if err != nil {
 		return nil, err
 	}
-	if secretErr := rejectRemovedJWTSecret(); secretErr != nil {
-		return nil, secretErr
-	}
 	publicOrigin, err := publicOriginFromEnv()
 	if err != nil {
 		return nil, err
@@ -406,7 +403,7 @@ func openCredentials(dataDir string) (credentials, error) {
 	if err != nil {
 		return credentials{}, fmt.Errorf("authentication setup failed: %w", err)
 	}
-	manager, err := newAuthManager(dataDir, paths, store)
+	manager, err := newAuthManager(paths, store)
 	if err != nil {
 		return credentials{}, fmt.Errorf("authentication setup failed: %w", err)
 	}

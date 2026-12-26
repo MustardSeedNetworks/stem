@@ -1050,7 +1050,7 @@ func TestHandleAuthCSRFCoverage(t *testing.T) {
 	s := newTestServer(t)
 
 	t.Run("method not allowed", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/csrf", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/csrf-token", nil)
 		w := httptest.NewRecorder()
 
 		s.handleAuthCSRF(w, req)
@@ -1477,7 +1477,7 @@ func TestHandleAuthCSRFCoverageFull(t *testing.T) {
 		}
 		token := tokens.Access
 
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf-token", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
 
@@ -1494,7 +1494,7 @@ func TestHandleAuthCSRFCoverageFull(t *testing.T) {
 	})
 
 	t.Run("get csrf token without auth", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf-token", nil)
 		w := httptest.NewRecorder()
 
 		s.handleAuthCSRF(w, req)
@@ -2249,7 +2249,7 @@ func TestHandleAuthCSRFWithValidSession(t *testing.T) {
 	token := tokens.Access
 
 	// Set the access token cookie to simulate browser session.
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf-token", nil)
 	req.AddCookie(&http.Cookie{Name: "stem_access", Value: token})
 	w := httptest.NewRecorder()
 
@@ -2978,7 +2978,7 @@ func TestHandleAuthCSRFMethodNotAllowed(t *testing.T) {
 
 	s := newTestServer(t)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/csrf", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/csrf-token", nil)
 	w := httptest.NewRecorder()
 
 	s.handleAuthCSRF(w, req)
@@ -2994,7 +2994,7 @@ func TestHandleAuthCSRFNoSession(t *testing.T) {
 
 	s := newTestServer(t)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf-token", nil)
 	w := httptest.NewRecorder()
 
 	s.handleAuthCSRF(w, req)
@@ -3276,7 +3276,7 @@ func TestHandleAuthCSRFAllBranches(t *testing.T) {
 	s := newTestServer(t)
 
 	t.Run("method POST not allowed", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/csrf", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/csrf-token", nil)
 		w := httptest.NewRecorder()
 
 		s.handleAuthCSRF(w, req)
@@ -3287,7 +3287,7 @@ func TestHandleAuthCSRFAllBranches(t *testing.T) {
 	})
 
 	t.Run("missing auth token", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf-token", nil)
 		w := httptest.NewRecorder()
 
 		s.handleAuthCSRF(w, req)

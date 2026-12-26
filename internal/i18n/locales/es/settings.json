@@ -85,7 +85,7 @@
     "checkFailed": "La última búsqueda no pudo contactar con el origen: {{error}}",
     "checkNow": "Buscar ahora",
     "chooseAgain": "Hay que elegir de nuevo la configuración de actualizaciones.",
-    "chooseAgainDesc": "La configuración de actualizaciones guardada se escribió con una versión anterior o se editó a mano, así que Stem no busca actualizaciones. Elija un modo para guardarla de nuevo.",
+    "chooseAgainDesc": "La configuración de actualizaciones guardada no es válida, así que Stem no busca actualizaciones. Elija un modo para guardarla de nuevo.",
     "install": "Instalar {{version}}",
     "installConfirm": "Instalar",
     "installTitle": "Instalar la versión {{version}}",

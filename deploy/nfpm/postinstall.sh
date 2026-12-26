@@ -200,14 +200,6 @@ else
     fi
 fi
 
-# The service no longer reads a password from the environment, so one left
-# there is only a plaintext secret on disk.
-if grep -q '^[[:space:]]*STEM_AUTH_PASSWORD=' "$CONFIG_DIR/environment" 2>/dev/null; then
-    echo "Note: STEM_AUTH_USERNAME and STEM_AUTH_PASSWORD are no longer read."
-    echo "  Remove them from $CONFIG_DIR/environment; it holds the password in plain text."
-    echo ""
-fi
-
 cat <<'EOF'
 Commands:
   View logs:  journalctl -u stem -f

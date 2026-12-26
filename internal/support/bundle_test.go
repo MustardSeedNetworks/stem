@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,6 +38,7 @@ func sentinels() map[string]string {
 		"recovery token":  "SENTINEL-RECOVERY-TOKEN-6b6b",
 		"private key":     "SENTINEL-PRIVATE-KEY-BYTES-0c0c",
 		"environment":     "SENTINEL-JWT-SECRET-1d1d",
+		"env password":    "SENTINEL-ENV-PASSWORD-2e2e",
 		"pairing key":     "SENTINEL-PAIRING-KEY-7c7c",
 		"pairing secret":  "SENTINEL-PAIRING-SECRET-8d8d",
 		"device secret":   "SENTINEL-DEVICE-SECRET-9e9e",
@@ -100,7 +102,7 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 		`{"level":"warn","message":"retry","password":"` + s["log value"] + `"}`,
 		"token=" + s["descriptor"],
 		"Authorization: Bearer " + s["descriptor"],
-		"jwt secret is " + s["environment"],
+		"jwt secret is " + s["environment"] + ", the account's " + s["env password"],
 		"licence " + s["licence file"],
 		"device " + s["device secret"],
 		"setup " + s["first-run token"] + " recovery " + s["recovery token"],
@@ -110,11 +112,14 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 
 	var archive bytes.Buffer
 	err := support.WriteBundle(support.BundleOptions{
-		DataDir:     dir,
-		Log:         []byte(log),
-		Status:      []byte(status),
-		Environment: []string{"STEM_JWT_SECRET=" + s["environment"], "STEM_LOG_LEVEL=debug", "HOME=/root"},
-		Now:         restoreTime(),
+		DataDir: dir,
+		Log:     []byte(log),
+		Status:  []byte(status),
+		Environment: []string{
+			"STEM_JWT_SECRET=" + s["environment"], "STEM_AUTH_PASSWORD=" + s["env password"],
+			"STEM_LOG_LEVEL=debug", "HOME=/root",
+		},
+		Now: restoreTime(),
 	}, &archive)
 	if err != nil {
 		t.Fatalf("WriteBundle: %v", err)
@@ -140,11 +145,8 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 		}
 	}
 	for name := range files {
-		if strings.Contains(name, "setup") || strings.Contains(name, "recovery") || strings.Contains(name, "license") ||
-			strings.Contains(
-				name,
-				"certs",
-			) || strings.Contains(name, "session") || strings.Contains(name, "stem.db") || strings.Contains(name, "auth") {
+		unlisted := []string{"setup", "recovery", "license", "certs", "session", "stem.db", "auth"}
+		if slices.ContainsFunc(unlisted, func(part string) bool { return strings.Contains(name, part) }) {
 			t.Errorf("the bundle carries a file that is not on the allow-list: %s", name)
 		}
 	}
@@ -157,7 +159,8 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 		t.Error("the log lost an ordinary line")
 	}
 	if got := files["environment.txt"]; !strings.Contains(got, "STEM_LOG_LEVEL=debug") ||
-		!strings.Contains(got, "STEM_JWT_SECRET (set)") || strings.Contains(got, "HOME") {
+		!strings.Contains(got, "STEM_JWT_SECRET (set)") || !strings.Contains(got, "STEM_AUTH_PASSWORD (set)") ||
+		strings.Contains(got, "HOME") {
 		t.Errorf("environment.txt = %q", got)
 	}
 }

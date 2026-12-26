@@ -28,5 +28,5 @@ Modules own workflows and delegate to subsystems:
 ## API Conventions
 
 - Base path: `/api/v1/`
-- Auth endpoints: `/api/v1/auth/login`, `/api/v1/auth/logout`, `/api/v1/auth/csrf`
+- Auth endpoints: `/api/v1/auth/login`, `/api/v1/auth/logout`, `/api/v1/auth/csrf-token`
 - CSRF header: `X-Csrf-Token`

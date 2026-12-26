@@ -1643,14 +1643,14 @@ jobs:
           }
           Stop-Stem
 
-          $creds = Join-Path $dir 'credentials.json'
-          Set-Content -Path $creds -Value '{}'
-          icacls.exe $creds /setowner ciuser | Out-Null
+          $stray = Join-Path $dir 'stray.json'
+          Set-Content -Path $stray -Value '{}'
+          icacls.exe $stray /setowner ciuser | Out-Null
           & $stem service start *> $null
-          if ($LASTEXITCODE -eq 0) { throw "the service started with a user-owned credentials.json" }
+          if ($LASTEXITCODE -eq 0) { throw "the service started with a file that a user owns" }
           Stop-Stem
-          icacls.exe $creds /setowner '*S-1-5-32-544' | Out-Null
-          Remove-Item -Force $creds
+          icacls.exe $stray /setowner '*S-1-5-32-544' | Out-Null
+          Remove-Item -Force $stray
           $global:LASTEXITCODE = 0
 
       - name: Stop, start and remove

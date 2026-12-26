@@ -205,13 +205,13 @@ static void *worker_thread(void *arg)
             if (reflect_frame(pkts_rx[i].data, pkts_rx[i].len, wctx->config, &sig_type)) {
                 /* Accumulate signature stats in local batch */
                 switch (sig_type) {
-                case ITO_SIG_TYPE_PROBEOT:
+                case SIG_TYPE_PROBEOT:
                     stats_batch.sig_probeot_count++;
                     break;
-                case ITO_SIG_TYPE_DATAOT:
+                case SIG_TYPE_DATAOT:
                     stats_batch.sig_dataot_count++;
                     break;
-                case ITO_SIG_TYPE_LATENCY:
+                case SIG_TYPE_LATENCY:
                     stats_batch.sig_latency_count++;
                     break;
                 case SIG_TYPE_RFC2544:

@@ -176,14 +176,6 @@ new password and enrols the factors again. Create the trigger file
 `recovery/recovery-token`, and enter it with the new password within 15
 minutes.
 
-**Upgrading from a release that read `STEM_AUTH_USERNAME` and
-`STEM_AUTH_PASSWORD`:** those variables are no longer read; remove them from
-`/etc/stem/environment`. An install whose account was created from them still
-has it in the credential store and is unaffected. An install that never had a
-stored account comes up unclaimed: set it up in the browser or with
-`stem setup`. A `credentials.json` left by an older release is not read either;
-it is removed once the account is stored.
-
 | Platform | Data directory |
 | ---------- | ------------- |
 | Linux `.deb` / `.rpm` | `/var/lib/stem` |
@@ -212,12 +204,8 @@ deliberately, stop it, delete the `auth/` directory and start it again. Back up
 A browser sign-in lasts at most 12 hours; the access token inside it is
 renewed every 15 minutes. Sessions live in the daemon's memory, so restarting
 or upgrading the service signs everyone out, and recovery signs everyone out
-at once. `STEM_JWT_SECRET` has been removed: the signing key is generated at
-every start. A daemon that still finds `STEM_JWT_SECRET` in its environment
-refuses to start and says so; delete the line from `/etc/stem/environment`
-and start the service again. `stem test` and `stem reflect` on the daemon's
-host keep working through restarts: the daemon publishes a new local
-credential each time it starts.
+at once. `stem test` and `stem reflect` on the daemon's host keep working through
+restarts: the daemon publishes a new local credential each time it starts.
 
 ### Run history
 

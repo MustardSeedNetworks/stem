@@ -80,7 +80,7 @@ describe('useCapabilities', () => {
     });
   });
 
-  it('keeps the fallback when the endpoint is missing on an older build', async () => {
+  it('keeps the fallback when the endpoint answers with an error', async () => {
     vi.stubGlobal('fetch', respondWith(undefined, { ok: false, status: 404 }));
 
     const { result } = renderHook(() => useCapabilities());

@@ -6,13 +6,12 @@ package api
 // rotating refresh token in HttpOnly cookies, bound to the account epoch,
 // held in memory so a restart ends every one (owner decision 2026-12-08,
 // msn-owner-decisions §26). The signing key is random per start for the
-// same reason, which is why STEM_JWT_SECRET is gone.
+// same reason.
 
 import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
@@ -31,23 +30,7 @@ const (
 
 	sessionIssuer = "stem"
 	cookiePrefix  = "stem"
-
-	retiredSessionEnv = "STEM_JWT_SECRET"
 )
-
-// errJWTSecretSet refuses to start a daemon whose environment still sets the
-// removed signing secret: it no longer does anything, and an operator who set
-// it expected sessions to survive a restart, which they no longer do.
-var errJWTSecretSet = errors.New(retiredSessionEnv + " is no longer used: sessions end when the daemon " +
-	"restarts and the signing key is generated at every start. Remove " + retiredSessionEnv +
-	" from the service environment, then start stem again")
-
-func rejectRemovedJWTSecret() error {
-	if _, set := os.LookupEnv(retiredSessionEnv); set {
-		return errJWTSecretSet
-	}
-	return nil
-}
 
 // newSessions builds the session manager over the account's epoch, so a
 // recovery or password change ends every session and the CLI credential.

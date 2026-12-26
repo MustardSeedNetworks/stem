@@ -95,9 +95,8 @@ type SettingsUpdate struct {
 // setup records the operator's on or off. Source is where releases come
 // from; only `stem update --source ...` changes it.
 //
-// Mode is null when the saved settings file was refused (written by an
-// earlier version, or edited by hand): nothing calls out until an
-// administrator chooses a mode, which replaces the file.
+// Mode is null when the saved settings file was refused: nothing calls
+// out until an administrator chooses a mode, which replaces the file.
 type UpdateSettings struct {
 	Mode   *update.Mode `json:"mode"   jsonschema:"nullable,enum=off,enum=check,enum=automatic"`
 	Source string       `json:"source"`

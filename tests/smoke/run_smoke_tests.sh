@@ -515,8 +515,8 @@ test_webui() {
     if [[ "$login_status" == "200" ]]; then
         log_pass "Login succeeds for authenticated checks"
         TESTS_PASSED=$((TESTS_PASSED + 1))
-        run_test "GET /api/v1/auth/csrf returns token when authenticated" \
-            "curl -s -b \"$STEM_COOKIE_JAR\" ${BASE}/api/v1/auth/csrf | grep -q 'token'"
+        run_test "GET /api/v1/auth/csrf-token returns token when authenticated" \
+            "curl -s -b \"$STEM_COOKIE_JAR\" ${BASE}/api/v1/auth/csrf-token | grep -q 'token'"
     else
         log_fail "Login failed for authenticated checks (HTTP $login_status)"
         TESTS_FAILED=$((TESTS_FAILED + 1))

@@ -240,9 +240,8 @@ const RECONNECT_MS = 2000;
  */
 export function useTestExecution(): UseTestExecution {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  // Stem instance role drives the legacy `mode` state. RoleContext
-  // persists the choice to localStorage and is mutated by the header
-  // RoleChip and per-page RoleGuard.
+  // The role is the run mode. RoleContext persists the choice to localStorage,
+  // and the header's RoleChip and each page's RoleGuard change it.
   const { role: mode } = useRole();
   // Test-execution config + run state lives in the test-store. Its setters are
   // useState-compatible (accept a value or an updater).
