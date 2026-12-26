@@ -37,7 +37,7 @@ typedef struct {
     uint64_t bits_wrong;
 
     uint64_t       missing;
-    uint64_t       host_frames; /* That this computer can have dropped, or caused to be */
+    uint64_t       dropped_here; /* That this computer can have dropped; other traffic counts too */
     uint64_t       lost;
     loss_verdict_t loss;
     double         elapsed_sec;

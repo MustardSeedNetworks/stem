@@ -260,9 +260,9 @@ typedef struct {
                                   full line whose card does not say what it has sent */
     latency_stats_t latency;
     /* What this computer may have added to the figures itself (host_explains). */
-    uint64_t     host_frames;         /* Sent ahead of the rate, or dropped by its own socket */
-    bool         host_frames_unknown; /* Its socket would not say */
-    uint64_t     frames_not_sent;     /* Due, and neither sent nor lost */
+    uint64_t     host_frames;     /* Sent ahead of the rate, or dropped by its own socket */
+    uint64_t     socket_drops;    /* Those of them that its socket counted, or not known */
+    uint64_t     frames_not_sent; /* Due, and neither sent nor lost */
     host_delay_t host_delay;
 } trial_result_t;
 

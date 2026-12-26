@@ -59,6 +59,7 @@ static uint64_t acted;       /* Frames that the path did something to */
 static uint64_t bits_put_in; /* Wrong ones, counted by the path */
 static uint64_t own_drops;
 static uint32_t warm_up_sec;
+static bool     stalls; /* This computer, for 50 ms now and then */
 static packet_t held;
 /* The trial takes the count of drops when its measured part begins and when it ends. */
 static bool measuring;
@@ -135,6 +136,9 @@ static int path_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 {
     (void)wctx;
     usleep(20);
+    if (stalls && pkts[0].seq_num % (4 * EVERY) == 1) {
+        usleep(50000);
+    }
     for (int i = 0; i < count; i++) {
         if (fake_echoed_count + 2 > FAKE_ECHO_DEPTH) {
             return i;
@@ -316,6 +320,13 @@ static void lost_frames(void)
     expect("lost", "wrong bits", r.bits_wrong, 0);
     expect("lost", "verdict", r.loss, LOSS_ON_THE_WAY);
     expect("lost", "on the way", r.lost, dropped);
+    expect("lost", "dropped here", r.dropped_here, 0);
+
+    /* What it sends ahead of the rate afterwards is not what it dropped. */
+    stalls = true;
+    r      = trial("lo", DROPS, 512);
+    stalls = false;
+    expect("lost, with stalls", "on the way", r.lost, one_in_ten(r.sent, 3));
 
     own_drops = 2;
     r         = trial("lo", DROPS, 512);
