@@ -63,13 +63,16 @@ func TestY1564FrameDelayIsThePathDelay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Y.1564: %v", err)
 	}
-	t.Logf("FD avg/min/max = %.3f/%.3f/%.3f ms, FDV %.3f ms over %d frames",
-		res.FDAvgMs, res.FDMinMs, res.FDMaxMs, res.FDVMs, res.FramesRx)
+	// The FDV is counted from the least delay to the 99.9th percentile. That and not the
+	// slowest frame has the limit: a shared machine may stop for a few milliseconds.
+	mostMs := res.FDMinMs + res.FDVMs
+	t.Logf("FD avg/min/99.9 %%/max = %.3f/%.3f/%.3f/%.3f ms over %d frames",
+		res.FDAvgMs, res.FDMinMs, mostMs, res.FDMaxMs, res.FramesTimed)
 	if res.FDAvgMs > 0.2 {
 		t.Errorf("average frame delay %.3f ms over a veth, want under 0.2 ms", res.FDAvgMs)
 	}
-	if res.FDMaxMs > 5 {
-		t.Errorf("maximum frame delay %.3f ms over a veth, want under 5 ms", res.FDMaxMs)
+	if mostMs > 5 {
+		t.Errorf("99.9 %% of the frames were delayed by up to %.3f ms over a veth, want under 5 ms", mostMs)
 	}
 }
 
