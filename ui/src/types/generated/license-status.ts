@@ -34,6 +34,7 @@ export interface LicenseStatus {
     | 'withdrawn'
     | 'trial_used'
     | 'wrong_device'
+    | 'newer_version'
     | 'no_machine_id'
     | 'machine_id_unreadable'
     | 'no_machine_guid'

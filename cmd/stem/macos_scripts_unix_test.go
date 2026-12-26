@@ -163,6 +163,10 @@ func TestMacOSScriptsKeepTheRecordOfARemovedTrial(t *testing.T) {
 	requireUsed("uninstalled")
 
 	h.installStem(t, "installed again")
+	// What roots keeps when a key is entered over a license a newer version saved.
+	if err = os.WriteFile(filepath.Join(h.install, license.FileName+".unread-x"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	h.run(t, "uninstall.sh", "--purge")
 	h.requireGone(t, "usr/local/stem")
 }

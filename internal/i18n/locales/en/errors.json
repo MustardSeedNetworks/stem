@@ -88,6 +88,10 @@
         "message": "This license file cannot be opened on this device.",
         "hint": "Enter your current license key."
       },
+      "newer_version": {
+        "message": "A newer version of Stem saved this license, and this version cannot read it.",
+        "hint": "Install the newer version again, or enter your license key in Settings > License. If you remove the license instead, the newer version also needs the key again."
+      },
       "no_machine_id": {
         "message": "This host has no valid machine ID in /etc/machine-id, so a license cannot be used on it.",
         "hint": "Outside a container, run `systemd-machine-id-setup` as root; without systemd, run `dbus-uuidgen --ensure=/etc/machine-id`, and only if that file is empty or not valid, delete it first. For a container, keep the output of `systemd-id128 new` in a file of its own and mount it at /etc/machine-id. Then restart the service."

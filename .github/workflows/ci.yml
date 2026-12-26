@@ -1751,6 +1751,8 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw "the damaged license was removed; the rest would prove nothing" }
           & $stem service start
           if ((Get-Service -Name Stem).Status -ne 'Running') { throw "a damaged license stopped the service from starting" }
+          # What Stem keeps when a key is entered over a license a newer version saved.
+          New-Item -ItemType File "$license.unread-x" | Out-Null
           Invoke-Msi '/x' 'PURGE=1'
           if ($null -ne (Get-Service -Name Stem -ErrorAction SilentlyContinue)) { throw "service still registered after uninstall" }
           if (Test-Path $dir) { throw "the purge left the data directory" }
