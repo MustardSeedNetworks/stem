@@ -60,11 +60,15 @@ const firewallTable = "stem_two_way_test"
 
 func (c closedPort) close(t *testing.T, answer string) {
 	t.Helper()
-	c.run(t, `table inet `+firewallTable+` { chain input { type filter hook input priority 0
+	c.run(t, `table inet `+firewallTable+` {
+	chain input {
+		type filter hook input priority 0; policy accept;
 		iifname != "`+c.port+`" accept
 		ct state established,related accept
 		meta l4proto udp counter `+answer+`
-	} }`, "nft", "-f", "-")
+	}
+}
+`, "nft", "-f", "-")
 	t.Cleanup(func() { c.run(t, "", "nft", "delete", "table", "inet", firewallTable) })
 }
 
