@@ -41,7 +41,8 @@ func TestATwoWayLoadHasToFitTheLink(t *testing.T) {
 			refused = &refsession.RefusedError{}
 		}
 		if refused.Reason != tc.want || math.Abs(refused.Limit-tc.limit) > 1e-6 {
-			t.Errorf("%s: refused for %q above %g, want %q above %g", name, refused.Reason, refused.Limit, tc.want, tc.limit)
+			t.Errorf("%s: refused for %q above %g, want %q above %g",
+				name, refused.Reason, refused.Limit, tc.want, tc.limit)
 		}
 	}
 }
@@ -92,8 +93,6 @@ func newTwoWayReflector(far *standInFarEnd) *twoWayReflector {
 		link:          func(*refsession.Session) (string, linkspeed.Speed) { return "eth1", *r.speed.Load() },
 		reflectorPort: func() uint16 { return sessionPort },
 		halt:          func() { r.halted.Store(true) },
-		lookEvery:     time.Millisecond,
-		linkEvery:     time.Millisecond,
 	}
 	return r
 }
@@ -267,6 +266,22 @@ func TestATrialEndsWhenItsLinkBecomesTooSlow(t *testing.T) {
 	}
 }
 
+// opensNow is whether a session opens. Only one that is still ending may refuse it.
+func opensNow(
+	t *testing.T, open func(refsession.Request) (*refsession.Client, error), request refsession.Request,
+) bool {
+	t.Helper()
+	client, err := open(request)
+	if err == nil {
+		_ = client.Close()
+		return true
+	}
+	if refused, ok := errors.AsType[*refsession.RefusedError](err); !ok || refused.Reason != refsession.ReasonEnding {
+		t.Errorf("%s: %v, want %s", request.Test, err, refsession.ReasonEnding)
+	}
+	return false
+}
+
 // A trial that ignores its end is left behind: the session is cleared away, the reflector is
 // stopped, and no test runs that the trial could still disturb.
 func TestATrialThatDoesNotEndIsLeftBehind(t *testing.T) {
@@ -290,16 +305,7 @@ func TestATrialThatDoesNotEndIsLeftBehind(t *testing.T) {
 				closes: func() error { return tc.err },
 			})
 			open := r.serve(t)
-			opens := func(request refsession.Request) bool {
-				client, err := open(request)
-				if err == nil {
-					_ = client.Close()
-				} else if refused, ok := errors.AsType[*refsession.RefusedError](err); !ok ||
-					refused.Reason != refsession.ReasonEnding {
-					t.Errorf("%s: %v, want %s", request.Test, err, refsession.ReasonEnding)
-				}
-				return err == nil
-			}
+			opens := func(request refsession.Request) bool { return opensNow(t, open, request) }
 			client, err := open(twoWayOf(900))
 			if err != nil {
 				t.Fatal(err)
@@ -316,7 +322,9 @@ func TestATrialThatDoesNotEndIsLeftBehind(t *testing.T) {
 				t.Errorf("a one-way test may run: %t, want %t", !tc.broadcast, tc.broadcast)
 			}
 			close(returns)
-			eventually(t, "the trial's end was not noticed", func() bool { return r.ready(refsession.TestTwoWay) == nil })
+			eventually(t, "the trial's end was not noticed", func() bool {
+				return r.ready(refsession.TestTwoWay) == nil
+			})
 			if !opens(twoWayOf(900)) || !opens(broadcast) {
 				t.Error("no test runs after the trial has ended")
 			}

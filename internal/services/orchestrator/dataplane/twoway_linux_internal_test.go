@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 const (
@@ -325,5 +327,40 @@ func TestAFarEndRunsOneTrial(t *testing.T) {
 	closeFarEnd(t, far)
 	if _, err := far.Run(t.Context(), twoWayTrial(3, 10)); !errors.Is(err, ErrCancelled) {
 		t.Errorf("a trial after Close: %v, want %v", err, ErrCancelled)
+	}
+}
+
+// The far end's frames go back with the tag that the test master's came with, and a tag takes
+// room on the link.
+func TestAFarEndAnswersATagOnlyWhenItFits(t *testing.T) {
+	requireRoot(t)
+	master := newSilentVLANLink(t)
+	cfg := onVLAN(t, modtypes.VLAN{ID: 100, Source: vlanSource})
+	cfg.LineRate, cfg.PeerPort = twoWayLineRate, twoWayPort
+	if err := master.Configure(cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, fits := range []bool{false, true} {
+		config := testFarEndConfig()
+		config.Local, config.Master = netip.MustParseAddr(vlanReflectorIP), netip.MustParseAddr(vlanSource)
+		far, err := OpenFarEnd(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		trial := twoWayTrial(1, 10)
+		trial.TagFits = fits
+		done := runFarEnd(t.Context(), far, trial)
+		seen, err := master.RunTwoWayTrial(twoWayKey(), trial)
+		result := <-done
+		closeFarEnd(t, far)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !fits && (!errors.Is(result.err, ErrTagDoesNotFit) || seen.Received != 0) {
+			t.Errorf("a tag that does not fit: %v, and %d frames came back", result.err, seen.Received)
+		}
+		if fits && (result.err != nil || seen.Received == 0) {
+			t.Errorf("a tag that fits: %v, and %d frames came back", result.err, seen.Received)
+		}
 	}
 }

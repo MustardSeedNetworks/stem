@@ -392,6 +392,7 @@ func TestAnAnswerThatDoesNotFitEndsTheSession(t *testing.T) {
 // The reflector must not go on sending for a test master that is gone. A full link can hold up
 // the messages of one that is not, while its frames arrive.
 func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		frames bool
 		lasts  time.Duration

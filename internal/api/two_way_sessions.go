@@ -45,8 +45,6 @@ type twoWaySessions struct {
 	// halt stops the reflector.
 	halt func()
 
-	lookEvery, linkEvery time.Duration
-
 	mu sync.Mutex
 	// stuck is how many trials were cut off and have not returned, and unstoppable how many
 	// of them can still send.
@@ -115,7 +113,8 @@ func (w *twoWaySessions) run(
 	frameSize := session.Request.TwoWay.FrameSize
 	load := twoWayLoad{frameSize, trial.UpMbps, trial.DownMbps}
 	iface, speed := w.link(session)
-	if load.fits(speed) != nil {
+	size, ok := safeIntToUint16(frameSize)
+	if !ok || load.fits(speed) != nil {
 		return refsession.TrialCounts{Failure: refsession.TrialLink}
 	}
 	if w.reflectorPort() == refsession.TwoWayPort {
@@ -135,7 +134,7 @@ func (w *twoWaySessions) run(
 	t := &twoWayRun{
 		twoWaySessions: w, session: session, far: far, load: load, iface: iface,
 		trial: dataplane.TwoWayTrial{
-			Number: trial.Number, FrameSize: uint32(frameSize),
+			Number: trial.Number, FrameSize: uint32(size),
 			RatePct:  min(percent, percent*trial.DownMbps*wireBytes(frameSize, 0)/float64(frameSize)/lineMbps),
 			TagFits:  load.fits(tagged) == nil,
 			Warmup:   refsession.TwoWayWarmup,
@@ -205,7 +204,7 @@ func (t *twoWayRun) run(ctx context.Context, listening func()) (*dataplane.TwoWa
 	closed := make(chan error, 1)
 	stop := context.AfterFunc(ctx, func() { closed <- t.far.Close() })
 	listening()
-	look, link := time.NewTicker(t.lookEvery), time.NewTicker(t.linkEvery)
+	look, link := time.NewTicker(twoWayLookEvery), time.NewTicker(twoWayLinkEvery)
 	defer look.Stop()
 	defer link.Stop()
 	for {

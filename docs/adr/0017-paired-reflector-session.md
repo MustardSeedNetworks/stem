@@ -133,8 +133,8 @@ certificate has to be there. If another device is, nothing is measured.
 - Messages have a length limit and a fixed set of types. An unknown one ends the
   connection.
 - The session ends when the test master ends it, when the connection drops, after
-  10 seconds without a message, when its agreed duration is over, or when the
-  pairing is revoked.
+  10 seconds without a message (3 in a two-way test, see below), when its agreed duration
+  is over, or when the pairing is revoked.
 
 ### Limits
 
@@ -232,10 +232,19 @@ the reflector sends on command, not in answer to a frame. It is held to this:
   have to exist, and a frame of another trial or a later phase starts nothing.
 - **One trial at a time.** Each has a number that the session has not used before, and
   rates no higher than the request named. Anything else ends the session.
+- **Never faster than its own link.** Each trial must fit the link's speed with the preamble
+  and the gap of every frame, and with its VLAN tag. Over half duplex both directions share
+  the link, so their sum must fit. A link of unknown speed is refused. The daemon looks again
+  every second, and ends the session when the link has become too slow.
 - **Watched.** The reflector counts the bytes it sends, and the daemon ends the session when
   they pass its agreed rate, as it does in a TCP test.
+- **Only while the test master is there.** The session ends after 3 seconds without a message
+  or a frame from it. It sends a message every second, and a full link can hold those up.
 - **Until the session ends.** Its end tells the sending to stop, and no other session starts
-  before it has.
+  before it has. A trial that has not stopped after 5 seconds loses its socket: the check runs
+  beside it and does not wait for it. The error is logged and the reflector is stopped. Other
+  two-way tests are refused until the trial has really ended. If its socket could not be taken
+  away, every session is refused until then.
 
 Each frame carries its number, its trial and its phase under the mark of the session's key,
 and each direction has its own half of the mark. A frame that a loop or a reflector sends
@@ -276,7 +285,7 @@ with reason `credentials`.
 | Someone at the reflector's own network sees the secret | it is sent only inside TLS |
 | Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the connection that has come the least far makes room |
 | The reflector is made to send to somebody else | the IP address is the session's own, after a marked frame came from there; no message names an address; the hardware address has to be one interface's |
-| The reflector sends too much, or goes on sending | one trial at a time, at agreed rates; the bytes sent are watched; the session's end tells it to stop |
+| The reflector sends too much, or goes on sending | one trial at a time, at agreed rates; the bytes sent and the link are watched; the session ends 3 seconds after the last sign of the test master; a trial that does not stop loses its socket |
 | The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
 
 An attacker on the same segment can still repeat a broadcast frame they saw. The

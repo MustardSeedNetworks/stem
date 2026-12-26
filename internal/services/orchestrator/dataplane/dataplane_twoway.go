@@ -111,8 +111,11 @@ func (f *FarEnd) Run(ctx context.Context, trial *TwoWayTrial) (*TwoWayOutcome, e
 	const test = "wait for the test master"
 	ret := C.twoway_await_master(c.ctx, C.uint32_t(trial.Number), C.uint32_t(trial.Warmup.Milliseconds()))
 	err := c.testError(test, ret)
+	tagged := c.ctx.way.vlan_tag != 0
 	c.mu.Unlock()
 	switch {
+	case err == nil && tagged && !trial.TagFits:
+		return nil, ErrTagDoesNotFit
 	case err == nil:
 		return c.runTwoWay(C.TWOWAY_DOWN, trial)
 	case errors.Is(err, ErrCancelled) || c.portError() != nil:
@@ -154,10 +157,10 @@ func (f *FarEnd) CutOff() error {
 }
 
 // Close ends a Run that still goes on and lets go of the port and the socket. If Run does
-// not end, Close takes its socket and returns ErrStillRuns; the rest is let go once Run has
-// returned. Until then nothing here waits for the context's locks, so CutOff always works;
-// after that, CutOff and Cancel find no context under the same lock and do nothing. A second
-// Close waits for the first and returns the same.
+// not end, Close takes its socket and returns ErrStillRuns, with ErrStillSends if that fails;
+// the rest is let go once Run has returned. Until then nothing here waits for the context's
+// locks, so CutOff always works; after that, CutOff and Cancel find no context under the same
+// lock and do nothing. A second Close waits for the first and returns the same.
 func (f *FarEnd) Close() error { return f.closeOnce() }
 
 func (f *FarEnd) close() error {
@@ -174,7 +177,10 @@ func (f *FarEnd) close() error {
 		return f.release()
 	case <-time.After(f.stopsWithin):
 	}
-	err := errors.Join(ErrStillRuns, f.CutOff())
+	err := ErrStillRuns
+	if cut := f.CutOff(); cut != nil {
+		err = errors.Join(ErrStillRuns, ErrStillSends, cut)
+	}
 	go func() {
 		<-returned
 		if late := f.release(); late != nil {
