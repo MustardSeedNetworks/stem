@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
@@ -166,7 +167,13 @@ var errSetupDone = apierr.New(apierr.Conflict, "Setup has already been completed
 func (s *Server) writeSetupCodeError(w http.ResponseWriter, r *http.Request, msg string) {
 	hint := "Read the setup code on the daemon's host, then try again."
 	if issued, err := s.setupCode(); err == nil {
-		hint = "Copy the code from " + issued.Path + " on the daemon's host (`sudo cat " + issued.Path + "`), then try again."
+		step := securedir.ReadStep(issued.Path)
+		where := "a terminal"
+		if step.Shell == securedir.ShellPowerShellAdmin {
+			where = "PowerShell run as administrator"
+		}
+		hint = "Copy the code from " + step.File + " on the daemon's host (`" + step.Command + "` in " + where +
+			"), then try again."
 	}
 	writeError(w, r, apierr.New(apierr.PermissionDenied, msg, hint).WithField("code"))
 }

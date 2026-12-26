@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -200,7 +201,8 @@ func licenseOffline(flags licenseCmdFlags) error {
 				err,
 				apierr.PermissionDenied,
 				fmt.Sprintf("The license file cannot be written safely: %v.", err),
-				"Run it as root (`sudo stem license ...`), or start the stem service and run it again so the daemon writes the file.",
+				runPrivileged(runtime.GOOS, "stem license ...")+
+					" Or start the stem service and run it again, so the daemon writes the file.",
 			))
 		}
 	}
@@ -263,7 +265,8 @@ func licenseWrite(mgr *license.Manager, flags licenseCmdFlags) error {
 		if deactErr := mgr.Deactivate(); deactErr != nil {
 			return reportFailure(apierr.Wrap(deactErr, apierr.Internal,
 				fmt.Sprintf("The license could not be removed: %v.", deactErr),
-				"Check that "+license.DefaultLicensePath()+" is writable by this account, or run it as root."))
+				"Check that "+license.DefaultLicensePath()+" is writable by this account. "+
+					runPrivileged(runtime.GOOS, "stem license ...")))
 		}
 		_, _ = fmt.Fprintln(os.Stdout, "License deactivated successfully")
 		return nil
@@ -298,8 +301,7 @@ func reportUnusableDaemon(err error) error {
 	var next string
 	switch {
 	case errors.Is(err, daemonconn.ErrUnreadable):
-		next = "The daemon's credential is readable only by the account it runs as. " +
-			"Run this as root (`sudo stem license ...`) or as the stem user."
+		next = "This account cannot read the daemon's credential. " + runPrivileged(runtime.GOOS, "stem license ...")
 	case errors.Is(err, daemonconn.ErrPermissions):
 		next = "Another account can read the daemon's credential, so it will not be used. " +
 			"Restore it with `chmod 600` and restart the daemon to reissue the token."

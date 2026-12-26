@@ -386,3 +386,20 @@ func TestDaemonStartHintNamesTheShippedService(t *testing.T) {
 		})
 	}
 }
+
+// Windows has neither sudo nor root, so its advice must name neither.
+func TestRunPrivilegedFitsThePlatform(t *testing.T) {
+	for goos, want := range map[string]string{
+		"linux":   "`sudo stem license ...`",
+		"darwin":  "`sudo stem license ...`",
+		"windows": "Run as administrator",
+	} {
+		got := runPrivileged(goos, "stem license ...")
+		if !strings.Contains(got, want) {
+			t.Errorf("runPrivileged(%q) = %q, want %q in it", goos, got, want)
+		}
+		if goos == "windows" && (strings.Contains(got, "sudo") || strings.Contains(got, "root")) {
+			t.Errorf("runPrivileged(%q) = %q names what Windows does not have", goos, got)
+		}
+	}
+}

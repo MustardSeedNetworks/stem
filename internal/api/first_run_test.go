@@ -238,8 +238,18 @@ func TestSetupTokenNeverServed(t *testing.T) {
 		if encodeErr != nil {
 			t.Fatal(encodeErr)
 		}
-		if w := serve(s, http.MethodPost, "/api/v1/setup/complete", string(guessBody)); w.Code != http.StatusForbidden {
+		w := serve(s, http.MethodPost, "/api/v1/setup/complete", string(guessBody))
+		if w.Code != http.StatusForbidden {
 			t.Fatalf("setup with token %q = %d, want 403", guess, w.Code)
+		}
+		var refusal struct {
+			Hint string `json:"hint"`
+		}
+		if decodeErr := json.Unmarshal(w.Body.Bytes(), &refusal); decodeErr != nil {
+			t.Fatalf("decode the refusal: %v", decodeErr)
+		}
+		if command := securedir.ReadCommand(tokenFile); !strings.Contains(refusal.Hint, command) {
+			t.Errorf("hint %q does not give this host's command %q", refusal.Hint, command)
 		}
 	}
 	if !setupStatus(t, s).NeedsSetup {

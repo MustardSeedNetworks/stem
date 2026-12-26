@@ -361,8 +361,7 @@ func reportNoDaemon(err error) error {
 	var next string
 	switch {
 	case errors.Is(err, daemonconn.ErrUnreadable):
-		next = "The daemon's credential is readable only by the account it runs as. " +
-			"Run this as root (`sudo stem ...`) or as the stem user."
+		next = "This account cannot read the daemon's credential. " + runPrivileged(runtime.GOOS, "stem ...")
 	case errors.Is(err, daemonconn.ErrPermissions):
 		next = "Another account can read the daemon's credential, so it will not be used. " +
 			"Restore it with `chmod 600` and restart the daemon to reissue the token."
@@ -372,6 +371,15 @@ func reportNoDaemon(err error) error {
 	}
 	_, _ = fmt.Fprintf(os.Stderr, "Error: %v\nNext step: %s\n", err, next)
 	return err
+}
+
+// runPrivileged says how to run command on goos as an account that may use the
+// service's files.
+func runPrivileged(goos, command string) string {
+	if goos == "windows" {
+		return "Run this from an elevated prompt (Run as administrator)."
+	}
+	return "Run this as root (`sudo " + command + "`) or as the stem user."
 }
 
 // daemonStartHint names the command that starts the daemon under the service
