@@ -32,6 +32,10 @@
 #define BROADCAST_ANSWER_SIGNATURE "BCASTR "
 #define BROADCAST_SIG_LEN          7
 #define BROADCAST_KIND_OFFSET      5 /* Where the two differ */
+
+/* A frame of a test that loads both directions (stem_twoway.h). Not in STEM_TEST_SIGNATURES
+ * either: each end sends its own and none is answered. */
+#define TWOWAY_SIGNATURE "TWOWAY "
 // NOLINTEND(cppcoreguidelines-macro-to-enum,modernize-macro-to-enum)
 
 /* Every signature above, for code that must accept all of them. */

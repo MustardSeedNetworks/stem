@@ -384,6 +384,24 @@ int send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *
     return sent;
 }
 
+int receive_frames(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *pkts, int most)
+{
+    return ctx->platform->recv_batch(wctx, pkts, most);
+}
+
+void release_frames(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *pkts, int count)
+{
+    if (count > 0) {
+        ctx->platform->release_batch(wctx, pkts, count);
+    }
+}
+
+uint64_t take_kernel_drops(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
+{
+    return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx)
+                                            : KERNEL_DROPS_UNKNOWN;
+}
+
 worker_ctx_t *rfc2544_get_worker(rfc2544_ctx_t *ctx, int index)
 {
     if (!ctx || !ctx->workers || index < 0 || index >= ctx->num_workers) {
@@ -1182,15 +1200,8 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
     }
 }
 
-/* Frames the test master's own socket dropped since the last call. A trial
- * counts them as loss like any other missing reply, so it says so when there
- * were any (D-STEM-116). */
-static uint64_t take_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
-{
-    return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx)
-                                            : KERNEL_DROPS_UNKNOWN;
-}
-
+/* A trial counts the frames that its own socket dropped as loss like any other missing
+ * reply, so it says so when there were any (D-STEM-116). */
 static uint64_t report_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
     const uint64_t counted = take_kernel_drops(ctx, wctx);

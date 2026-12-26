@@ -293,6 +293,7 @@ static void test_msn_filter_answers_only_stem(void)
         {ITO_SIG_LATENCY, ITO_SIG_OFFSET},
         {BROADCAST_SIGNATURE, 0},
         {BROADCAST_ANSWER_SIGNATURE, 0},
+        {TWOWAY_SIGNATURE, 0},
         {"MSNSEED", 0},
         {"RFC255", 0},
         {"", 0},

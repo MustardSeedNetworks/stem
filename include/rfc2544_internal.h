@@ -689,5 +689,10 @@ uint32_t     claim_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pa
 host_delay_t stream_host_delay(const poll_gaps_t *gaps, const struct pacing_ctx *pacer);
 int          send_burst(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, struct pacing_ctx *pacer,
                         packet_t *pkts, uint32_t count);
+/* What the platform has received; release_frames gives the buffers back. */
+int  receive_frames(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *pkts, int most);
+void release_frames(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *pkts, int count);
+/* The frames this end's own socket dropped since the last call, or KERNEL_DROPS_UNKNOWN. */
+uint64_t take_kernel_drops(const rfc2544_ctx_t *ctx, worker_ctx_t *wctx);
 
 #endif /* RFC2544_INTERNAL_H */
