@@ -260,44 +260,67 @@ func followFile(
 			return nil
 		case <-ticker.C:
 		}
-		next, reopened, err := rotated(current, path)
-		if err != nil {
-			return err
+		next, end, err := followOnce(current, path, offset, stdout)
+		if next != current && current != file {
+			_ = current.Close()
 		}
-		if reopened {
+		current, offset = next, end
+		if err != nil {
 			if current != file {
 				_ = current.Close()
 			}
-			current, offset = next, 0
-		}
-		offset, err = drain(current, offset, stdout)
-		if err != nil {
 			return err
 		}
 	}
 }
 
+// followOnce prints what is new and returns the file and offset to carry on
+// from. It reads a rotated file to its end before it turns to the new one: the
+// last lines before the rotation are only there.
+func followOnce(current *os.File, path string, offset int64, stdout io.Writer) (*os.File, int64, error) {
+	next, reopened, err := rotated(current, path)
+	if err != nil {
+		return current, offset, err
+	}
+	offset, err = drain(current, offset, stdout)
+	if !reopened {
+		return current, offset, err
+	}
+	if err != nil {
+		_ = next.Close()
+		return current, offset, err
+	}
+	offset, err = drain(next, 0, stdout)
+	return next, offset, err
+}
+
 // rotated reports whether path now names a different file than current, and
 // opens it if so. A file that is briefly missing between rotation and the next
 // write is not an error; the follower keeps the old one until it reappears.
+//
+// It opens path before it compares: on Windows [os.Stat] looks up the identity
+// only when asked to compare, and a rotation in between looks like another file.
 func rotated(current *os.File, path string) (*os.File, bool, error) {
-	onDisk, err := os.Stat(path)
+	next, err := openLog(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return current, false, nil
+	}
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return current, false, nil
-		}
+		return nil, false, err
+	}
+	onDisk, err := next.Stat()
+	if err != nil {
+		_ = next.Close()
 		return nil, false, err
 	}
 	held, err := current.Stat()
 	if err != nil {
+		_ = next.Close()
 		return nil, false, err
 	}
 	if os.SameFile(held, onDisk) {
+		_ = next.Close()
 		return current, false, nil
-	}
-	next, err := openLog(path)
-	if err != nil {
-		return nil, false, err
 	}
 	return next, true, nil
 }
