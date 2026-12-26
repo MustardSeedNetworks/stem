@@ -282,8 +282,21 @@ func (s *Store) read(id string) (Record, error) {
 	if err != nil {
 		return Record{}, fmt.Errorf("read run %s: %w", id, err)
 	}
-	if record.ID != id {
-		return Record{}, fmt.Errorf("the file of run %s holds run %q", id, record.ID)
+	return record, record.checkID(id)
+}
+
+func (r Record) checkID(id string) error {
+	if r.ID != id {
+		return fmt.Errorf("the file of run %s holds run %q", id, r.ID)
 	}
-	return record, nil
+	return nil
+}
+
+// CheckFile refuses what a [Store] leaves out. name is that of the file in the directory.
+func CheckFile(name string, data []byte) error {
+	record, err := storedfile.Decode[Record](fileKind(), name, data)
+	if err != nil {
+		return err
+	}
+	return record.checkID(strings.TrimSuffix(name, fileSuffix))
 }

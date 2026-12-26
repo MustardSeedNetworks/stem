@@ -212,6 +212,12 @@ func (f speedFile) Check() error {
 	return nil
 }
 
+// CheckFile refuses what a [Store] refuses.
+func CheckFile(data []byte) error {
+	_, err := storedfile.Decode[speedFile](fileKind(), FileName, data)
+	return err
+}
+
 func (s *Store) read() (map[string]Entry, error) {
 	content, err := storedfile.Read[speedFile](fileKind(), s.path(), s.trust)
 	if errors.Is(err, fs.ErrNotExist) {

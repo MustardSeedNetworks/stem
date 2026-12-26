@@ -47,7 +47,8 @@ func Product() update.Product {
 // changes it must carry the changes over instead (update.Updater.AfterRestore).
 //
 // The campaigns stay too: an older copy would plan one again that was cancelled
-// since, and it would run.
+// since, and it would run. A release that gives the files of the tokens or the campaigns
+// another number has to keep them readable for the release before it.
 //
 // The license stays as it is now: an older copy would lose a key entered since, or
 // not know that the trial was used.

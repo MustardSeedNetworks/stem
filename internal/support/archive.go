@@ -7,8 +7,9 @@
 // A backup carries the files the daemon itself keeps in its data directory and
 // nothing it regenerates: the administrator credential store (the sealed
 // account and the key that opens it), the reflector and update settings, the
-// device list, the TLS pair, the report signing key, the activation state, the published
-// descriptor and the run history. The instance lock, the run lock and the first-run and recovery
+// device list, the TLS pair, the report signing key, the activation state and the run
+// history. The published descriptor stays out: the daemon writes it at every start. So do
+// the files it cannot use, except those that were set aside. The instance lock, the run lock and the first-run and recovery
 // tokens stay out, both ways. They belong to a running process or grant access
 // by themselves, and a backup that carried them would turn a stolen archive
 // into a stolen admin session. So do the API tokens: an old list would bring a
@@ -23,12 +24,14 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
@@ -37,13 +40,14 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
-	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
@@ -65,17 +69,19 @@ var (
 func stateFiles() []string {
 	return []string{
 		license.FileName,
-		daemonconn.RelPath,
 		"auth/credentials.sealed",
 		"auth/credential.key",
-		"reflector.json",
+		reflectorSettings,
 		pairing.File,
-		"update.json",
+		update.SettingsName,
 		device.FileName,
 		linkspeed.FileName,
 		report.KeyRelPath,
 	}
 }
+
+// reflectorSettings is the file of the reflector's settings.
+const reflectorSettings = "reflector.json"
 
 // stateDir is the one directory a backup carries recursively: the daemon's
 // own TLS pair.
@@ -97,7 +103,7 @@ const archiveFileMode = 0o600
 // it writes can be restored.
 const (
 	megabyte      = 1 << 20
-	maxEntries    = 256 + device.MaxDevices + runstore.Limit + campaign.Limit
+	maxEntries    = 257 + device.MaxDevices + runstore.Limit + campaign.Limit
 	maxEntryBytes = runstore.MaxFileBytes
 	maxRunBytes   = 512 * megabyte
 	maxTotalBytes = 64*megabyte + maxRunBytes + campaign.Limit*campaign.MaxFileBytes
@@ -106,10 +112,30 @@ const (
 // managed reports whether name, a slash-separated path relative to the data
 // directory, is part of what a backup carries.
 func managed(name string) bool {
-	if slices.Contains(stateFiles(), name) {
-		return true
+	return isSettings(name) || isSettings(setAsideFrom(name)) ||
+		strings.HasPrefix(name, stateDir+"/") || isRun(name) || isCampaign(name)
+}
+
+func isSettings(name string) bool {
+	return slices.Contains(stateFiles(), name) || isDevicePairing(name)
+}
+
+// setAsideFrom is the file that Stem set aside as name, or "". A person may still want it,
+// so a backup carries it like the original.
+func setAsideFrom(name string) string {
+	original, when, aside := strings.Cut(name, fileformat.UnreadMark)
+	if !aside || when == "" || strings.Trim(when, "0123456789TZ-") != "" {
+		return ""
 	}
-	return strings.HasPrefix(name, stateDir+"/") || isRun(name) || isCampaign(name) || isDevicePairing(name)
+	return original
+}
+
+// isPairing reports a file with a key or a secret of a pairing in it.
+func isPairing(name string) bool {
+	if original := setAsideFrom(name); original != "" {
+		name = original
+	}
+	return name == pairing.File || isDevicePairing(name)
 }
 
 func isDevicePairing(name string) bool {
@@ -178,58 +204,164 @@ func holdDataDir(dataDir, action string) (*instance.Lock, error) {
 // The archive is deterministic: entries come in lexical order and carry no
 // modification time or owner, so two backups of unchanged state are
 // byte-identical.
-func Backup(dataDir string, w io.Writer) error {
+//
+// Settings that Stem cannot read stop the backup, because the restored daemon could not use
+// them either. Runs and campaigns that it cannot read are left out and counted.
+// checkReflector tells whether the daemon can use the content of a reflector.json.
+func Backup(dataDir string, checkReflector func(data []byte) error, w io.Writer) (LeftOut, error) {
+	var left LeftOut
 	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
-		return err
+		return left, err
 	}
 	root, err := openDataDir(dataDir)
 	if err != nil {
-		return err
+		return left, err
 	}
 	defer func() { _ = root.Close() }()
 
 	lock, err := holdDataDir(dataDir, "backing up")
 	if err != nil {
-		return err
+		return left, err
 	}
 	defer func() { _ = lock.Release() }()
 
 	names, err := presentState(root)
 	if err != nil {
-		return err
+		return left, err
 	}
 	if len(names) == 0 {
-		return fmt.Errorf("%w in %s", ErrNothingToBackUp, dataDir)
+		return left, fmt.Errorf("%w in %s", ErrNothingToBackUp, dataDir)
 	}
-	runs, err := presentRuns(root)
+	if err = checkSettings(root, dataDir, names, checkReflector); err != nil {
+		return left, err
+	}
+	aside, err := setAside(root)
 	if err != nil {
-		return err
+		return left, err
 	}
-	campaigns, err := presentCampaigns(root)
+	runs, unreadRuns, err := presentRuns(root)
 	if err != nil {
-		return err
+		return left, err
 	}
-	names = slices.Concat(names, runs, campaigns)
+	campaigns, unreadCampaigns, err := presentCampaigns(root)
+	if err != nil {
+		return left, err
+	}
+	left = LeftOut{Runs: unreadRuns, Campaigns: unreadCampaigns}
+	manifest, err := storedfile.Encode(backupManifestKind(), backupManifest{LeftOut: left})
+	if err != nil {
+		return left, err
+	}
+	names = slices.Concat(names, aside, runs, campaigns)
 	slices.Sort(names)
 
 	backup := supportbundle.NewBackup(w)
+	if err = backup.Add(backupManifestName, manifest); err != nil {
+		return left, err
+	}
 	for _, name := range names {
 		if addErr := backup.AddFile(name, root, name); addErr != nil {
-			return addErr
+			return left, addErr
 		}
 	}
-	return backup.Close()
+	return left, backup.Close()
 }
 
-// presentRuns lists the stored runs.
-func presentRuns(root *os.Root) ([]string, error) {
+// checkSettings refuses settings that a daemon could not use after a restore.
+func checkSettings(root *os.Root, dataDir string, names []string, checkReflector func(data []byte) error) error {
+	for _, name := range names {
+		var check func(data []byte) error
+		switch {
+		case name == reflectorSettings:
+			check = checkReflector
+		case name == update.SettingsName:
+			check = func([]byte) error {
+				_, err := update.LoadSettings(dataDir)
+				return err
+			}
+		case name == device.FileName:
+			check = device.CheckFile
+		case name == linkspeed.FileName:
+			check = linkspeed.CheckFile
+		case isPairing(name):
+			check = func(data []byte) error { return pairing.CheckFile(name, data) }
+		default:
+			continue
+		}
+		data, err := readForBackup(root, name)
+		if err != nil {
+			return err
+		}
+		if err = check(data); err == nil {
+			continue
+		}
+		way := "Put a good copy in its place, or move it away and set up in Stem what it held"
+		if storedfile.Later(err) {
+			way = "Make the backup with that version, or move the file away"
+		}
+		return fmt.Errorf("no backup was made, because Stem cannot use %s (%w). %s, then run this again",
+			filepath.Join(dataDir, filepath.FromSlash(name)), err, way)
+	}
+	return nil
+}
+
+// readForBackup reads a file of the state, also a key that is kept from Administrators.
+func readForBackup(root *os.Root, name string) ([]byte, error) {
+	file, err := securedir.OpenForBackup(root, name)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxEntryBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	return data, nil
+}
+
+// setAside lists the settings that Stem set aside because it could not read them.
+func setAside(root *os.Root) ([]string, error) {
+	dirs := []string{pairing.DevicesDir}
+	for _, name := range stateFiles() {
+		dirs = append(dirs, path.Dir(name))
+	}
+	slices.Sort(dirs)
+	var names []string
+	for _, dir := range slices.Compact(dirs) {
+		files, err := fs.ReadDir(root.FS(), dir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("list %s: %w", dir, err)
+		}
+		for _, file := range files {
+			name := path.Join(dir, file.Name())
+			if !file.Type().IsRegular() || !isSettings(setAsideFrom(name)) {
+				continue
+			}
+			info, infoErr := file.Info()
+			if infoErr != nil {
+				return nil, fmt.Errorf("inspect %s: %w", name, infoErr)
+			}
+			if info.Size() > maxEntryBytes {
+				logging.Warn("a file that was set aside is too large for the backup",
+					"event", "backup.aside_skipped", "name", name)
+				continue
+			}
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// presentRuns lists the stored runs, and counts those that Stem cannot read.
+func presentRuns(root *os.Root) ([]string, int, error) {
 	files, err := fs.ReadDir(root.FS(), runstore.DirName)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, 0, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list the run history: %w", err)
+		return nil, 0, fmt.Errorf("list the run history: %w", err)
 	}
+	unread := 0
 	var names []string
 	var size int64
 	for _, file := range files {
@@ -238,16 +370,25 @@ func presentRuns(root *os.Root) ([]string, error) {
 		}
 		info, infoErr := file.Info()
 		if infoErr != nil {
-			return nil, fmt.Errorf("inspect the run history: %w", infoErr)
+			return nil, 0, fmt.Errorf("inspect the run history: %w", infoErr)
+		}
+		name := runstore.DirName + "/" + file.Name()
+		data, readErr := readForBackup(root, name)
+		if readErr != nil {
+			return nil, 0, readErr
+		}
+		if runstore.CheckFile(file.Name(), data) != nil {
+			unread++
+			continue
 		}
 		size += info.Size()
-		names = append(names, runstore.DirName+"/"+file.Name())
+		names = append(names, name)
 	}
 	if size > maxRunBytes {
-		return nil, fmt.Errorf("the run history takes %d MB and a backup holds at most %d MB of it: "+
+		return nil, 0, fmt.Errorf("the run history takes %d MB and a backup holds at most %d MB of it: "+
 			"export the largest runs from Results and delete them there", size/megabyte, maxRunBytes/megabyte)
 	}
-	return names, nil
+	return names, unread, nil
 }
 
 // isScheduled reports whether the campaign in data has yet to start. An old
@@ -256,36 +397,41 @@ func isScheduled(data []byte) bool {
 	var c struct {
 		Status campaign.Status `json:"status"`
 	}
-	// A damaged one is carried as it is: it cannot start.
+	// A damaged one cannot start.
 	_ = json.Unmarshal(data, &c)
 	return c.Status == campaign.Scheduled
 }
 
-// presentCampaigns lists the stored campaigns that have started. Their number
-// and size are bounded by the store.
-func presentCampaigns(root *os.Root) ([]string, error) {
+// presentCampaigns lists the stored campaigns that have started, and counts those that Stem
+// cannot read. Their number and size are bounded by the store.
+func presentCampaigns(root *os.Root) ([]string, int, error) {
 	files, err := fs.ReadDir(root.FS(), campaign.DirName)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, 0, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list the campaigns: %w", err)
+		return nil, 0, fmt.Errorf("list the campaigns: %w", err)
 	}
+	unread := 0
 	var names []string
 	for _, file := range files {
 		if !file.Type().IsRegular() || !campaign.IsFile(file.Name()) {
 			continue
 		}
 		name := campaign.DirName + "/" + file.Name()
-		data, readErr := root.ReadFile(name)
+		data, readErr := readForBackup(root, name)
 		if readErr != nil {
-			return nil, fmt.Errorf("read %s: %w", name, readErr)
+			return nil, 0, readErr
 		}
-		if !isScheduled(data) {
+		status, checkErr := campaign.ReadFile(file.Name(), data)
+		switch {
+		case checkErr != nil:
+			unread++
+		case status != campaign.Scheduled:
 			names = append(names, name)
 		}
 	}
-	return names, nil
+	return names, unread, nil
 }
 
 // presentState lists the files of the managed set that exist, in the order
@@ -353,6 +499,8 @@ type Restored struct {
 	// Skipped are the pairing files in the archive that Stem does not know and
 	// left out.
 	Skipped []string
+	// LeftOut is what the backup was made without.
+	LeftOut LeftOut
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
@@ -399,12 +547,12 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 
 	var staged supportbundle.Swap
 	defer staged.Abort()
-	kept, skipped, err := stage(r, root, &staged, trust)
+	taken, err := stage(r, root, &staged, trust)
 	if err != nil {
 		_ = os.RemoveAll(previous)
 		return Restored{}, err
 	}
-	if removeErr := removeStale(root, &staged, kept); removeErr != nil {
+	if removeErr := removeStale(root, &staged, taken.names); removeErr != nil {
 		_ = os.RemoveAll(previous)
 		return Restored{}, removeErr
 	}
@@ -421,7 +569,10 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 			previous,
 		)
 	}
-	return Restored{Previous: previous, Pairing: slices.Contains(kept, pairing.File), Skipped: skipped}, nil
+	return Restored{
+		Previous: previous, Pairing: slices.Contains(taken.names, pairing.File),
+		Skipped: taken.skipped, LeftOut: taken.leftOut,
+	}, nil
 }
 
 // campaignBody is the body of entry, and whether it is a campaign that has yet to
@@ -434,54 +585,64 @@ func campaignBody(entry supportbundle.Entry) (io.Reader, bool, error) {
 	return bytes.NewReader(data), err == nil && isScheduled(data), err
 }
 
-// stage reads the archive into swap and returns the names it carries and those
-// it left out. A member
+// archived is what stage found in an archive.
+type archived struct {
+	names   []string // taken
+	skipped []string
+	leftOut LeftOut
+}
+
+// stage reads the archive into swap. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
 // or merely not a stem backup. A pairing file Stem does not know is left out.
 func stage(
 	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options,
-) ([]string, []string, error) {
-	var names, skipped []string
+) (archived, error) {
+	var found archived
+	begun := false
 	limits := supportbundle.Limits{Entries: maxEntries, EntryBytes: maxEntryBytes, TotalBytes: maxTotalBytes}
 	err := supportbundle.Read(r, limits, func(entry supportbundle.Entry) error {
+		if !begun {
+			begun = true
+			var err error
+			found.leftOut, err = readBackupManifest(entry)
+			return err
+		}
 		if !managed(entry.Name) {
 			if pairing.InDir(entry.Name) {
-				skipped = append(skipped, entry.Name)
+				found.skipped = append(found.skipped, entry.Name)
 				return nil // nothing would read it, and it may hold a secret
 			}
 			return fmt.Errorf("%w: %s is not part of a stem backup", supportbundle.ErrArchive, entry.Name)
 		}
-		var writeErr error
 		body, waiting, readErr := campaignBody(entry)
 		if readErr != nil || waiting {
 			return readErr // a backup holds none that waits, and it would run
 		}
-		switch {
-		case entry.Name == tlsKey, entry.Name == pairing.File, isDevicePairing(entry.Name):
-			writeErr = swap.WriteKey(root, entry.Name, entry.Body, trust)
-		default:
-			writeErr = swap.Write(root, entry.Name, body, archiveFileMode)
-		}
-		if writeErr != nil {
-			return writeErr
-		}
-		names = append(names, entry.Name)
-		if entry.Name == pairing.File {
-			mark, markErr := pairing.RestoredMark()
-			if markErr != nil {
-				return markErr
-			}
-			return swap.WriteKey(root, pairing.RestoredFile, bytes.NewReader(mark), trust)
-		}
-		return nil
+		found.names = append(found.names, entry.Name)
+		return stageFile(root, swap, trust, entry.Name, body)
 	})
 	if err != nil {
-		return nil, nil, err
+		return archived{}, err
 	}
-	if len(names) == 0 {
-		return nil, nil, ErrEmptyArchive
+	if len(found.names) == 0 {
+		return archived{}, ErrEmptyArchive
 	}
-	return names, skipped, nil
+	return found, nil
+}
+
+func stageFile(root *os.Root, swap *supportbundle.Swap, trust securedir.Options, name string, body io.Reader) error {
+	if name != tlsKey && !isPairing(name) {
+		return swap.Write(root, name, body, archiveFileMode)
+	}
+	if err := swap.WriteKey(root, name, body, trust); err != nil || name != pairing.File {
+		return err
+	}
+	mark, err := pairing.RestoredMark()
+	if err != nil {
+		return err
+	}
+	return swap.WriteKey(root, pairing.RestoredFile, bytes.NewReader(mark), trust)
 }
 
 // dropAPITokens marks the API tokens for removal. They were created for the

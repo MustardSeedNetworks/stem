@@ -61,6 +61,12 @@ func (s savedReflectorState) Check() error {
 	return fmt.Errorf("unknown role %q", s.Mode)
 }
 
+// CheckReflectorSettings refuses the content of a reflector.json that the daemon refuses.
+func CheckReflectorSettings(data []byte) error {
+	_, err := storedfile.Decode[savedReflectorState](reflectorStateKind(), reflectorStateFile, data)
+	return err
+}
+
 // persistReflectorState writes the current reflector configuration and role with save.
 func (s *Server) persistReflectorState(save func(savedReflectorState) error) error {
 	s.statsMu.RLock()

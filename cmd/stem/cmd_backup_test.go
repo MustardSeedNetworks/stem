@@ -88,7 +88,7 @@ func TestBackupCmdWritesAnOwnerOnlyArchive(t *testing.T) {
 	}
 
 	got := strings.Join(archiveEntries(t, archive), ",")
-	if got != "auth/credentials.sealed,certs/server.crt,certs/server.key" {
+	if got != "backup.json,auth/credentials.sealed,certs/server.crt,certs/server.key" {
 		t.Errorf("archive entries = %s", got)
 	}
 	if runtime.GOOS != "windows" {
@@ -145,6 +145,35 @@ func TestBackupCmdNamesTheOperatorsCertificateFiles(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), key+" is not in it") || strings.Contains(stdout.String(), cert) {
 		t.Errorf("printed %q; want the key named, and not the certificate, which is in the archive", &stdout)
+	}
+}
+
+// A person must hear of what is missing, at the backup and at the restore.
+func TestBackupAndRestoreSayWhatWasLeftOut(t *testing.T) {
+	dir := stateDir(t)
+	for name, content := range map[string]string{
+		"runs/stem-0a-1.json": `{"format":2,"id":"stem-0a-1"}`, "campaigns/C1.json": "damaged",
+	} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	archive := filepath.Join(t.TempDir(), "stem.tar.gz")
+	var backedUp, restored bytes.Buffer
+	if err := backupCmd([]string{"-o", archive}, &backedUp, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := restoreCmd([]string{archive}, &restored, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for command, said := range map[string]string{"backup": backedUp.String(), "restore": restored.String()} {
+		if !strings.Contains(said, "runs: 1, campaigns: 1") {
+			t.Errorf("stem %s does not count them:\n%s", command, said)
+		}
 	}
 }
 

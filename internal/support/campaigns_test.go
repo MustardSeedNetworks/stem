@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
@@ -47,7 +48,7 @@ func TestCampaignsSurviveABackupAndRestore(t *testing.T) {
 	t.Parallel()
 	source, target := t.TempDir(), t.TempDir()
 	putCampaign(t, source, "BACKED-UP")
-	writeTree(t, source, map[string]string{"update.json": `{}`})
+	writeTree(t, source, map[string]string{"update.json": `{"mode":"off"}`})
 	putCampaign(t, target, "SINCE")
 	planned := campaign.Campaign{
 		ID:      "PLANNED",
@@ -60,7 +61,7 @@ func TestCampaignsSurviveABackupAndRestore(t *testing.T) {
 	}
 
 	var archive bytes.Buffer
-	if err := support.Backup(source, &archive); err != nil {
+	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {

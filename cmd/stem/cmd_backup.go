@@ -13,6 +13,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/support"
@@ -34,9 +35,11 @@ func backupCmd(args []string, stdout, stderr io.Writer) error {
 
 Archive the daemon's state: the administrator credential, the reflector and
 update settings, the saved devices, the link speeds that were entered, the TLS
-certificate and key, the report signing key, the license, the published
-descriptor, the run history and the campaigns. The data directory is
-STEM_DATA_DIR, else the installed service's.
+certificate and key, the report signing key, the license, the run history and the
+campaigns. The data directory is STEM_DATA_DIR, else the installed service's.
+
+Settings that Stem cannot read stop the backup, and the message names the file
+and the way on. Runs and campaigns that it cannot read are left out and counted.
 
 Stop the daemon first: a copy taken under a running daemon is not a backup, so
 the command takes the lock the daemon holds and refuses while it is held. The
@@ -71,8 +74,11 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 		return errors.New("backup takes no arguments; name the archive with -o")
 	}
 	dataDir := daemonconn.ServiceDataDir()
+	var left support.LeftOut
 	archive, err := writeArchive(output, "stem-backup", time.Now(), func(file *os.File) error {
-		return support.Backup(dataDir, file)
+		var backupErr error
+		left, backupErr = support.Backup(dataDir, api.CheckReflectorSettings, file)
+		return backupErr
 	})
 	if err != nil {
 		return err
@@ -87,6 +93,16 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 		}
 	} else if dir := certsElsewhere(dataDir); dir != "" {
 		_, _ = fmt.Fprintf(stdout, "The TLS certificate and key in %s are not in it. Copy that folder yourself.\n", dir)
+	}
+	if left != (support.LeftOut{}) {
+		_, _ = fmt.Fprintf(
+			stdout,
+			"Left out, because this version of Stem cannot read them: runs: %d, campaigns: %d.\n"+
+				"Their files stay in %s.\n",
+			left.Runs,
+			left.Campaigns,
+			dataDir,
+		)
 	}
 	return nil
 }
@@ -130,8 +146,9 @@ The restore is refused while the daemon is running: it takes the same lock the
 daemon holds for its whole life, and keeps it until it is done. Before anything
 is replaced the current state is copied beside the data directory
 (<data directory>.pre-restore-<time>), and the archive is checked in full first,
-so a refused archive changes nothing. An entry that is not part of a stem
-backup, or that names a path outside the data directory, refuses the archive.
+so a refused archive changes nothing. A backup of a later version is refused.
+So is an archive with an entry that is not part of a stem backup, or that names
+a path outside the data directory.
 
 The runs in the archive are added to those already on this host. Stem keeps the
 newest 500 when it starts.
@@ -182,6 +199,10 @@ func runRestore(args []string, stdout io.Writer) error {
 		dataDir,
 		restored.Previous,
 	)
+	if left := restored.LeftOut; left != (support.LeftOut{}) {
+		_, _ = fmt.Fprintf(stdout, "The backup was made without runs and campaigns that Stem could not read: "+
+			"runs: %d, campaigns: %d.\nTheir files stayed on the computer it was made on.\n", left.Runs, left.Campaigns)
+	}
 	if left := len(restored.Skipped); left > 0 {
 		logging.Warn("Pairing files in the backup were left out",
 			"event", "restore.pairing_skipped", "names", restored.Skipped)

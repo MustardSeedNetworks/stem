@@ -547,6 +547,15 @@ it either, and no action replaces it: make the account Stem runs as its owner ag
 What replaces a file keeps the old one beside it, as `<name>.unread-<date and time>`.
 Nothing is replaced without one of these actions.
 
+`stem backup` stops at settings that Stem cannot read, and names the file and the way on:
+a daemon could not use them after a restore either. Runs and campaigns that it cannot read
+are left out. The backup counts them, and `stem restore` says so again. The old files with
+`.unread-` in their names are in the backup too, except those of API tokens.
+
+`stem restore` takes only backups that begin with a numbered `backup.json`. It refuses a
+backup of a later version of Stem, and one from before backups had a number: restore that
+one with the version that made it.
+
 ---
 
 ## Running Stem
@@ -1099,7 +1108,7 @@ off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.s
 | `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready`. For the daemon on this host it also names the reflector's packet path (XDP or AF_PACKET) and why XDP is not used |
 | `stem logs [-f] [-n N]` | Shows the end of the service log: the systemd journal on Linux, `<data directory>/logs/stem.log` on macOS; `--file` names any other log |
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
-| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, link speeds entered, TLS pair, report signing key, license, published descriptor, run history, campaigns. Do not copy the data directory with hard links (`cp -al`) instead: Stem does not start while such a copy exists, and names the file |
+| `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, link speeds entered, TLS pair, report signing key, license, run history, campaigns, and settings that Stem set aside. Do not copy the data directory with hard links (`cp -al`) instead: Stem does not start while such a copy exists, and names the file |
 | `stem report verify FILE` | Checks that a PDF report is exactly the file a Stem signed, and prints the signing key's fingerprint |
 | `stem report key` | Shows the fingerprint of the key that signs this Stem's reports |
 | `stem restore ARCHIVE` | Replaces the state from a backup and adds its runs and campaigns to those on the host; refused while the daemon runs, and the previous state is kept beside the data directory |

@@ -58,6 +58,17 @@ func RestoredMark() ([]byte, error) {
 	return storedfile.Encode(fileKind(), restoredMark{Restored: true})
 }
 
+// CheckFile refuses what a [Store] refuses of [File] or of a file in [DevicesDir]. The
+// error says nothing of what a damaged one holds.
+func CheckFile(name string, data []byte) error {
+	if name == File {
+		_, err := storedfile.Decode[savedPairing](fileKind(), name, data)
+		return err
+	}
+	_, err := storedfile.Decode[savedDevice](fileKind(), name, data)
+	return err
+}
+
 // InDir reports whether name, relative to the data directory, is where pairings are
 // kept.
 func InDir(name string) bool { return strings.HasPrefix(name, dirName+"/") }

@@ -6,11 +6,17 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"maps"
+	"math/big"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -20,10 +26,12 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
@@ -40,20 +48,49 @@ func managedFiles() map[string]string {
 	return map[string]string{
 		"auth/credentials.sealed": "SEALED-RECORD",
 		"auth/credential.key":     "KEY-FILE",
-		"reflector.json":          `{"interface":"eth0"}`,
-		"update.json":             `{"automatic":false}`,
+		"reflector.json":          `{"format":1,"interface":"eth0"}`,
+		"update.json":             `{"mode":"off"}`,
 		"devices.json":            `{"format":1,"devices":[]}`,
-		"link-speeds.json":        `{"eth0":{"mbps":50,"reported":1000,"card":"00:00:5e:00:53:01"}}`,
-		"session/pairing.json":    `{"key":"k"}`,
+		"link-speeds.json":        `{"format":1,"speeds":{"eth0":{"mbps":50,"reported":1000,"card":"00:00:5e:00:53:01"}}}`,
+		"session/pairing.json":    pairingFiles().reflector,
 
-		"session/devices/OSLO1.json": `{"secret":"o"}`,
-		"cli/daemon.json":            `{"url":"https://127.0.0.1:8444","token":"t"}`,
+		"session/devices/OSLO1.json": pairingFiles().device,
 		".license":                   "MSN1.payload.signature",
 		"certs/server.crt":           "CERT",
 		"certs/server.key":           "KEY",
 		"report/signing.pem":         "REPORT-KEY",
-		"runs/stem-0a-1.json":        `{"id":"stem-0a-1"}`,
-		"campaigns/C1.json":          `{"id":"C1"}`,
+		"runs/stem-0a-1.json":        runFile("stem-0a-1"),
+		"campaigns/C1.json":          `{"format":1,"id":"C1"}`,
+	}
+}
+
+func runFile(id string) string { return `{"format":1,"id":"` + id + `"}` }
+
+type madePairing struct{ reflector, device string }
+
+// pairingFiles are the files of one pairing, the same at each call: the key comes from a
+// fixed seed.
+func pairingFiles() madePairing {
+	key := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: restoreTime()}
+	certificate, err := x509.CreateCertificate(nil, template, template, key.Public(), key)
+	if err != nil {
+		panic(err)
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		panic(err)
+	}
+	encode := func(kind string, der []byte) string {
+		return base64.StdEncoding.EncodeToString(pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: der}))
+	}
+	secret := base64.StdEncoding.EncodeToString(make([]byte, sha256.Size))
+	return madePairing{
+		reflector: fmt.Sprintf(
+			`{"format":1,"certificate":%q,"key":%q,"secretHash":%q,"created":"2026-11-21T09:00:00Z"}`,
+			encode("CERTIFICATE", certificate), encode("PRIVATE KEY", private), secret),
+		device: fmt.Sprintf(`{"format":1,"fingerprint":%q,"port":"3842","secret":%q}`,
+			httpserver.Fingerprint(certificate), secret),
 	}
 }
 
@@ -65,6 +102,7 @@ func leftAlone() map[string]string {
 		"setup/setup-code":        "setup",
 		"recovery/recovery-token": "recovery",
 		"logs/stem.log":           "log line",
+		"cli/daemon.json":         `{"format":1,"url":"https://127.0.0.1:8444","token":"t"}`,
 	}
 }
 
@@ -105,7 +143,7 @@ func readTree(t *testing.T, dir string) map[string]string {
 func backupOf(t *testing.T, dir string) []byte {
 	t.Helper()
 	var archive bytes.Buffer
-	if err := support.Backup(dir, &archive); err != nil {
+	if _, err := support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
 		t.Fatalf("Backup: %v", err)
 	}
 	return archive.Bytes()
@@ -137,8 +175,8 @@ func TestBackupCarriesExactlyTheManagedState(t *testing.T) {
 
 	got := entryNames(t, backupOf(t, dir))
 	want := []string{
-		".license", "auth/credential.key", "auth/credentials.sealed", "campaigns/C1.json",
-		"certs/server.crt", "certs/server.key", "cli/daemon.json", "devices.json", "link-speeds.json",
+		"backup.json", ".license", "auth/credential.key", "auth/credentials.sealed", "campaigns/C1.json",
+		"certs/server.crt", "certs/server.key", "devices.json", "link-speeds.json",
 		"reflector.json",
 		"report/signing.pem", "runs/stem-0a-1.json", "session/devices/OSLO1.json", "session/pairing.json",
 		"update.json",
@@ -161,7 +199,7 @@ func TestBackupRefusesAnEmptyDirectory(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, leftAlone())
 
-	err := support.Backup(dir, io.Discard)
+	_, err := support.Backup(dir, api.CheckReflectorSettings, io.Discard)
 	if !errors.Is(err, support.ErrNothingToBackUp) {
 		t.Fatalf("Backup = %v, want ErrNothingToBackUp", err)
 	}
@@ -293,7 +331,7 @@ func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, managedFiles())
 	var archive bytes.Buffer
-	if err := support.Backup(dir, &archive); err != nil {
+	if _, err := support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
 		t.Fatal(err)
 	}
 	var kept []string
@@ -319,12 +357,12 @@ func TestRestoreAddsTheRunsOfTheBackup(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	writeTree(t, source, managedFiles())
 	writeTree(t, source, map[string]string{
-		"runs/stem-0b-1.json":           "moved here",
+		"runs/stem-0b-1.json":           runFile("stem-0b-1"),
 		"runs/.stem-0c-1.json.tmp-0123": "half written",
 		"runs/notes.txt":                "not a run",
 	})
 	var archive bytes.Buffer
-	if err := support.Backup(source, &archive); err != nil {
+	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
 		t.Fatal(err)
 	}
 	writeTree(t, target, map[string]string{
@@ -342,7 +380,7 @@ func TestRestoreAddsTheRunsOfTheBackup(t *testing.T) {
 	}
 	want := map[string]string{
 		"runs/stem-0a-1.json": managedFiles()["runs/stem-0a-1.json"],
-		"runs/stem-0b-1.json": "moved here",
+		"runs/stem-0b-1.json": runFile("stem-0b-1"),
 		"runs/stem-0d-1.json": "measured since",
 	}
 	if !maps.Equal(got, want) {
@@ -356,11 +394,11 @@ func TestAFullRunHistoryCanBeRestored(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	files := managedFiles()
 	for i := range runstore.Limit {
-		files[fmt.Sprintf("runs/stem-%d.json", i)] = strings.Repeat("measured ", 1000)
+		files[fmt.Sprintf("runs/stem-%d.json", i)] = runFile(fmt.Sprintf("stem-%d", i))
 	}
 	writeTree(t, source, files)
 	var archive bytes.Buffer
-	if err := support.Backup(source, &archive); err != nil {
+	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
@@ -382,7 +420,7 @@ func TestABackupWithoutRunsLeavesTheRunsAlone(t *testing.T) {
 	delete(files, "runs/stem-0a-1.json")
 	writeTree(t, source, files)
 	var archive bytes.Buffer
-	if err := support.Backup(source, &archive); err != nil {
+	if _, err := support.Backup(source, api.CheckReflectorSettings, &archive); err != nil {
 		t.Fatal(err)
 	}
 	writeTree(t, target, map[string]string{"runs/stem-0d-1.json": "measured here"})
@@ -401,14 +439,13 @@ func TestBackupRefusesARunHistoryTooLargeToRestore(t *testing.T) {
 	writeTree(t, dir, managedFiles())
 	for i := range 33 {
 		name := filepath.Join(dir, runstore.DirName, fmt.Sprintf("stem-%d.json", i))
-		if err := os.WriteFile(name, nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Truncate(name, runstore.MaxFileBytes); err != nil {
+		run := runFile(fmt.Sprintf("stem-%d", i))
+		run += strings.Repeat(" ", runstore.MaxFileBytes-len(run))
+		if err := os.WriteFile(name, []byte(run), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	err := support.Backup(dir, io.Discard)
+	_, err := support.Backup(dir, api.CheckReflectorSettings, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "528 MB") || !strings.Contains(err.Error(), "delete them") {
 		t.Errorf("Backup = %v, want the size and what to do", err)
 	}
@@ -423,7 +460,7 @@ func TestRestoreBringsTheLicenseBack(t *testing.T) {
 	if result := activated.StartTrial(); !result.Success {
 		t.Fatalf("StartTrial: %s", result.Message)
 	}
-	writeTree(t, source, map[string]string{"update.json": `{"automatic":false}`})
+	writeTree(t, source, map[string]string{"update.json": `{"mode":"off"}`})
 	archive := backupOf(t, source)
 
 	empty := filepath.Join(t.TempDir(), "stem")
@@ -515,7 +552,14 @@ type tarEntry struct {
 	size     int64
 }
 
+// archiveOf is an archive that begins like every backup.
 func archiveOf(t *testing.T, entries ...tarEntry) []byte {
+	t.Helper()
+	first := tarEntry{name: "backup.json", body: `{"format":1,"leftOut":{"runs":0,"campaigns":0}}`}
+	return bareArchive(t, append([]tarEntry{first}, entries...)...)
+}
+
+func bareArchive(t *testing.T, entries ...tarEntry) []byte {
 	t.Helper()
 	var buffer bytes.Buffer
 	gz := gzip.NewWriter(&buffer)
@@ -587,6 +631,15 @@ func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 		{"too many entries", archiveOf(t, many...), true},
 		{"duplicate entry", archiveOf(t, good, good), true},
 		{"no state at all", archiveOf(t), false},
+		{"nothing at all", bareArchive(t), false},
+		{"no manifest", bareArchive(t, good), true},
+		{
+			"a manifest that is not the first",
+			bareArchive(t, good, tarEntry{name: "backup.json", body: `{"format":1}`}),
+			true,
+		},
+		{"a damaged manifest", bareArchive(t, tarEntry{name: "backup.json", body: `{"format":`}, good), true},
+		{"a later backup", bareArchive(t, tarEntry{name: "backup.json", body: `{"format":2}`}, good), false},
 		{"not gzip", []byte("this is not an archive"), false},
 		{"truncated", archiveOf(t, good, tarEntry{name: "certs/server.crt", body: "x"})[:30], false},
 	}
@@ -623,7 +676,7 @@ func TestBackupRefusesHalfReplacedState(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, managedFiles())
 	writeTree(t, dir, map[string]string{update.MixedName: "{}"})
-	err := support.Backup(dir, io.Discard)
+	_, err := support.Backup(dir, api.CheckReflectorSettings, io.Discard)
 	if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo stem update") {
 		t.Errorf("Backup = %v, want the refusal and the command that finishes the update", err)
 	}
@@ -639,7 +692,7 @@ func TestBackupRefusesWhileTheDaemonRuns(t *testing.T) {
 	defer func() { _ = lock.Release() }()
 
 	var archive bytes.Buffer
-	if err = support.Backup(dir, &archive); !errors.Is(err, support.ErrDaemonRunning) {
+	if _, err = support.Backup(dir, api.CheckReflectorSettings, &archive); !errors.Is(err, support.ErrDaemonRunning) {
 		t.Fatalf("Backup = %v, want ErrDaemonRunning", err)
 	}
 	if archive.Len() != 0 {
@@ -717,6 +770,9 @@ func TestRestoreRefusesALinkedCertsDirectory(t *testing.T) {
 func TestARestoreLeavesOutAnUnknownPairingFile(t *testing.T) {
 	var archive bytes.Buffer
 	backup := supportbundle.NewBackup(&archive)
+	if err := backup.Add("backup.json", []byte(`{"format":1,"leftOut":{"runs":0,"campaigns":0}}`)); err != nil {
+		t.Fatal(err)
+	}
 	for name, body := range map[string]string{
 		"update.json": `{}`, "session/reflector.json": `{"secret":"old"}`, "session/devices/a-b.json": `{"secret":"odd"}`,
 	} {

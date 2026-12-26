@@ -160,7 +160,7 @@ func TestWindowsServiceAdminCommandsKeepTheServiceStartable(t *testing.T) {
 		{"update --mode", func() error { return updateCmd([]string{"--mode", "check"}) }},
 		{"restore", func() error {
 			var archive bytes.Buffer
-			if err := support.Backup(dir, &archive); err != nil {
+			if _, err := support.Backup(dir, api.CheckReflectorSettings, &archive); err != nil {
 				return err
 			}
 			_, err := support.Restore(&archive, dir, time.Now())
