@@ -544,7 +544,9 @@ damaged, Stem does not use it, says so and leaves it as it is:
 | The network cards Stem has changed (`vlan-stripping.json`) | Stem changes no card. Where a card takes VLAN tags out of received frames, tests and the reflector run over AF_PACKET instead of XDP, which is slower, and the packet path on the page gives the reason. A card that Stem had changed keeps leaving the tags in | Stop Stem, move the file away and start Stem. If the file named a card, set it back with `sudo ethtool -K <interface> rxvlan on` |
 
 If Stem's account may not read a file, or other accounts can change it, Stem does not use
-it either, and no action replaces it: make the account Stem runs as its owner again.
+it either, and no action replaces it: make the account Stem runs as its owner again. The
+license file is the exception: activating a license replaces one that Stem may not read,
+without keeping the old one.
 
 What replaces a file keeps the old one beside it, as `<name>.unread-<date and time>`.
 Nothing is replaced without one of these actions.

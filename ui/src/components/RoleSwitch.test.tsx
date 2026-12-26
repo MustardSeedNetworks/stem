@@ -44,6 +44,7 @@ function renderSwitch(overrides: Partial<RoleContextValue> = {}) {
     roleSwitchError: null,
     clearRoleSwitchError,
     roleNotSaved: false,
+    markRoleSaved: vi.fn(),
     ...overrides,
   };
   render(<Harness />);

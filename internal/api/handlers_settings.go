@@ -135,6 +135,12 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if notSaved {
+		// Settings entered later are saved with this role.
+		s.statsMu.Lock()
+		s.bootMode = req.Mode
+		s.statsMu.Unlock()
+	}
 
 	// No-op same-mode: short-circuit before tearing anything down.
 	// The audit trail still logs nothing because nothing changed.

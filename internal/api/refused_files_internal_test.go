@@ -215,6 +215,48 @@ func TestARoleThatIsNotSavedSaysSo(t *testing.T) {
 	}
 }
 
+// What clears the page's notice about the role has to save the role too.
+func TestSettingsEnteredLaterSaveTheRoleWithThem(t *testing.T) {
+	s, _ := serverWithSettings(t, []byte(strings.Replace(filteredSettings, `"format":1`, `"format":2`, 1)))
+	postTo(s.handleModeUpdate, `{"mode":"reflector"}`)
+	enterSettings(t, s, anyHostInterface(t))
+	if s.bootMode != modeReflector {
+		t.Errorf("the saved role = %q", s.bootMode)
+	}
+}
+
+// The file says nothing about a reflector that already runs.
+func TestARunningReflectorKeepsTheDaemonReady(t *testing.T) {
+	iface := anyHostInterface(t)
+	s, path := serverWithSettings(t, []byte(filteredSettings))
+	running := &fakeReflector{running: true}
+	s.reflectorHooks.current = func() pausableReflector {
+		if running.IsRunning() {
+			return running
+		}
+		return nil
+	}
+	storedfiletest.Put(t, path, []byte(`{"format":1,`))
+	assertRefused(t, "start at boot off", postTo(s.handleReflectorAutostart, `{"enabled":false}`))
+
+	got := s.readiness()
+	if check := got.Checks["reflector"]; got.Status != readinessReady || check.Status != "ok" ||
+		!strings.Contains(check.Error, "keeps its settings") {
+		t.Errorf("with a running reflector: %s, %+v", got.Status, check)
+	}
+
+	running.Stop()
+	got = s.readiness()
+	if check := got.Checks["reflector"]; got.Status == readinessReady ||
+		!strings.Contains(check.Error, "is not running") {
+		t.Errorf("without one: %s, %+v", got.Status, check)
+	}
+	enterSettings(t, s, iface)
+	if got = s.readiness(); got.Status != readinessReady {
+		t.Errorf("after new settings: %+v", got)
+	}
+}
+
 // The marker holds nothing a person entered: it is ignored at the start, and the next
 // update replaces it.
 func TestARefusedResumeMarkerIsReplacedByTheNextUpdate(t *testing.T) {

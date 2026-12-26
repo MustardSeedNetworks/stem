@@ -348,7 +348,7 @@
         "memlock_limit": "El límite de memoria bloqueada es demasiado bajo para los búferes de recepción.",
         "not_built": "Esta edición no tiene ruta de paquetes XDP.",
         "vlan_stripping": "Stem no puede asegurar que la interfaz deje las etiquetas VLAN en las tramas recibidas, así que usa AF_PACKET para conservarlas.",
-        "vlan_file_unreadable": "Stem no puede usar el archivo en el que anota las tarjetas de red que ha cambiado (vlan-stripping.json), así que no cambia ninguna y usa AF_PACKET para conservar las etiquetas VLAN. La guía de despliegue indica qué hacer.",
+        "vlan_file_unreadable": "Stem no puede usar el archivo en el que anota las tarjetas de red que ha cambiado (vlan-stripping.json), así que no cambia ninguna y usa AF_PACKET para conservar las etiquetas VLAN. La guía de despliegue (docs/DEPLOYMENT.md) indica qué hacer.",
         "jumbo_mtu": "El MTU de la interfaz es mayor de lo que cabe en una trama XDP, así que Stem usa AF_PACKET para conservar las tramas jumbo.",
         "library_missing": "Falta la biblioteca libxdp, así que Stem usa AF_PACKET, que es más lento. Instale el paquete libxdp (libxdp1 en Debian y Ubuntu)."
       }

@@ -248,8 +248,12 @@ func (s *Server) reflectorPauseTick(sample reflectorSample, now time.Time) {
 	paused, err := s.pauseReflectorForUpdate(&marker, sample.packets)
 	if err != nil && !req.RequestedAt.Equal(s.pauser.failedFor) {
 		s.pauser.failedFor = req.RequestedAt
-		logging.Warn("the reflector keeps running: its resume marker could not be written",
-			"event", "update.pause_failed", "update_id", marker.UpdateID, "error", err)
+		why := "the reflector keeps running: its resume marker could not be written"
+		if storedfile.Denied(err) {
+			why = "the update waits: " + resumeMarkerFile + " belongs to another account or others can change it; " +
+				"make the account Stem runs as its owner, or remove the file"
+		}
+		logging.Warn(why, "event", "update.pause_failed", "update_id", marker.UpdateID, "error", err)
 	}
 	if !paused {
 		return

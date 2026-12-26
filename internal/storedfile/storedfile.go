@@ -22,7 +22,8 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
-// maxKeptBytes bounds the copy of a refused file, which may be larger than its kind.
+// maxKeptBytes bounds the copy of a refused file, which may be larger than its kind. A
+// refused file above it is replaced without a copy, and the log says so (not_kept).
 const maxKeptBytes = 64 << 20
 
 // Kind is one kind of file.
