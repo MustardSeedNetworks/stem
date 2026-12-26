@@ -233,7 +233,7 @@ the reflector sends on command, not in answer to a frame. It is held to this:
 - **One trial at a time.** Each has a number that the session has not used before, and
   rates no higher than the request named. Anything else ends the session.
 - **Watched.** The reflector counts the bytes it sends, and the daemon ends the session when
-  they pass its agreed rate, as it does for broadcast answers.
+  they pass its agreed rate, as it does in a TCP test.
 - **Until the session ends.** Its end tells the sending to stop, and no other session starts
   before it has.
 

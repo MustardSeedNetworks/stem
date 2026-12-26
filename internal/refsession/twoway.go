@@ -69,7 +69,9 @@ type TrialCounts struct {
 	NotSent uint64 `json:"notSent"`
 	// Uneven is sent ahead of the rate or beside a gap, which can cost as many frames at a
 	// queue or a policer.
-	Uneven  uint64  `json:"uneven"`
+	Uneven uint64 `json:"uneven"`
+	// Seconds is how long the measured part was open, not the time between its first frame
+	// and its last. It ends once its time is over, so it is never shorter than planned.
 	Seconds float64 `json:"seconds"`
 
 	Received   uint64 `json:"received"`
@@ -82,8 +84,8 @@ type TrialCounts struct {
 	Overlapped bool `json:"overlapped"`
 }
 
-// whole is whether c can be of a whole trial of w. The measured part ends once its time is
-// over, and a computer that notices more than a second late has not kept the rate.
+// whole is whether c can be of a whole trial of w. A computer that ends the measured part more
+// than a second late has not kept the rate.
 func (c TrialCounts) whole(w TwoWay) bool {
 	return c.Sent+c.NotSent > 0 && c.Seconds >= float64(w.Seconds) && c.Seconds <= float64(w.Seconds)+1
 }
@@ -126,9 +128,10 @@ var ErrSendsNothing = errors.New("this reflector cannot send a stream of its own
 
 // FarEnd runs the reflector's half of a trial. It calls listening once the test master's
 // frames can arrive, and then sends to the session's peer and to nobody else, at no more
-// than the trial's rate. While it sends, it adds the bytes of its frames to s.Sent, by which
-// the session is held to its rate. It returns when the trial is over, or when none of the
-// test master's frames has come within the warm-up; ctx ends with the session.
+// than the trial's rate. It adds the bytes of each batch of frames to s.Sent as it sends it,
+// well under a second apart, because the session is held to its rate by them. It returns
+// when the trial is over, or when none of the test master's frames has come within the
+// warm-up; ctx ends with the session.
 type FarEnd func(ctx context.Context, s *Session, t Trial, listening func()) TrialCounts
 
 // beginTrial starts the reflector's half of the trial in body, unless the session did

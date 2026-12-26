@@ -170,8 +170,10 @@ func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Re
 	}
 	c := &Client{
 		conn: conn, dialer: dialer, address: code.Address,
-		tokens: make(chan token), trials: make(chan trialAnswer, trialAnswers), twoWay: request.TwoWay,
-		done: make(chan struct{}),
+		tokens: make(chan token), trials: make(chan trialAnswer, trialAnswers), done: make(chan struct{}),
+	}
+	if request.TwoWay != nil {
+		c.twoWay = new(*request.TwoWay)
 	}
 	if err = c.greet(code.Secret, request); err != nil {
 		_ = conn.Close()

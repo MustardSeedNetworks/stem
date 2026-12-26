@@ -55,7 +55,9 @@ func TestATwoWayTestGoesThroughItsTrials(t *testing.T) {
 		peer = s.Peer
 		return counting(ctx, s, trial, listening)
 	})
-	client := open(t, r.code, twoWayRequest())
+	request := twoWayRequest()
+	client := open(t, r.code, request)
+	request.TwoWay.Seconds = 9 // The session keeps to what was agreed.
 	for _, trial := range []refsession.Trial{{1, 20, 100}, {2, 10, 100}, {5, 10, 50}, {math.MaxUint32, 1, 1}} {
 		if err := client.StartTrial(t.Context(), trial); err != nil {
 			t.Fatal(err)
