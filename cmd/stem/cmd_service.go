@@ -31,8 +31,8 @@ func serviceCmd(args []string) error {
 		_, _ = fmt.Fprintln(os.Stderr, `Usage: stem service install|start|stop|status|uninstall
 
 Manage the Stem Windows service, which runs the web daemon (stem web) on
-port 8444 at boot with its state under %ProgramData%\stem. Run it from an
-elevated prompt.
+port 8444 at boot with its state under %ProgramData%\stem. Run it in a
+terminal opened as administrator.
 
   install    register the service, or update an existing registration
   start      start it and wait until it is running

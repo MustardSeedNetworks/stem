@@ -59,10 +59,10 @@ daemon runs with --host <address>, give install-ca the same --host: the
 certificate then names that address, and install-ca trusts only the
 certificate the daemon generates for it.
 
-Supported platforms:
-  macOS    System Keychain (requires sudo)
+Supported platforms (each needs an administrator):
+  macOS    System Keychain
   Linux    System CA bundle via update-ca-certificates / update-ca-trust
-  Windows  LocalMachine\Root (requires elevated shell)
+  Windows  LocalMachine\Root
 
 Verification:
   stem install-ca --print-fingerprint

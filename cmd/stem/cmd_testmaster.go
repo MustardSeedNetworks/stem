@@ -377,7 +377,7 @@ func reportNoDaemon(err error) error {
 // service's files.
 func runPrivileged(goos, command string) string {
 	if goos == "windows" {
-		return "Run this from an elevated prompt (Run as administrator)."
+		return "Run this in a terminal opened as administrator."
 	}
 	return "Run this as root (`sudo " + command + "`) or as the stem user."
 }

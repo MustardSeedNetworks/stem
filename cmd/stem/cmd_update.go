@@ -80,7 +80,8 @@ Sources:
   github                  the GitHub releases of this product (default)
   https://mirror/stem     a mirror laid out as <base>/vX.Y.Z/<asset>, naming
                           its newest tag in <base>/latest
-  /srv/stem-releases      an air-gapped directory with the same layout
+  /srv/stem-releases      an air-gapped directory with the same layout,
+                          on Windows for example C:\stem-releases
 
 Flags:`
 

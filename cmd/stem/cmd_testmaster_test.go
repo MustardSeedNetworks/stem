@@ -392,7 +392,7 @@ func TestRunPrivilegedFitsThePlatform(t *testing.T) {
 	for goos, want := range map[string]string{
 		"linux":   "`sudo stem license ...`",
 		"darwin":  "`sudo stem license ...`",
-		"windows": "Run as administrator",
+		"windows": "opened as administrator",
 	} {
 		got := runPrivileged(goos, "stem license ...")
 		if !strings.Contains(got, want) {

@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -48,6 +50,10 @@ func DisplayTest(test TestHelp, simple bool) {
 
 // DisplayTestTo shows detailed help for a test using the provided writer.
 func DisplayTestTo(w io.Writer, test TestHelp, simple bool) {
+	displayTestOn(w, test, simple, runtime.GOOS)
+}
+
+func displayTestOn(w io.Writer, test TestHelp, simple bool, goos string) {
 	_, _ = fmt.Fprintln(w)
 	printHeader(w, test.Name)
 	_, _ = fmt.Fprintf(w, "%s%s%s\n", colorDim, test.Standard, colorReset)
@@ -60,7 +66,7 @@ func DisplayTestTo(w io.Writer, test TestHelp, simple bool) {
 	displayTestWhenNotToUse(w, test)
 	displayTestParameters(w, test, simple)
 	displayTestMetrics(w, test)
-	displayTestExamples(w, test)
+	displayTestExamples(w, test, goos)
 	displayTestTips(w, test)
 	displayTestCommonIssues(w, test)
 	displayTestSeeAlso(w, test)
@@ -132,7 +138,7 @@ func displayTestMetrics(w io.Writer, test TestHelp) {
 	}
 }
 
-func displayTestExamples(w io.Writer, test TestHelp) {
+func displayTestExamples(w io.Writer, test TestHelp, goos string) {
 	if len(test.Examples) == 0 {
 		return
 	}
@@ -140,7 +146,7 @@ func displayTestExamples(w io.Writer, test TestHelp) {
 	_, _ = fmt.Fprintln(w, strings.Repeat("─", separatorWidth))
 	for _, ex := range test.Examples {
 		_, _ = fmt.Fprintf(w, "\n  %s%s%s\n", colorDim, ex.Desc, colorReset)
-		_, _ = fmt.Fprintf(w, "  $ %s%s%s\n", colorGreen, ex.Command, colorReset)
+		_, _ = fmt.Fprintf(w, "  %s %s%s%s\n", prompt(goos), colorGreen, ex.Command, colorReset)
 		if ex.Output != "" {
 			_, _ = fmt.Fprintf(w, "  %s\n", ex.Output)
 		}
@@ -188,6 +194,11 @@ func DisplayCommand(cmd CommandHelp) {
 
 // DisplayCommandTo shows detailed help for a command using the provided writer.
 func DisplayCommandTo(w io.Writer, cmd CommandHelp) {
+	displayCommandOn(w, cmd, runtime.GOOS)
+}
+
+// displayCommandOn is DisplayCommandTo as goos shows it.
+func displayCommandOn(w io.Writer, cmd CommandHelp, goos string) {
 	_, _ = fmt.Fprintln(w)
 	printHeader(w, "stem "+cmd.Name)
 	_, _ = fmt.Fprintln(w)
@@ -218,14 +229,7 @@ func DisplayCommandTo(w io.Writer, cmd CommandHelp) {
 		}
 	}
 
-	if len(cmd.Examples) > 0 {
-		_, _ = fmt.Fprintf(w, "\n%s%sExamples%s\n", colorBold, colorCyan, colorReset)
-		_, _ = fmt.Fprintln(w, strings.Repeat("─", separatorWidth))
-		for _, ex := range cmd.Examples {
-			_, _ = fmt.Fprintf(w, "\n  %s%s%s\n", colorDim, ex.Desc, colorReset)
-			_, _ = fmt.Fprintf(w, "  $ %s%s%s\n", colorGreen, ex.Command, colorReset)
-		}
-	}
+	displayCommandExamples(w, cmd.Examples, goos)
 
 	if len(cmd.SeeAlso) > 0 {
 		_, _ = fmt.Fprintf(w, "\n%s%sSee Also%s\n", colorBold, colorCyan, colorReset)
@@ -236,6 +240,64 @@ func DisplayCommandTo(w io.Writer, cmd CommandHelp) {
 	}
 
 	_, _ = fmt.Fprintln(w)
+}
+
+func displayCommandExamples(w io.Writer, examples []Example, goos string) {
+	if goos == osWindows {
+		examples = slices.DeleteFunc(slices.Clone(examples), needsUnixFolder)
+	}
+	if len(examples) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintf(w, "\n%s%sExamples%s\n", colorBold, colorCyan, colorReset)
+	_, _ = fmt.Fprintln(w, strings.Repeat("─", separatorWidth))
+	if goos == osWindows && slices.ContainsFunc(examples, needsAdministrator) {
+		_, _ = fmt.Fprintln(w, "  Run these in a terminal opened as administrator.")
+	}
+	for _, ex := range examples {
+		_, _ = fmt.Fprintf(w, "\n  %s%s%s\n", colorDim, ex.Desc, colorReset)
+		for _, line := range commandLines(goos, ex.Command) {
+			_, _ = fmt.Fprintf(w, "  %s %s%s%s\n", prompt(goos), colorGreen, line, colorReset)
+		}
+	}
+}
+
+const osWindows = "windows"
+
+// prompt is the sign in front of a command on goos.
+func prompt(goos string) string {
+	if goos == osWindows {
+		return ">"
+	}
+	return "$"
+}
+
+func needsUnixFolder(ex Example) bool { return strings.Contains(ex.Command, " /") }
+
+func needsAdministrator(ex Example) bool { return strings.Contains(ex.Command, "sudo ") }
+
+// commandLines is an example's command as it is typed on goos. The examples are
+// written for a Unix shell. Windows has no sudo and no systemctl, and PowerShell
+// takes neither && nor <, so there each step is a line of its own and cmd reads the
+// file. A pipe would not do: Windows PowerShell turns "ñ" in it into "?".
+func commandLines(goos, command string) []string {
+	if goos != osWindows {
+		return []string{command}
+	}
+	lines := strings.Split(command, " && ")
+	for i, line := range lines {
+		line = strings.TrimPrefix(line, "sudo ")
+		for _, verb := range []string{"start", "stop"} {
+			if line == "systemctl "+verb+" stem" {
+				line = "stem service " + verb
+			}
+		}
+		if strings.Contains(line, " < ") {
+			line = `cmd /c "` + line + `"`
+		}
+		lines[i] = line
+	}
+	return lines
 }
 
 // DisplayCategory shows a test category overview.
@@ -353,6 +415,10 @@ func DisplayTutorial(tutorial Tutorial) {
 
 // DisplayTutorialTo shows a tutorial using the provided writer.
 func DisplayTutorialTo(w io.Writer, tutorial Tutorial) {
+	displayTutorialOn(w, tutorial, runtime.GOOS)
+}
+
+func displayTutorialOn(w io.Writer, tutorial Tutorial, goos string) {
 	_, _ = fmt.Fprintln(w)
 	printHeader(w, tutorial.Title)
 	_, _ = fmt.Fprintf(
@@ -369,7 +435,7 @@ func DisplayTutorialTo(w io.Writer, tutorial Tutorial) {
 
 		if step.Command != "" {
 			_, _ = fmt.Fprintln(w)
-			_, _ = fmt.Fprintf(w, "  $ %s%s%s\n", colorGreen, step.Command, colorReset)
+			_, _ = fmt.Fprintf(w, "  %s %s%s%s\n", prompt(goos), colorGreen, step.Command, colorReset)
 			if step.Expected != "" {
 				_, _ = fmt.Fprintf(w, "  %s%s%s\n", colorDim, step.Expected, colorReset)
 			}
