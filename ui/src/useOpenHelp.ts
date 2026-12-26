@@ -1,7 +1,7 @@
 /**
  * @fileoverview useOpenHelp — binds the help drawer to a route when it opens.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { useCallback } from 'react';

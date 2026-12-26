@@ -6,7 +6,7 @@
  *              every route was a dead region. Extracted from App.tsx during the
  *              W5.5 providers+routing decomposition.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';

@@ -290,7 +290,7 @@ if [[ "$PURGE" == true ]]; then
     done
     echo "Removed $INSTALL_DIR, including configuration, credentials and data."
 else
-    rm -f "$INSTALL_DIR/stem" "$INSTALL_DIR/stem.bak"
+    rm -f "$INSTALL_DIR/stem" "$INSTALL_DIR/stem.bak" "$INSTALL_DIR/LICENSE"
     echo "Removed the service and binary. Configuration, credentials and data are"
     echo "kept in $INSTALL_DIR; run 'sudo $SELF --purge' to delete them."
 fi

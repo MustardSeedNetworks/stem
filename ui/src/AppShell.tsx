@@ -7,7 +7,7 @@
  *              only once signed in. Extracted from App.tsx during the W5.5
  *              providers+routing decomposition.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { documentTitle } from '@mustardseednetworks/ui-shared/documentTitle';
