@@ -175,9 +175,11 @@ function PairingDetails({ pairing }: { pairing: Pairing }): ReactElement {
           {t('pairing.firewall', { port: pairing.port, twoWayPort: pairing.twoWayPort })}
         </p>
         {pairing.firewall.map(({ tool, command }) => (
-          <div key={tool} className="flex items-center gap-2">
+          <div key={tool} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             <span className="w-20 shrink-0">{tool}</span>
-            <code className="break-all font-mono text-xs">{command}</code>
+            <code className="basis-full break-words font-mono text-xs sm:basis-auto">
+              {command}
+            </code>
             <CopyCommandButton command={command} />
           </div>
         ))}
