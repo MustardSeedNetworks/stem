@@ -33,11 +33,15 @@ The api transport layer wires leaves at construction time; no leaf knows about
 | Slice | Package | PR |
 | ------- | --------- | ----- |
 | Rate limiter | `internal/api/ratelimit` | #451 |
-| SSE broadcaster | `internal/api/sse` | #452 |
+| SSE broadcaster | `internal/api/sse` | #452; removed 2026-12-26 with the unused event stream |
 | TLS utilities | `internal/api/tlsutil` | #453 |
 | CORS origin classification | `internal/api/cors` | this ADR; removed with roots v0.54.0 (`route.CORS`) |
 
 ### SSE slice (this ADR)
+
+> **Removed 2026-12-26.** Nothing in Stem read the event stream, so the package,
+> its endpoint and the `api-sse-isolated` rule are deleted. The paragraphs below
+> record the slice as it was cut.
 
 `internal/api/sse` holds the `Broadcaster` type (fan-out engine), `Frame`
 (wire type + `Encode`), and the subscriber bookkeeping. It has zero HTTP
@@ -105,8 +109,8 @@ env read stays in `internal/api`.
 
 ## Consequences
 
-- The leaf boundary is statically enforced by depguard (`api-sse-isolated`,
-  `api-ratelimit-isolated`, `api-tlsutil-isolated` rules in
+- The leaf boundary is statically enforced by depguard (`api-ratelimit-isolated`,
+  `api-tlsutil-isolated` rules in
   `.golangci.yml`).
 - `go vet` + `golangci-lint` catch upward imports at CI time.
 - `internal/api` package size decreases incrementally with each slice.

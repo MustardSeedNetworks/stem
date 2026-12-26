@@ -70,3 +70,72 @@ func TestRegistrarRefusalsUseTheFleetShape(t *testing.T) {
 		t.Errorf("status %d body %+v, want 405 invalid_input with a request ID", w.Code, body)
 	}
 }
+
+const testPage = "<title>stem</title>"
+
+// serverWithPage serves testPage, so that the test does not depend on a
+// build, and returns the callers to try: signed out and signed in.
+func serverWithPage(t *testing.T) (*Server, map[string]string) {
+	t.Helper()
+	SeedAdminForTest(t, "routeuser", "routepass123456")
+	s := newTestServer(t)
+	s.ui = fstest.MapFS{"index.html": {Data: []byte(testPage)}}
+	if err := s.setupRoutes(); err != nil {
+		t.Fatal(err)
+	}
+	session, err := s.sessions.Start("routeuser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, map[string]string{"signed out": "", "signed in": session.Access}
+}
+
+// askAs sends one request, signed in when token is set.
+func askAs(t *testing.T, s *Server, token, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	return w
+}
+
+func TestUnknownAddressIsNotFound(t *testing.T) {
+	s, callers := serverWithPage(t)
+	paths := []string{
+		"/api/v1/events", // the removed event stream
+		"/api/v1/nosuchthing", "/api/v2/stats", "/api/",
+		"/health/nosuchthing", "/health/",
+	}
+	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
+	for who, token := range callers {
+		for _, path := range paths {
+			for _, method := range methods {
+				w := askAs(t, s, token, method, path)
+				body := decodeFailureBody(t, w)
+				if w.Code != http.StatusNotFound || body.Code != apierr.NotFound || body.RequestID == "" {
+					t.Errorf("%s: %s %s: status %d body %+v, want 404 not_found", who, method, path, w.Code, body)
+				}
+			}
+		}
+	}
+}
+
+// TestOnlyPagesGetThePage: a page's address falls back to the UI, and the
+// addresses that have a route keep their own answer.
+func TestOnlyPagesGetThePage(t *testing.T) {
+	s, callers := serverWithPage(t)
+	for who, token := range callers {
+		for path, wantPage := range map[string]bool{
+			"/": true, "/history/run-7": true, "/apiary": true,
+			"/__version": false, "/__capabilities": false, "/health/live": false, "/api/v1/health": false,
+		} {
+			w := askAs(t, s, token, http.MethodGet, path)
+			if w.Code != http.StatusOK || (w.Body.String() == testPage) != wantPage {
+				t.Errorf("%s: GET %s: status %d, page wanted: %v, body %q", who, path, w.Code, wantPage, w.Body)
+			}
+		}
+	}
+}

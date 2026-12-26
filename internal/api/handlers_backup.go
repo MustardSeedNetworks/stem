@@ -20,7 +20,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
-	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/support"
@@ -109,13 +108,6 @@ func (s *Server) handleSettingsRestore(w http.ResponseWriter, r *http.Request) {
 	logging.Info("settings restored from a backup",
 		"event", "settings.restored", "user", claims.Username,
 		"mode", backup.Mode, "autostart", backup.Reflector.Autostart, "updates", backup.Updates)
-	s.statsMu.RLock()
-	mode := s.mode
-	s.statsMu.RUnlock()
-	s.sseBroadcaster.Publish(sse.Frame{
-		Type:    "mode_changed",
-		Payload: ModeUpdateResponse{Status: "updated", Mode: mode, Previous: ""},
-	})
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: "restored", Warning: warning})
 }
 

@@ -2,6 +2,10 @@
 
 **Status:** Accepted (2026-06-08)
 
+> **Amended 2026-12-26.** The event stream was removed because nothing in Stem
+> read it, and the reflector-stats publisher went with it. The holder now owns
+> the loops listed in `internal/api/background.go`; the lifecycle below stands.
+
 ## Context
 
 `internal/api/server.go` had grown to ~990 lines and owned every concern of the

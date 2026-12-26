@@ -994,16 +994,6 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
-
-    # SSE support (long-lived connections for real-time updates)
-    location /api/v1/events {
-        proxy_pass https://127.0.0.1:8444;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_buffering off;
-        proxy_cache off;
-        proxy_read_timeout 86400;
-    }
 }
 ```
 
@@ -1173,10 +1163,12 @@ sudo lsof -i :8444
 sudo kill -9 <PID>
 ```
 
-#### SSE Connection Failed
+#### Progress Stops While a Test Runs
 
-1. Check firewall allows long-lived HTTP connections
-2. Verify nginx/proxy SSE configuration (buffering disabled)
+The page reads progress from `/api/v1/stats` once a second.
+
+1. Check that the browser still reaches Stem, directly and through the proxy
+2. Verify the proxy does not cache or limit requests to `/api/v1/stats`
 3. Check browser console for errors
 
 #### Authentication Failed

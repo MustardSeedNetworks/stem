@@ -59,7 +59,8 @@ func tokenRoutesAllowed() map[string]apitoken.Scope {
 func publicRoutes() []string {
 	return []string{
 		"/__version", "/health/live", "/health/ready", "/__capabilities", "/api/v1/health",
-		"/api/v1/certificate", "/api/v1/capabilities", "/api/v1/events", "/api/v1/modules", "/api/v1/modules/",
+		"/api/v1/certificate", "/api/v1/capabilities", "/api/v1/modules", "/api/v1/modules/",
+		"/api/", "/health/", // any address without a route: a 404
 	}
 }
 
@@ -79,18 +80,13 @@ func newToken(t *testing.T, s *api.Server, scope apitoken.Scope) (string, apitok
 	return secret, token
 }
 
-// withToken sends one request with an API token and nothing else. The context
-// ends at once for the event stream, which otherwise never does.
+// withToken sends one request with an API token and nothing else.
 func withToken(
 	t *testing.T, s http.Handler, secret, method, path, body string, cookies ...*http.Cookie,
 ) *httptest.ResponseRecorder {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	if strings.HasSuffix(path, "/events") {
-		ctx, cancel = context.WithTimeout(ctx, 50*time.Millisecond)
-		defer cancel()
-	}
 	req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewBufferString(body))
 	req.Header.Set("Authorization", "Bearer "+secret)
 	for _, c := range cookies {

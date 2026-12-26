@@ -264,9 +264,6 @@ operations:
       and any other caller is refused. Poll /__version until its startedAt
       differs.
     tags: [System]
-  GET /api/v1/events:
-    summary: Server-sent event stream
-    tags: [System]
   POST /api/v1/test/start:
     summary: Start a run plan
     description: >

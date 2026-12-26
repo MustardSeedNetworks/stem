@@ -54,7 +54,8 @@ picked, configured and run. The module id is what the CLI and API use.
 - **CLI** — scriptable `stem <cmd>` for CI integration
 - **Web UI** — React/TypeScript control plane on port 8444, HTTPS only (a
   plaintext request on that port gets a 308 to `https://` and nothing else)
-- **REST + SSE** — `/api/v1/events` streams live test results
+- **REST API** — start runs and read their results; `/api/v1/stats` reports a
+  running test's progress, and the web UI asks it once a second
 
 ## Install
 
@@ -150,7 +151,7 @@ internal/
 │   ├── measure/    (UDP probe)
 │   ├── certify/    (RFC 2889, path checks, TSN)
 │   └── orchestrator/  test execution + lifecycle
-├── api/            → HTTP/SSE handlers + WebUI embed
+├── api/            → HTTP handlers + WebUI embed
 ├── auth/           → JWT authentication
 ├── license/        → Tiered licensing
 ├── netif/          → Interface discovery
@@ -237,7 +238,6 @@ installs it.
 | `/api/v1/test/stop` | POST | Stop the running test |
 | `/api/v1/test/result` | GET | Latest result |
 | `/api/v1/stats` | GET | Live run status |
-| `/api/v1/events` | GET (SSE) | Live test events |
 | `/api/v1/auth/login` | POST | Issue JWT |
 | `/api/v1/license` | GET / DELETE | License status / remove the activation |
 | `/api/v1/license/activate` | POST | Activate a license key |

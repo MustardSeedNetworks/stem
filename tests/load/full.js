@@ -4,7 +4,6 @@
  * Comprehensive load test combining:
  * - Authentication flows
  * - API endpoints
- * - SSE connections
  *
  * This test runs all scenarios to simulate realistic production load.
  *
@@ -22,7 +21,6 @@
  *   - 100 concurrent users
  *   - <100ms p99 for API requests
  *   - <1% error rate
- *   - 50 concurrent SSE connections
  */
 
 import { check, group, sleep } from 'k6';
@@ -32,12 +30,10 @@ import { Counter, Rate, Trend } from 'k6/metrics';
 // Custom metrics
 const authFailures = new Counter('auth_failures');
 const apiErrors = new Counter('api_errors');
-const sseErrors = new Counter('sse_errors');
 const overallErrorRate = new Rate('overall_error_rate');
 
 const loginDuration = new Trend('login_duration', true);
 const apiDuration = new Trend('api_duration', true);
-const sseConnectDuration = new Trend('sse_connect_duration', true);
 
 // Configuration
 const BASE_URL = __ENV.STEM_URL || 'http://localhost:8080';
@@ -61,19 +57,6 @@ export const options = {
       ],
       exec: 'apiUserFlow',
     },
-    // SSE users - long-running dashboard connections
-    sse_users: {
-      executor: 'ramping-vus',
-      startVUs: 0,
-      stages: [
-        { duration: '1m', target: 10 },
-        { duration: '5m', target: 25 },
-        { duration: '2m', target: 50 },
-        { duration: '1m', target: 25 },
-        { duration: '1m', target: 0 },
-      ],
-      exec: 'sseUserFlow',
-    },
     // Auth stress - login/logout cycles
     auth_stress: {
       executor: 'constant-arrival-rate',
@@ -89,11 +72,9 @@ export const options = {
     http_req_duration: ['p(95)<300', 'p(99)<1000'], // Requests
     login_duration: ['p(99)<200'], // Login
     api_duration: ['p(99)<100'], // API
-    sse_connect_duration: ['p(99)<2000'], // SSE
     overall_error_rate: ['rate<0.02'], // <2% errors overall
     auth_failures: ['count<100'],
     api_errors: ['count<100'],
-    sse_errors: ['count<50'],
   },
 };
 
@@ -194,43 +175,6 @@ export function apiUserFlow() {
   });
 
   sleep(2);
-}
-
-// Scenario: SSE User Flow
-// Note: k6 doesn't natively support SSE, so we simulate with long-polling HTTP requests
-export function sseUserFlow() {
-  // Login first
-  const tokens = login();
-  if (!tokens) {
-    authFailures.add(1);
-    overallErrorRate.add(1);
-    return;
-  }
-
-  const connectStart = Date.now();
-
-  // Simulate SSE connection by making a streaming request to the events endpoint
-  const res = http.get(`${BASE_URL}/api/v1/events`, {
-    headers: {
-      Authorization: `Bearer ${tokens.accessToken}`,
-      Accept: 'text/event-stream',
-    },
-    tags: { name: 'sse_connect' },
-    timeout: '60s',
-  });
-
-  sseConnectDuration.add(Date.now() - connectStart);
-
-  if (res.status === 200) {
-    overallErrorRate.add(0);
-  } else {
-    sseErrors.add(1);
-    overallErrorRate.add(1);
-  }
-
-  // Keep connection active for 30-60 seconds (simulating dashboard user)
-  const duration = 30 + Math.random() * 30;
-  sleep(duration);
 }
 
 // Scenario: Auth Stress Flow

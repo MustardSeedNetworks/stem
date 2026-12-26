@@ -40,9 +40,9 @@ configure({ asyncUtilTimeout: 10_000 });
 // ============================================================
 // Browser APIs jsdom lacks, and the missing-key gate
 // ============================================================
-// The fleet's stubs (matchMedia, observers, EventSource, scrollIntoView,
-// canvas) and an in-memory localStorage. They are plain classes, so the
-// restoreAllMocks below leaves them installed.
+// The fleet's stubs (matchMedia, observers, scrollIntoView, canvas) and an
+// in-memory localStorage. They are plain classes, so the restoreAllMocks below
+// leaves them installed.
 installBrowserStubs();
 const memoryStorage = installMemoryStorage();
 

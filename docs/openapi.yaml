@@ -4624,27 +4624,6 @@ paths:
             summary: Check whether a saved reflector answers
             tags:
                 - Devices
-    /api/v1/events:
-        get:
-            description: Needs no sign-in.
-            operationId: getApiV1Events
-            responses:
-                "405":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Method not allowed; the Allow header lists the accepted set.
-                "500":
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Error'
-                    description: Internal error.
-            security: []
-            summary: Server-sent event stream
-            tags:
-                - System
     /api/v1/fleet/siblings:
         get:
             description: API tokens are refused.

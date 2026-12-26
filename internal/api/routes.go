@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
@@ -48,7 +49,11 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 			// The embedded UI, falling back to index.html so client-side
 			// routes survive a refresh. Hidden: a catch-all is not an API
 			// operation.
-			{Path: "/", Handler: uiHandler(), Hidden: true},
+			{Path: "/", Handler: s.uiHandler(), Hidden: true},
+			// An address without a route is not a page: a script or a
+			// monitor with a typo must not be told 200.
+			{Path: "/api/", Handler: handleUnknownAddress, Scope: ScopePublic, Hidden: true},
+			{Path: "/health/", Handler: handleUnknownAddress, Scope: ScopePublic, Hidden: true},
 		},
 	)
 }
@@ -202,9 +207,6 @@ func (s *Server) apiRoutes() []route.Route {
 			Limiter: limitAPI,
 		},
 		{Path: "/api/v1/mode", Handler: s.handleMode, Methods: getPost, Auth: true, CSRF: true, Limiter: limitAPI},
-		// SSE stream — long-lived, unauthenticated (observational frames only).
-		// If privileged frames are ever published here, set Auth.
-		{Path: "/api/v1/events", Handler: s.handleSSEEvents, Methods: get, Scope: ScopePublic},
 		// License — entitlement state, so every route requires a session (#1317).
 		// ADR-0009's amendment records why the trial route's pre-session
 		// exemption was withdrawn.
@@ -398,14 +400,27 @@ func (s *Server) firstRunRoutes() []route.Route {
 	}
 }
 
-// uiHandler serves the embedded UI, or a page saying it was not built.
-func uiHandler() http.HandlerFunc {
+// embeddedUI is the UI built into the binary, or nil.
+func embeddedUI() fs.FS {
 	staticFS, err := fs.Sub(staticFiles, "ui")
 	if err != nil {
 		logging.Warn("Could not load embedded UI", "error", err)
+		return nil
+	}
+	return staticFS
+}
+
+// uiHandler serves the UI, or a page saying it was not built.
+func (s *Server) uiHandler() http.HandlerFunc {
+	if s.ui == nil {
 		return serveFallbackUIPage
 	}
-	return spaFallbackHandler(staticFS)
+	return spaFallbackHandler(s.ui)
+}
+
+func handleUnknownAddress(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, apierr.New(apierr.NotFound, "Stem has nothing at this address.",
+		"Check the address for a typo. `/__capabilities` lists every address."))
 }
 
 // updateRoutes is the in-place update (ADR-0012): the mode, a check now, the

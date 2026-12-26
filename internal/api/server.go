@@ -108,7 +108,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
-	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
@@ -153,8 +152,8 @@ var staticFiles embed.FS
 
 // Server represents the web server.
 type Server struct {
-	handler         http.Handler     // every route through the Registrar, inside the global headers (setupRoutes)
-	sseBroadcaster  *sse.Broadcaster // Fan-out for /api/v1/events subscribers; nil when SSE not available.
+	ui              fs.FS        // The pages; nil when they are not built in.
+	handler         http.Handler // every route through the Registrar, inside the global headers (setupRoutes)
 	serving         *httpserver.Serving
 	stats           *Stats
 	statsMu         sync.RWMutex
@@ -246,7 +245,7 @@ type Server struct {
 	unattendedMu   sync.RWMutex
 	campaignMu     sync.Mutex                     // Held while a scheduled campaign is started, cancelled or deleted
 	activeCampaign atomic.Pointer[activeCampaign] // The campaign in progress, nil when there is none
-	background     *BackgroundComponents          // Run-scoped long-lived goroutines (reflector-stats SSE publisher); ordered Start/Stop (background.go)
+	background     *BackgroundComponents          // Run-scoped long-lived goroutines (connection refresher, campaign scheduler); ordered Start/Stop (background.go)
 
 	// checkReflector asks a paired reflector how it is, over iface.
 	checkReflector func(ctx context.Context, iface string, code pairing.Code) (refsession.State, error)
@@ -440,12 +439,12 @@ func newLockedServer(
 	// nothing else (httpserver.Listen).
 
 	s := &Server{
+		ui:            embeddedUI(),
 		publicOrigin:  publicOrigin,
 		passkeyGrants: recovery.NewGrants(),
 		probeTimeout:  probeTimeout,
 		vlanTags:      vlantags.New(dataDir, creds.trust),
 	}
-	s.sseBroadcaster = sse.New()
 	s.statsMu = sync.RWMutex{}
 	s.stats = &Stats{
 		PacketsReceived: 0,
@@ -800,8 +799,8 @@ func (s *Server) Shutdown() error {
 	defer cancel()
 
 	// Stop Run-scoped background goroutines first and wait for them to exit,
-	// so the reflector-stats publisher stops reading the reflector executor
-	// before we tear it down below. No-op when Run was never called.
+	// so none of them touches the reflector executor or starts a test while
+	// both are torn down below. No-op when Run was never called.
 	if s.background != nil {
 		s.background.Stop()
 	}
