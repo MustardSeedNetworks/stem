@@ -343,7 +343,7 @@ func undoneUpdate(dataDir string, updatesOn bool) (*UndoneUpdate, error) {
 	}
 	out := &UndoneUpdate{
 		Version: undone.Version, At: undone.At, Cause: string(undone.Cause),
-		Held: updatesOn && undone.Held(time.Now()), Until: nil,
+		Held: updatesOn && undone.Held(time.Now()), Until: nil, Room: undone.Room,
 	}
 	if updatesOn && !undone.Until.IsZero() {
 		out.Until = &undone.Until

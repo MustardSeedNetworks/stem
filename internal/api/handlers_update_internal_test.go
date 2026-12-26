@@ -536,6 +536,9 @@ func plantUndone(t *testing.T, s *Server, release string, cause update.Cause, un
 	t.Helper()
 	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	record := update.UndoneUpdate{Version: release, At: at, Reason: "it did not come up", Cause: cause, Until: until}
+	if cause == update.CauseNoRoom {
+		record.Room = 1 << 30
+	}
 	for name, v := range map[string]any{
 		update.UndoneName:    record,
 		update.UndoneLogName: map[string]any{"at": at, "lines": []string{"opening the database", "<b>out of memory</b>"}},
@@ -580,6 +583,10 @@ func TestUpdateStateShowsAnUndoneRelease(t *testing.T) {
 		"updates are off": {
 			mode: "off", release: "0.46.0", cause: update.CauseFailed, until: ahead,
 			want: &UndoneUpdate{Version: "0.46.0", Cause: "failed"},
+		},
+		"waits for room": {
+			mode: "automatic", release: "0.46.0", cause: update.CauseNoRoom,
+			want: &UndoneUpdate{Version: "0.46.0", Cause: "no_room", Held: true, Room: 1 << 30},
 		},
 		"this version runs now": {mode: "automatic", release: "0.45.1", cause: update.CauseFailed, until: ahead},
 	} {

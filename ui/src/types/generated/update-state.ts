@@ -38,6 +38,7 @@ export interface Status {
   to?: string;
   error?: string;
   cause?: string;
+  process?: number;
 }
 export interface RollbackPoint {
   version: string;
@@ -47,7 +48,8 @@ export interface RollbackPoint {
 export interface UndoneUpdate {
   version: string;
   at: string;
-  cause: 'start_limit' | 'start_silent' | 'cut_short' | 'failed';
+  cause: 'start_limit' | 'start_silent' | 'cut_short' | 'no_room' | 'failed';
   held: boolean;
   until?: string;
+  room?: number;
 }

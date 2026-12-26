@@ -533,6 +533,7 @@ describe('UpdateSection', () => {
     ['start_limit', /the database is large.*Install it by hand/],
     ['start_silent', /stopped getting on while it updated its database/],
     ['cut_short', /cut off before 0\.46\.0 was running/],
+    ['no_room', /0\.46\.0 changed no data/],
     ['failed', /did not start as it should/],
   ] as const)('says why an update was undone: %s', async (cause, text) => {
     showUndone({ ...automatic, undone: { ...undone, cause } });
@@ -541,6 +542,12 @@ describe('UpdateSection', () => {
 
   it.each([
     ['lasts until a newer release', {}, 'automatic', /until a newer release is out/],
+    [
+      'lasts until there is room',
+      { cause: 'no_room', room: 1_500_000_000 },
+      'automatic',
+      /again once .* has 1\.4 GB free/,
+    ],
     ['has a date', { until: '2026-12-23T03:10:00Z' }, 'automatic', /alone until .*2026/],
     ['is over', { held: false }, 'automatic', /next automatic update tries 0\.46\.0 again/],
     ['does not matter in Check', {}, 'check', /does not try 0\.46\.0 again by itself/],
@@ -574,6 +581,31 @@ describe('UpdateSection', () => {
     expect(screen.queryByTestId('settings-update-last-attempt')).toBeNull();
     expect(screen.getByTestId('settings-update-install')).toBeEnabled();
   });
+
+  it.each([
+    [4711, /\(process 4711\).*Stop that copy/],
+    [undefined, /running on this computer, so its data.*Stop that copy/],
+  ])(
+    'names another copy that had the data, also beside an undone update: %s',
+    async (process, text) => {
+      showUndone({
+        ...automatic,
+        undone,
+        lastAttempt: {
+          at: '2026-12-17T03:10:00Z',
+          outcome: 'failed',
+          from: '0.45.1',
+          to: '0.46.0',
+          error: 'raw error',
+          cause: 'in_use',
+          process,
+        },
+      });
+      const attempt = await screen.findByTestId('settings-update-last-attempt');
+      expect(attempt).toHaveTextContent(text);
+      expect(attempt).not.toHaveTextContent('raw error');
+    },
+  );
 
   it('says why the log lines could not be loaded', async () => {
     showUndone({ ...automatic, undone }, () =>
