@@ -7,7 +7,6 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
-	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -143,9 +142,6 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 			Mode:     req.Mode,
 			Previous: oldMode,
 		}
-		// Broadcast even on "unchanged" so a browser tab that missed
-		// the original change still gets a confirmation frame.
-		s.sseBroadcaster.Publish(sse.Frame{Type: "mode_changed", Payload: resp})
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 		return
 	}
@@ -173,9 +169,6 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 		Mode:     req.Mode,
 		Previous: oldMode,
 	}
-	// Push to every connected SSE subscriber so other browser tabs /
-	// CLI watchers see the mode change in real time (#296).
-	s.sseBroadcaster.Publish(sse.Frame{Type: "mode_changed", Payload: resp})
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }
 

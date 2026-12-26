@@ -103,8 +103,6 @@ following tokens. Values are per-product; names are universal.
 ### Required utility files
 
 - `ui/src/utils/storage.ts` — exports `safeStorage` with `getItem(k)` and `setItem(k, v)`.
-- `ui/src/constants/sizes.ts` — exports `iconSizes` object with `xs/sm/md/lg`
-  string properties mapping to Tailwind classes.
 
 ### Required dependencies
 

@@ -12,16 +12,14 @@ import (
 
 // BackgroundComponents owns the long-lived background goroutines attached to a
 // running Server — the lifecycle scoped to Run rather than to construction.
-// Today that is the always-on reflector-stats SSE publisher
-// (runReflectorStatsPublisher); future server-push producers (e.g. the
-// test-progress publisher, #296 follow-up) register here so there is a single
-// ordered Start/Stop seam instead of goroutines launched ad hoc inside Run.
+// They register here so there is a single ordered Start/Stop seam instead of
+// goroutines launched ad hoc inside Run.
 //
 // Unlike seed's BackgroundComponents — which holds detached feature services
-// (the reporting scheduler, the Wi-Fi visibility loop) — stem's one background
-// producer reads live Server state (reflector executor, stats), so the holder
-// keeps a back-reference to the Server it coordinates rather than owning
-// standalone services. See ADR-0005.
+// (the reporting scheduler, the Wi-Fi visibility loop) — stem's loops read
+// live Server state (connections, campaigns), so the holder keeps a
+// back-reference to the Server it coordinates rather than owning standalone
+// services. See ADR-0005.
 //
 // Construction-scoped cleanup goroutines (the rate limiters, CSRF manager and
 // auth manager created in NewServer) are NOT owned here: they outlive Run and
@@ -48,7 +46,6 @@ func newBackgroundComponents(srv *Server) *BackgroundComponents {
 	b := &BackgroundComponents{
 		srv: srv,
 		workers: []backgroundWorker{
-			{name: "reflector-stats", run: srv.runReflectorStatsPublisher},
 			{name: "connection-refresher", run: srv.runConnectionRefresher},
 			{name: "reflector-update-pauser", run: srv.runReflectorUpdatePauser},
 			{name: "campaign-scheduler", run: srv.runCampaignScheduler},
@@ -60,7 +57,7 @@ func newBackgroundComponents(srv *Server) *BackgroundComponents {
 // backgroundRestarts is how many times a faulted background loop is restarted
 // before the group gives up on it. These loops are resumable — a ticker and a
 // token rotation, both stateless between iterations — so a transient fault
-// should not cost the daemon its server-push channel for the rest of its life.
+// should not cost the daemon that loop for the rest of its life.
 // A loop that faults every time stops after this many tries rather than
 // spinning, and the supervisor logs the one line that says so.
 const backgroundRestarts = 3

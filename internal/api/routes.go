@@ -202,9 +202,6 @@ func (s *Server) apiRoutes() []route.Route {
 			Limiter: limitAPI,
 		},
 		{Path: "/api/v1/mode", Handler: s.handleMode, Methods: getPost, Auth: true, CSRF: true, Limiter: limitAPI},
-		// SSE stream — long-lived, unauthenticated (observational frames only).
-		// If privileged frames are ever published here, set Auth.
-		{Path: "/api/v1/events", Handler: s.handleSSEEvents, Methods: get, Scope: ScopePublic},
 		// License — entitlement state, so every route requires a session (#1317).
 		// ADR-0009's amendment records why the trial route's pre-session
 		// exemption was withdrawn.

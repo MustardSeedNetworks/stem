@@ -6,8 +6,6 @@ import (
 	"context"
 	"testing"
 	"time"
-
-	"github.com/MustardSeedNetworks/stem/internal/api/sse"
 )
 
 // TestBackgroundComponentsStartStop verifies the holder starts its goroutine
@@ -17,7 +15,7 @@ import (
 func TestBackgroundComponentsStartStop(t *testing.T) {
 	t.Parallel()
 
-	s := &Server{sseBroadcaster: sse.New()}
+	s := &Server{}
 	bg := newBackgroundComponents(s)
 
 	bg.Start(context.Background())
@@ -48,7 +46,7 @@ func TestBackgroundComponentsStopBeforeStart(t *testing.T) {
 func TestBackgroundComponentsStopIdempotent(t *testing.T) {
 	t.Parallel()
 
-	s := &Server{sseBroadcaster: sse.New()}
+	s := &Server{}
 	bg := newBackgroundComponents(s)
 	bg.Start(context.Background())
 	bg.Stop()
@@ -61,7 +59,7 @@ func TestBackgroundComponentsStopIdempotent(t *testing.T) {
 func TestBackgroundComponentsCtxCancelStops(t *testing.T) {
 	t.Parallel()
 
-	s := &Server{sseBroadcaster: sse.New()}
+	s := &Server{}
 	bg := newBackgroundComponents(s)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -90,7 +88,7 @@ func TestBackgroundPanicIsRestartedAndTheDaemonStaysUp(t *testing.T) {
 	t.Parallel()
 
 	panics := make(chan struct{}, backgroundRestarts+1)
-	bg := newBackgroundComponents(&Server{sseBroadcaster: sse.New()})
+	bg := newBackgroundComponents(&Server{})
 	bg.workers = []backgroundWorker{{
 		name: "panicking-probe",
 		run: func(context.Context) {

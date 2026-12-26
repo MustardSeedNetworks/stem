@@ -59,7 +59,7 @@ func tokenRoutesAllowed() map[string]apitoken.Scope {
 func publicRoutes() []string {
 	return []string{
 		"/__version", "/health/live", "/health/ready", "/__capabilities", "/api/v1/health",
-		"/api/v1/certificate", "/api/v1/capabilities", "/api/v1/events", "/api/v1/modules", "/api/v1/modules/",
+		"/api/v1/certificate", "/api/v1/capabilities", "/api/v1/modules", "/api/v1/modules/",
 	}
 }
 
@@ -841,5 +841,21 @@ func TestWhatATokenCanDoWithAPairing(t *testing.T) {
 	}
 	if ids, err := b.s.PairedDevicesForTest(); err != nil || len(ids) != 0 {
 		t.Errorf("SECURITY: pairings left: %v, %v", ids, err)
+	}
+}
+
+// The event stream is gone: nobody reads it, signed in or not.
+func TestTheRemovedEventStreamIsNotFound(t *testing.T) {
+	s := setupSettingsTestServer(t)
+	for who, token := range map[string]string{"signed out": "", "signed in": getSettingsAuthToken(t, s)} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/events", nil)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s: GET /api/v1/events answered %d, want 404", who, w.Code)
+		}
 	}
 }

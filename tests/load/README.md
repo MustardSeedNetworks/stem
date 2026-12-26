@@ -98,7 +98,6 @@ k6 run --out influxdb=http://localhost:8086/k6 auth.js
 ### Full Suite (`full.js`)
 
 - Overall: p95 < 300ms, p99 < 1s
-- SSE connection: p99 < 2s
 - Error rate: < 2%
 
 ## Test Scenarios
@@ -116,8 +115,7 @@ k6 run --out influxdb=http://localhost:8086/k6 auth.js
 ### full.js
 
 1. **API Users**: Simulates typical web dashboard usage
-2. **SSE Users**: Long-running SSE connections (dashboard monitors)
-3. **Auth Stress**: Continuous authentication operations
+2. **Auth Stress**: Continuous authentication operations
 
 ## Interpreting Results
 
@@ -169,14 +167,6 @@ WARN[0030] Request rate limited
 ```
 
 Expected during rate limit testing. Not an error in normal operation.
-
-### SSE Connection Failed
-
-```text
-ERRO[0010] SSE connection failed
-```
-
-Check firewall settings and ensure the SSE endpoint is accessible.
 
 ## Continuous Integration
 
