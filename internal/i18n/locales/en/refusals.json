@@ -173,7 +173,7 @@
   },
   "setup_code_unwritten": {
     "message": "Setup is unavailable: Stem could not write the one-time setup code.",
-    "hint": "See `stem logs` for the cause, fix it and try again; no restart is needed. Or stop the service and run `stem setup --generate-password` on the computer Stem runs on."
+    "hint": "See `stem logs` for the cause, fix it and try again; Stem needs no restart. Or stop the service, run `stem setup --generate-password` on the computer Stem runs on, and start the service again."
   },
   "setup_code_wrong": {
     "message": "The setup code is not correct.",

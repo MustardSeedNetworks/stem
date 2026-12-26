@@ -173,7 +173,7 @@
   },
   "setup_code_unwritten": {
     "message": "La configuración inicial no está disponible: Stem no pudo escribir el código de configuración de un solo uso.",
-    "hint": "Busque la causa en `stem logs`, corríjala y vuelva a intentarlo; no hace falta reiniciar. O detenga el servicio y ejecute `stem setup --generate-password` en el equipo donde se ejecuta Stem."
+    "hint": "Busque la causa en `stem logs`, corríjala y vuelva a intentarlo; no hace falta reiniciar Stem. O detenga el servicio, ejecute `stem setup --generate-password` en el equipo donde se ejecuta Stem y vuelva a iniciar el servicio."
   },
   "setup_code_wrong": {
     "message": "El código de configuración no es correcto.",
