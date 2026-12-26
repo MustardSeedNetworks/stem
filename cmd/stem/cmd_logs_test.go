@@ -359,6 +359,42 @@ func TestLogsFollow(t *testing.T) {
 	}
 }
 
+// TestFollowOnceReadsTheRotatedFileToItsEnd rotates between two reads, after the
+// daemon has written once more to the old file.
+func TestFollowOnceReadsTheRotatedFileToItsEnd(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "stem.log")
+	appendTo(t, path, "shown\n")
+	current, err := openLog(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = current.Close() }()
+
+	appendTo(t, path, "last before rotation\n")
+	if err = os.Rename(path, path+".1"); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	held, offset, err := followOnce(current, path, int64(len("shown\n")), &out)
+	if err != nil || held != current {
+		t.Fatalf("followOnce with the new log missing = %v, %v, want the old file kept", held, err)
+	}
+
+	appendTo(t, path+".1", "even later\n")
+	appendTo(t, path, "after rotation\n")
+	next, offset, err := followOnce(current, path, offset, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = next.Close() }()
+	if want := "last before rotation\neven later\nafter rotation\n"; out.String() != want {
+		t.Errorf("output = %q, want %q", out.String(), want)
+	}
+	if want := int64(len("after rotation\n")); next == current || offset != want {
+		t.Errorf("carries on from offset %d, want %d in the new file", offset, want)
+	}
+}
+
 func TestLogsCmdRejectsBadInvocations(t *testing.T) {
 	for _, args := range [][]string{{"--lines", "0"}, {"-n", "-3"}, {"extra"}, {"--nope"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {

@@ -260,21 +260,38 @@ func followFile(
 			return nil
 		case <-ticker.C:
 		}
-		next, reopened, err := rotated(current, path)
-		if err != nil {
-			return err
+		next, end, err := followOnce(current, path, offset, stdout)
+		if next != current && current != file {
+			_ = current.Close()
 		}
-		if reopened {
+		current, offset = next, end
+		if err != nil {
 			if current != file {
 				_ = current.Close()
 			}
-			current, offset = next, 0
-		}
-		offset, err = drain(current, offset, stdout)
-		if err != nil {
 			return err
 		}
 	}
+}
+
+// followOnce prints what is new and returns the file and offset to carry on
+// from. It reads a rotated file to its end before it turns to the new one: the
+// last lines before the rotation are only there.
+func followOnce(current *os.File, path string, offset int64, stdout io.Writer) (*os.File, int64, error) {
+	next, reopened, err := rotated(current, path)
+	if err != nil {
+		return current, offset, err
+	}
+	offset, err = drain(current, offset, stdout)
+	if !reopened {
+		return current, offset, err
+	}
+	if err != nil {
+		_ = next.Close()
+		return current, offset, err
+	}
+	offset, err = drain(next, 0, stdout)
+	return next, offset, err
 }
 
 // rotated reports whether path now names a different file than current, and
