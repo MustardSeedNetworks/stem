@@ -1398,7 +1398,7 @@ static int run_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct
             bytes_sent   = 0;
             imix_schedule_init(&schedule, mix);
             pacing_reset(pacer);
-            kernel_drops(ctx, wctx);
+            take_kernel_drops(ctx, wctx);
         }
 
         /* TX: send every frame the pacer says is due */
@@ -1729,7 +1729,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
             packets_sent   = 0;
             bytes_sent     = 0;
             pacing_reset(pacer);
-            kernel_drops(ctx, wctx);
+            take_kernel_drops(ctx, wctx);
         }
 
         /* TX: send every frame the pacer says is due */

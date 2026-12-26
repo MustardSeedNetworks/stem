@@ -11,7 +11,7 @@ import (
 
 // A two-way test loads both directions at once: the test master sends up, and the
 // reflector sends a stream of its own down. It goes through trials of other rates, one
-// after another.
+// after another. The frames are described in include/stem_twoway.h.
 
 // What both ends keep to in every trial.
 const (
