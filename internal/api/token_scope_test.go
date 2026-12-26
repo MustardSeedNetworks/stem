@@ -60,6 +60,7 @@ func publicRoutes() []string {
 	return []string{
 		"/__version", "/health/live", "/health/ready", "/__capabilities", "/api/v1/health",
 		"/api/v1/certificate", "/api/v1/capabilities", "/api/v1/modules", "/api/v1/modules/",
+		"/api/", // any address without a route: a 404
 	}
 }
 
@@ -79,18 +80,13 @@ func newToken(t *testing.T, s *api.Server, scope apitoken.Scope) (string, apitok
 	return secret, token
 }
 
-// withToken sends one request with an API token and nothing else. The context
-// ends at once for the event stream, which otherwise never does.
+// withToken sends one request with an API token and nothing else.
 func withToken(
 	t *testing.T, s http.Handler, secret, method, path, body string, cookies ...*http.Cookie,
 ) *httptest.ResponseRecorder {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	if strings.HasSuffix(path, "/events") {
-		ctx, cancel = context.WithTimeout(ctx, 50*time.Millisecond)
-		defer cancel()
-	}
 	req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewBufferString(body))
 	req.Header.Set("Authorization", "Bearer "+secret)
 	for _, c := range cookies {
@@ -841,21 +837,5 @@ func TestWhatATokenCanDoWithAPairing(t *testing.T) {
 	}
 	if ids, err := b.s.PairedDevicesForTest(); err != nil || len(ids) != 0 {
 		t.Errorf("SECURITY: pairings left: %v, %v", ids, err)
-	}
-}
-
-// The event stream is gone: nobody reads it, signed in or not.
-func TestTheRemovedEventStreamIsNotFound(t *testing.T) {
-	s := setupSettingsTestServer(t)
-	for who, token := range map[string]string{"signed out": "", "signed in": getSettingsAuthToken(t, s)} {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/events", nil)
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
-		w := httptest.NewRecorder()
-		s.ServeHTTP(w, req)
-		if w.Code != http.StatusNotFound {
-			t.Errorf("%s: GET /api/v1/events answered %d, want 404", who, w.Code)
-		}
 	}
 }

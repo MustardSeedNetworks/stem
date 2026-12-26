@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
@@ -48,7 +49,10 @@ func (s *Server) routes(reg *route.Registrar) []route.Route {
 			// The embedded UI, falling back to index.html so client-side
 			// routes survive a refresh. Hidden: a catch-all is not an API
 			// operation.
-			{Path: "/", Handler: uiHandler(), Hidden: true},
+			{Path: "/", Handler: s.uiHandler(), Hidden: true},
+			// An address without a route is not a page: a script with a
+			// typo must not be told 200.
+			{Path: "/api/", Handler: handleUnknownAddress, Scope: ScopePublic, Hidden: true},
 		},
 	)
 }
@@ -395,14 +399,27 @@ func (s *Server) firstRunRoutes() []route.Route {
 	}
 }
 
-// uiHandler serves the embedded UI, or a page saying it was not built.
-func uiHandler() http.HandlerFunc {
+// embeddedUI is the UI built into the binary, or nil.
+func embeddedUI() fs.FS {
 	staticFS, err := fs.Sub(staticFiles, "ui")
 	if err != nil {
 		logging.Warn("Could not load embedded UI", "error", err)
+		return nil
+	}
+	return staticFS
+}
+
+// uiHandler serves the UI, or a page saying it was not built.
+func (s *Server) uiHandler() http.HandlerFunc {
+	if s.ui == nil {
 		return serveFallbackUIPage
 	}
-	return spaFallbackHandler(staticFS)
+	return spaFallbackHandler(s.ui)
+}
+
+func handleUnknownAddress(w http.ResponseWriter, r *http.Request) {
+	writeError(w, r, apierr.New(apierr.NotFound, "Stem has nothing at this address.",
+		"Check the address for a typo. `/__capabilities` lists every address."))
 }
 
 // updateRoutes is the in-place update (ADR-0012): the mode, a check now, the

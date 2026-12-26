@@ -152,6 +152,7 @@ var staticFiles embed.FS
 
 // Server represents the web server.
 type Server struct {
+	ui              fs.FS        // The pages; nil when they are not built in.
 	handler         http.Handler // every route through the Registrar, inside the global headers (setupRoutes)
 	serving         *httpserver.Serving
 	stats           *Stats
@@ -438,6 +439,7 @@ func newLockedServer(
 	// nothing else (httpserver.Listen).
 
 	s := &Server{
+		ui:            embeddedUI(),
 		publicOrigin:  publicOrigin,
 		passkeyGrants: recovery.NewGrants(),
 		probeTimeout:  probeTimeout,
