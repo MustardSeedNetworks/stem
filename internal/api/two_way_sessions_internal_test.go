@@ -8,6 +8,7 @@ import (
 	"math"
 	"net"
 	"net/netip"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -240,6 +241,95 @@ func TestATwoWaySessionIsRefusedAboveTheLink(t *testing.T) {
 func untilTold(ctx context.Context, _ *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error) {
 	<-ctx.Done()
 	return nil, dataplane.ErrCancelled
+}
+
+// The trial has ended, whatever is left of it: nothing is stopped and its counts hold.
+func TestATrialThatCannotBeTidiedUpStillCounts(t *testing.T) {
+	r := newTwoWayReflector(&standInFarEnd{
+		run: func(context.Context, *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error) {
+			return &dataplane.TwoWayOutcome{Sent: 9, Seconds: 1, Received: 7}, nil
+		},
+		closes: func() error { return errors.New("the port is still held") },
+	})
+	counts, err := countedTrial(t, r.open(t), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1})
+	if err != nil || counts.Sent != 9 || counts.Received != 7 {
+		t.Errorf("counts %+v, %v", counts, err)
+	}
+	if r.halted.Load() || r.ready(refsession.TestTwoWay) != nil {
+		t.Error("the reflector was stopped, or refuses the next session, after a trial that had ended")
+	}
+}
+
+// The same after the end of the session, when the trial heeds it.
+func TestATrialThatEndsWithItsSessionStopsNothing(t *testing.T) {
+	closed := make(chan struct{})
+	r := newTwoWayReflector(&standInFarEnd{
+		run: func(context.Context, *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error) {
+			<-closed
+			time.Sleep(100 * time.Millisecond) // The word of Close comes first.
+			return nil, dataplane.ErrCancelled
+		},
+		closes: sync.OnceValue(func() error {
+			defer close(closed)
+			return errors.New("the port is still held")
+		}),
+	})
+	open := r.serve(t)
+	client, err := open(twoWayOf(900))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+		t.Fatal(err)
+	}
+	_ = client.Close()
+	if !opensNow(t, open, twoWayOf(900)) || r.halted.Load() {
+		t.Error("the reflector was stopped, or refuses the next session, after a trial that had ended")
+	}
+}
+
+// A driver that does not answer must not hold up the count, nor the end of the session.
+func TestALinkThatDoesNotAnswerEndsTheTrial(t *testing.T) {
+	far := &standInFarEnd{run: untilTold}
+	r := newTwoWayReflector(far)
+	hang := make(chan struct{})
+	defer close(hang)
+	var hangs atomic.Bool
+	r.link = func(*refsession.Session) (string, linkspeed.Speed) {
+		if hangs.Load() {
+			<-hang
+		}
+		return "eth1", linkspeed.Speed{Mbps: 1000}
+	}
+	client := r.open(t)
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 900}); err != nil {
+		t.Fatal(err)
+	}
+	hangs.Store(true)
+	time.Sleep(twoWayLinkEvery + 200*time.Millisecond)
+	far.sent.Store(1 << 40) // Far above the rate: whoever counts it ends the session.
+	select {
+	case <-client.Done():
+	case <-time.After(time.Second):
+	}
+	if client.Why() != refsession.ReasonExceeded {
+		t.Errorf("the session ended for %q, want %q: the count waits for the driver",
+			client.Why(), refsession.ReasonExceeded)
+	}
+
+	hangs.Store(false)
+	far.sent.Store(0)
+	if client = r.open(t); client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}) != nil {
+		t.Fatal("no second trial")
+	}
+	hangs.Store(true)
+	select {
+	case <-client.Done():
+	case <-time.After(5 * time.Second):
+	}
+	if client.Why() != refsession.ReasonLinkUnknown {
+		t.Errorf("the session ended for %q, want %q", client.Why(), refsession.ReasonLinkUnknown)
+	}
 }
 
 func TestATrialEndsWhenItsLinkBecomesTooSlow(t *testing.T) {

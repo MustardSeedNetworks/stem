@@ -19,6 +19,8 @@ const (
 	twoWayLookEvery = 50 * time.Millisecond
 	// twoWayLinkEvery is how often a trial's link is looked at again.
 	twoWayLinkEvery = time.Second
+	// twoWayLinkWithin is how long a driver may take to say how fast its link is.
+	twoWayLinkWithin = 2 * time.Second
 	// twoWayOvertime is how much longer than planned a trial may take.
 	twoWayOvertime = time.Second
 
@@ -62,9 +64,29 @@ func (w *twoWaySessions) ready(test refsession.Test) *refsession.RefusedError {
 	return nil
 }
 
+// linkNow is link, or nothing known when the driver does not answer: the end of a session
+// must not wait for it.
+func (w *twoWaySessions) linkNow(session *refsession.Session) (string, linkspeed.Speed) {
+	type answer struct {
+		iface string
+		speed linkspeed.Speed
+	}
+	answers := make(chan answer, 1)
+	go func() {
+		iface, speed := w.link(session)
+		answers <- answer{iface, speed}
+	}()
+	select {
+	case a := <-answers:
+		return a.iface, a.speed
+	case <-time.After(twoWayLinkWithin):
+		return "", linkspeed.Speed{}
+	}
+}
+
 // fits refuses a session at more than this end's link carries.
 func (w *twoWaySessions) fits(session *refsession.Session) *refsession.RefusedError {
-	_, speed := w.link(session)
+	_, speed := w.linkNow(session)
 	asked := session.Request.TwoWay
 	return twoWayLoad{asked.FrameSize, asked.UpMbps, session.Request.RateMbps}.fits(speed)
 }
@@ -112,7 +134,7 @@ func (w *twoWaySessions) run(
 ) refsession.TrialCounts {
 	frameSize := session.Request.TwoWay.FrameSize
 	load := twoWayLoad{frameSize, trial.UpMbps, trial.DownMbps}
-	iface, speed := w.link(session)
+	iface, speed := w.linkNow(session)
 	size, ok := safeIntToUint16(frameSize)
 	if !ok || load.fits(speed) != nil {
 		return refsession.TrialCounts{Failure: refsession.TrialLink}
@@ -203,31 +225,40 @@ func (t *twoWayRun) run(ctx context.Context, listening func()) (*dataplane.TwoWa
 	// This has a goroutine of its own, which the trial cannot hold up.
 	closed := make(chan error, 1)
 	stop := context.AfterFunc(ctx, func() { closed <- t.far.Close() })
+	go t.watchLink(ctx)
 	listening()
-	look, link := time.NewTicker(twoWayLookEvery), time.NewTicker(twoWayLinkEvery)
+	look := time.NewTicker(twoWayLookEvery)
 	defer look.Stop()
-	defer link.Stop()
 	for {
 		select {
 		case <-look.C:
 			t.count()
-		case <-link.C:
-			t.checkLink()
 		case result := <-ran:
 			t.count()
 			if stop() {
-				return result.outcome, errors.Join(result.err, t.far.Close())
+				t.closed(t.far.Close())
+			} else {
+				t.closed(<-closed)
 			}
-			return result.outcome, errors.Join(result.err, <-closed)
+			return result.outcome, result.err
 		case err := <-closed:
 			t.count()
-			if err != nil {
+			if errors.Is(err, dataplane.ErrStillRuns) {
 				t.leaveBehind(err, returned)
 				return nil, err
 			}
+			t.closed(err)
 			result := <-ran
 			return result.outcome, result.err
 		}
+	}
+}
+
+// closed notes what could not be let go after a trial that has ended. Its counts still hold.
+func (t *twoWayRun) closed(err error) {
+	if err != nil {
+		logging.Warn("What a two-way test held could not be let go", "event", "reflector.session.failed",
+			"client_ip", t.session.Peer.String(), "error", err)
 	}
 }
 
@@ -245,15 +276,26 @@ func (t *twoWayRun) count() {
 	}
 }
 
-// checkLink ends the session when its link has become too slow for the trial.
-func (t *twoWayRun) checkLink() {
-	iface, speed := t.link(t.session)
-	refused := t.load.fits(speed)
-	if iface != t.iface {
-		refused = &refsession.RefusedError{Reason: refsession.ReasonLinkUnknown}
-	}
-	if refused != nil {
-		t.session.End(refused.Reason)
+// watchLink ends the session when its link has become too slow for the trial. It has a
+// goroutine of its own: the count of the bytes must not wait for the driver.
+func (t *twoWayRun) watchLink(ctx context.Context) {
+	ticker := time.NewTicker(twoWayLinkEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		iface, speed := t.linkNow(t.session)
+		refused := t.load.fits(speed)
+		if iface != t.iface {
+			refused = &refsession.RefusedError{Reason: refsession.ReasonLinkUnknown}
+		}
+		if ctx.Err() == nil && refused != nil {
+			t.session.End(refused.Reason)
+			return
+		}
 	}
 }
 
