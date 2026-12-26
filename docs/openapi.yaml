@@ -179,6 +179,23 @@ components:
             required:
                 - supported
             type: object
+        Course:
+            properties:
+                asked:
+                    $ref: '#/components/schemas/Rate'
+                held:
+                    $ref: '#/components/schemas/Rate'
+                loss:
+                    $ref: '#/components/schemas/Mark'
+                maxLossPct:
+                    type: number
+                nothing:
+                    type: boolean
+            required:
+                - maxLossPct
+                - asked
+                - loss
+            type: object
         Criteria:
             additionalProperties:
                 type: number
@@ -598,6 +615,7 @@ components:
                         - $ref: '#/components/schemas/TrafficGenResult'
                         - $ref: '#/components/schemas/ProbeResult'
                         - $ref: '#/components/schemas/Result'
+                        - $ref: '#/components/schemas/RatePair'
                 dscp:
                     $ref: '#/components/schemas/DSCPResult'
                 frameSize:
@@ -1611,6 +1629,69 @@ components:
                     minimum: 0
                     type: integer
             type: object
+        Rate:
+            properties:
+                deliveredMbps:
+                    type: number
+                duplicates:
+                    type: integer
+                foreign:
+                    type: integer
+                lossPct:
+                    type: number
+                lost:
+                    type: integer
+                mbps:
+                    type: number
+                notSent:
+                    type: integer
+                received:
+                    type: integer
+                receiverDropped:
+                    oneOf:
+                        - type: integer
+                        - type: "null"
+                sent:
+                    type: integer
+                sentMbps:
+                    type: number
+            required:
+                - mbps
+                - sentMbps
+                - deliveredMbps
+                - sent
+                - notSent
+                - received
+                - lost
+                - lossPct
+                - receiverDropped
+                - duplicates
+                - foreign
+            type: object
+        RatePair:
+            properties:
+                down:
+                    $ref: '#/components/schemas/Course'
+                frameSize:
+                    type: integer
+                notFound:
+                    $ref: '#/components/schemas/Why'
+                seconds:
+                    type: integer
+                sharedCapacity:
+                    type: boolean
+                trials:
+                    type: integer
+                up:
+                    $ref: '#/components/schemas/Course'
+            required:
+                - frameSize
+                - seconds
+                - up
+                - down
+                - sharedCapacity
+                - trials
+            type: object
         ReadinessCheck:
             properties:
                 error:
@@ -2460,6 +2541,7 @@ components:
                         - $ref: '#/components/schemas/TrafficGenResult'
                         - $ref: '#/components/schemas/ProbeResult'
                         - $ref: '#/components/schemas/Result'
+                        - $ref: '#/components/schemas/RatePair'
                         - items:
                             $ref: '#/components/schemas/FrameSizeResult'
                           type: array

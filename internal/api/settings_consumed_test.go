@@ -351,14 +351,15 @@ func givenToTheDataplane(t *testing.T, step api.TestStepRequest) []any {
 
 	var given []any
 	for _, cfg := range configs {
-		dataplane := &scriptedDataplane{measurement: measurement}
+		farEnd := new(scriptedFarEnd)
+		dataplane := &scriptedDataplane{measurement: measurement, farEnd: farEnd}
 		executor, execErr := dataplane.executor(services.GetModuleForTest(step.TestType).Name())
 		if execErr != nil {
 			t.Fatal(execErr)
 		}
 		cfg.Params[certify.ParamPairedSession] = refsession.FrameKey{1} // the daemon opens the session
 		cfg.Params[certify.ParamPairedStreams] = noStreams{}
-		cfg.Params[certify.ParamPairedFarEnd] = twoway.Reflector(dataplane)
+		cfg.Params[certify.ParamPairedFarEnd] = twoway.Reflector(farEnd)
 		if _, execErr = executor.Execute(step.TestType, cfg); execErr != nil {
 			t.Fatalf("%s: %v", step.TestType, execErr)
 		}

@@ -18,7 +18,7 @@ func twoWaySettings() []setting {
 }
 
 func showTwoWay(p *page, rows []row) error {
-	m, err := single[*twoway.Result](rows)
+	m, err := single[*twoway.RatePair](rows)
 	if err != nil {
 		return err
 	}

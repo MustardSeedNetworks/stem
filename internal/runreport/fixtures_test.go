@@ -65,7 +65,7 @@ func twoWayCriteria() modtypes.Criteria {
 
 // twoWayResult is what Stem finds on a path that carries up and 20 Mbps down, when both ends
 // count as alter says.
-func twoWayResult(up float64, alter func(*twoway.Trial)) *twoway.Result {
+func twoWayResult(up float64, alter func(*twoway.Trial)) *twoway.RatePair {
 	test := twoway.Test{
 		Asked:     [2]twoway.Asked{{Mbps: 100, LossPct: 0.1}, {Mbps: 20}},
 		FrameSize: 1518, Seconds: 60,

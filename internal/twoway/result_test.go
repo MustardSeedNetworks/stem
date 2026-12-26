@@ -14,7 +14,7 @@ import (
 )
 
 // result is what a test of 100 Mbps each way over p is kept as.
-func (p *path) result(t *testing.T) *twoway.Result {
+func (p *path) result(t *testing.T) *twoway.RatePair {
 	t.Helper()
 	test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: seconds}
 	return p.test(t, test.Asked).Result(test)
@@ -161,7 +161,7 @@ func TestADoubtAtTheRatesEnteredHasNoVerdict(t *testing.T) {
 		r.Down.Loss != modtypes.Unjudged(modtypes.ComputerBehind) || r.Up.Loss.State != modtypes.Met {
 		t.Errorf("%+v of %+v, want no verdict, though up held", got, r)
 	}
-	got := (&twoway.Result{}).Judge()
+	got := (&twoway.RatePair{}).Judge()
 	if got.Verdict == modtypes.VerdictPass || got.Verdict == modtypes.VerdictFail {
 		t.Errorf("a result with nothing in it is judged %+v", got)
 	}

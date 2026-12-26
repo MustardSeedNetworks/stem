@@ -71,13 +71,13 @@ func PairPeerForTest(t testing.TB, s *Server, address string) {
 	}
 }
 
-// FarEndForTest has every session with a reflector send as farEnd says.
-func (s *Server) FarEndForTest(farEnd func() twoway.Reflector) {
+// FarEndForTest has farEnd run the trials of every session with a reflector.
+func (s *Server) FarEndForTest(farEnd twoway.Reflector) {
 	s.reflectorSession = func(context.Context, runDevice, string, *modtypes.TestConfig) (pairedSession, error) {
 		return struct {
 			grantedSession
 			twoway.Reflector
-		}{Reflector: farEnd()}, nil
+		}{Reflector: farEnd}, nil
 	}
 }
 

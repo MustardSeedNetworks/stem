@@ -89,7 +89,7 @@ func TestATwoWayTestFindsARateForEachDirection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, ok := res.Data.(*twoway.Result)
+	found, ok := res.Data.(*twoway.RatePair)
 	if !ok || found.Up.Held == nil || math.Abs(found.Up.Held.Mbps-20) > 0.2 || found.Down.Held.Mbps != 100 {
 		t.Fatalf("%+v, want 20 up and 100 down", res.Data)
 	}
