@@ -159,6 +159,9 @@
         "attempts": {
           "type": "integer"
         },
+        "probes": {
+          "type": "integer"
+        },
         "runId": {
           "type": "string"
         },

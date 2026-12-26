@@ -90,8 +90,11 @@ type DeviceResult struct {
 	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
 	// FailedTest is the test that gave the cause, absent when none was started.
 	FailedTest string `json:"failedTest,omitempty"`
-	// Attempts counts the probes.
+	// Attempts counts how often it was the device's turn, with or without a probe.
 	Attempts int `json:"attempts"`
+	// Probes counts the probes that ended and sent frames, absent for none: a paired device
+	// that does not prove its identity is sent nothing.
+	Probes int `json:"probes,omitempty"`
 	// RunID names the stored run, which may have been deleted since.
 	RunID     string    `json:"runId,omitempty"`
 	StartedAt time.Time `json:"startedAt,omitzero"`
@@ -258,7 +261,7 @@ func (c *Campaign) checkScheduled() error {
 		return fmt.Errorf("%w: it is scheduled without devices or a start time, or has started", errContradiction)
 	}
 	for _, d := range c.Devices {
-		if d.State != Waiting || d.Verdict != "" || d.Attempts != 0 || d.RunID != "" {
+		if d.State != Waiting || d.Verdict != "" || d.Attempts != 0 || d.Probes != 0 || d.RunID != "" {
 			return fmt.Errorf("%w: it is scheduled and has a device in state %s", errContradiction, d.State)
 		}
 	}

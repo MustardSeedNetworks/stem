@@ -59,15 +59,15 @@ func deviceIn(state campaign.State, name string) campaign.DeviceResult {
 	}
 	switch state {
 	case campaign.Tested:
-		d.Verdict, d.RunID, d.Attempts, d.StartedAt, d.EndedAt = modtypes.VerdictPass, "run-1", 1, at(1), at(5)
+		d.Verdict, d.RunID, d.Probes, d.StartedAt, d.EndedAt = modtypes.VerdictPass, "run-1", 1, at(1), at(5)
 	case campaign.NoAnswer:
-		d.Verdict, d.Reason, d.Attempts, d.StartedAt, d.EndedAt = modtypes.VerdictError,
-			"Nothing answered at the peer's address on the local network.", 2, at(6), at(29)
+		d.Verdict, d.Reason, d.Probes, d.StartedAt, d.EndedAt = modtypes.VerdictError,
+			"The peer returned no frames.", 2, at(6), at(29)
 	case campaign.Failed:
-		d.Verdict, d.Reason, d.Attempts, d.StartedAt, d.EndedAt = modtypes.VerdictError,
+		d.Verdict, d.Reason, d.Probes, d.StartedAt, d.EndedAt = modtypes.VerdictError,
 			"The y1564 test needs a Pro license, and this install does not have one.", 1, at(6), at(7)
 	case campaign.Testing:
-		d.Attempts, d.StartedAt = 1, at(8)
+		d.Probes, d.StartedAt = 1, at(8)
 	case campaign.Waiting, campaign.Probing, campaign.Stopped, campaign.NotRun:
 	}
 	return d

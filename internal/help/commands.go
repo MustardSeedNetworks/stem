@@ -127,7 +127,8 @@ func TestCommand() CommandHelp {
 	  0  every test passed its acceptance criteria
 	  1  a test failed, was cancelled or did not measure
 	  2  the run finished without a verdict: a test in it has no acceptance
-	     criteria`,
+	     criteria, or could not be judged, for example because this computer
+	     was too slow. The last lines give the reason for each test`,
 		Usage:    "stem test -i <interface> --peer <reflector> -t <test_type> [flags]",
 		Flags:    testCommandFlags(),
 		Examples: testCommandExamples(),

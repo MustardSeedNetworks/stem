@@ -318,6 +318,8 @@ components:
                     type: string
                 port:
                     type: integer
+                probes:
+                    type: integer
                 reason:
                     type: string
                 runId:

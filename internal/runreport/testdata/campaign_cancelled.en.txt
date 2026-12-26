@@ -85,7 +85,6 @@ Ended: 2026-12-22 22:30:00 UTC-07:00
 [inconclusive] NOT RUN | The campaign was cancelled.
 Name: Tromsø
 Address and UDP port: 192.0.2.20:3842
-Probes before the test: 0
 
 ## What these tests do not show
 Y.1564 service configuration: Not a color-aware test, or a test of burst sizes. ITU-T Y.1564 clause 8.2.2.3 calls the usefulness of a round-trip FDV questionable, and leaves EIR measured on a round trip for further study: here a frame may be policed in both directions.
@@ -97,7 +96,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the campaign record
 Key fingerprint (SHA-256): AA:BB:CC
-Campaign record (SHA-256): f9d1f0a51de903b3552258de2ef903051d8fd3fcd0bcbebba070b7b643a0f2f6
+Campaign record (SHA-256): 54b5e96d2df761f5448e19b36176a9348a2c450b30a81026e64f9c891cea398c
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

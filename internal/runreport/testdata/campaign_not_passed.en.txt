@@ -75,7 +75,7 @@ Rates are information rates: frame bits, without preamble or gap.
 A percentile, and a figure made from one, is never too low and is too high by 0.78 % at most.
 
 ## Device 2
-[fail] NO ANSWER | Nothing answered at the peer's address on the local network.
+[fail] NO ANSWER | The peer returned no frames.
 Name: Bergen
 Address and UDP port: 192.0.2.20:3842
 Probes before the test: 2
@@ -125,7 +125,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the campaign record
 Key fingerprint (SHA-256): AA:BB:CC
-Campaign record (SHA-256): 7691e3dff22b0ba50334473907da906af422e046a83d4b803b8cd928f4e666f7
+Campaign record (SHA-256): cac0d6f17aa3db88eb472b054ffa2f3b0ffef563523991aa7985a8e0c5f11ef2
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

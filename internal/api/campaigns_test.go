@@ -209,6 +209,22 @@ func outcomes(c campaign.Campaign) string {
 	return strings.Join(all, ", ")
 }
 
+// assertProbes checks that each device's record has the probes that were sent to it.
+func (b *campaignBench) assertProbes(t *testing.T, c campaign.Campaign) {
+	t.Helper()
+	for _, d := range c.Devices {
+		sent := 0
+		for _, what := range b.lab.order() {
+			if what == "probe "+d.Address {
+				sent++
+			}
+		}
+		if d.Probes != sent {
+			t.Errorf("%s has %d probes on record, and %d were sent", d.Name, d.Probes, sent)
+		}
+	}
+}
+
 func assertCampaign(
 	t *testing.T,
 	c campaign.Campaign,
@@ -272,6 +288,7 @@ func TestADeviceThatDoesNotAnswerIsAskedOnceMoreAtTheEnd(t *testing.T) {
 	}; !slices.Equal(b.lab.order(), want) {
 		t.Errorf("sent %v, want %v", b.lab.order(), want)
 	}
+	b.assertProbes(t, c)
 	if d := c.Devices[1]; d.RunID != "" || !strings.Contains(d.Reason, "returned no frames") {
 		t.Errorf("the silent device = %+v, want why and no run", d)
 	}

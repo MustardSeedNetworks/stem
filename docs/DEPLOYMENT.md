@@ -1073,9 +1073,11 @@ esac
 
 `stem test` returns `0` only when every test in the run passed its acceptance
 criteria. `1` is a run that failed, was cancelled or did not measure. `2` is a
-run that finished without a verdict, because a test in it has no acceptance
+run that finished without a verdict. Either a test in it has no acceptance
 criteria (RFC 2544 latency and frame loss, the UDP probe, custom
-streams, and the RFC 2889 tests other than forwarding).
+streams, and the RFC 2889 tests other than forwarding), or a test could not be
+judged, for example because this computer was too slow. The last lines on the
+error output give the reason for each test.
 
 A backup holds credentials, the TLS private key and the secret of every
 reflector this Stem is paired with. Whoever has it can use those reflectors until

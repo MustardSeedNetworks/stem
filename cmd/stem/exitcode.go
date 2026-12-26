@@ -12,7 +12,7 @@ import (
 // has its own meaning for 1 and 2, the same as niac's: 1 is "not running" and
 // 2 is "could not tell", so a script can tell a stopped daemon from a check
 // that failed. `stem test` uses 2 the same way: the run finished and could not
-// say whether it passed, because a test in it has no acceptance criteria.
+// say whether it passed.
 const (
 	exitOK = 0
 

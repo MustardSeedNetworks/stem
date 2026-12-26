@@ -32,7 +32,6 @@ Los dispositivos se probaron uno tras otro, con el mismo plan de pruebas. Al que
 [inconclusive] NO EJECUTADO | Stem no estaba en ejecución a la hora de inicio, o el equipo estaba en suspensión o se cambió su reloj.
 Nombre: Oslo
 Dirección y puerto UDP: 192.0.2.20:3842
-Sondeos antes de la prueba: 0
 
 ## Lo que estas pruebas no demuestran
 

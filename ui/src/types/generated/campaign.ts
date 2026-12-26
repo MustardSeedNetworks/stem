@@ -53,6 +53,7 @@ export interface DeviceResult {
   verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
   failedTest?: string;
   attempts: number;
+  probes?: number;
   runId?: string;
   startedAt?: string;
   endedAt?: string;
