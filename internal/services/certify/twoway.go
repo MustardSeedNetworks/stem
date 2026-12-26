@@ -5,6 +5,7 @@ package certify
 import (
 	"cmp"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
@@ -99,7 +100,8 @@ func (e *Executor) runTwoWay(cfg *modtypes.TestConfig) (modtypes.Judged, error) 
 func (e *Executor) noteFrames(farEnd twoway.Reflector) func() {
 	const lookEvery = 50 * time.Millisecond
 	done := make(chan struct{})
-	go func() {
+	var watch sync.WaitGroup
+	watch.Go(func() {
 		look := time.NewTicker(lookEvery)
 		defer look.Stop()
 		var before uint64
@@ -114,6 +116,9 @@ func (e *Executor) noteFrames(farEnd twoway.Reflector) func() {
 				}
 			}
 		}
-	}()
-	return func() { close(done) }
+	})
+	return func() {
+		close(done)
+		watch.Wait() // No look at a trial that is over
+	}
 }
