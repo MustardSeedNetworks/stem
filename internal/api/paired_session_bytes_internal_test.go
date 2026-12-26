@@ -32,13 +32,17 @@ func TestAReflectorThatSendsTooMuchEndsTheSession(t *testing.T) {
 		}
 		opened := func(t *testing.T, request refsession.Request) *refsession.Client {
 			t.Helper()
-			code := pairedSending(t, &broadcastReflector{stopped: true}, 1000,
+			code := pairedSending(
+				t,
+				&broadcastReflector{stopped: true},
+				1000,
 				func(ctx context.Context, s *refsession.Session, _ net.Conn) { sends(ctx, s) },
 				func(ctx context.Context, s *refsession.Session, _ refsession.Trial, listening func()) refsession.TrialCounts {
 					listening()
 					sends(ctx, s)
 					return refsession.TrialCounts{}
-				})
+				},
+			)
 			request.Duration, request.RateMbps = time.Minute, 8
 			client, err := refsession.Open(t.Context(), code, request)
 			if err != nil {
