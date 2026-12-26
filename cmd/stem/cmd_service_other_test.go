@@ -24,3 +24,9 @@ func TestServiceCmdRefusesOffWindows(t *testing.T) {
 		})
 	}
 }
+
+// privateDir is an empty directory that nobody but this account can change.
+func privateDir(t *testing.T) string {
+	t.Helper()
+	return t.TempDir()
+}

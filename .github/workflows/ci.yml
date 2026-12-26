@@ -210,8 +210,8 @@ jobs:
   # One caller. The Linux job is the product gate: dataplane build, the drift
   # and policy scripts, golangci-lint, tests, and the coverage floor. macOS
   # builds and vets the tree and race-tests the install-ca command. Windows
-  # builds with CGO_ENABLED=0 and tests the two packages that have Windows
-  # files. Both native jobs stay off pull_request (skip-native-on-pull-request
+  # builds with CGO_ENABLED=0 and tests the packages that depend on Windows.
+  # Both native jobs stay off pull_request (skip-native-on-pull-request
   # defaults true): macOS runners are 10x the minutes, and the merge queue
   # still runs them because changes forces every filter true there.
   #
@@ -251,7 +251,8 @@ jobs:
           go test ./internal/report ./internal/runreport
           go test ./internal/updatepolicy
           go test ./internal/support -run 'TestARestoredSecret' -v
-        go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd|TestStemService' -v
+        go test ./cmd/stem -v
+        go test ./internal/api -run '^TestSetupTokenNeverServed$' -v
       pre-command: |
         go mod download
         go mod verify
@@ -1229,13 +1230,13 @@ jobs:
           name: backend-ui-dist
           path: internal/api/ui/
 
-      # The Windows-only Go tests (service handler, path and directory checks)
-      # have no other job that runs them on a pull request.
-      - name: Run the Windows service tests
+      # The command's tests. No other job runs them on Windows for a pull request
+      # that changes no *_windows.go file.
+      - name: Run the command tests
         shell: pwsh
         run: |
-          go test ./cmd/stem -run 'TestWindowsService|TestServiceCmd|TestStemService' -v
-          if ($LASTEXITCODE -ne 0) { throw "windows service tests failed" }
+          go test ./cmd/stem -v
+          if ($LASTEXITCODE -ne 0) { throw "command tests failed" }
 
       # Same ldflags contract as the Makefile (Version, Commit, BuildTime,
       # UIBuildHash) and the same UI hash: md5 of the sorted "<md5>  <path>"

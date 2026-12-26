@@ -59,6 +59,23 @@ func requireElevated(t *testing.T) {
 	}
 }
 
+// privateDir is an empty directory that only administrators and SYSTEM can
+// change. The temp directory is the test account's own, and Stem refuses a
+// certificate or an approvals file from there.
+func privateDir(t *testing.T) string {
+	t.Helper()
+	requireElevated(t)
+	if err := securedir.OwnFilesAsAdministrators(); err != nil { // as main does
+		t.Fatal(err)
+	}
+	dir := filepath.Join(os.Getenv("ProgramData"), "stem-test-"+filepath.Base(t.TempDir()))
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	if err := securedir.Ensure(dir, dataDirOptions()); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func TestWindowsServiceEnsureDataDirCreatesAPrivateDirectory(t *testing.T) {
 	requireElevated(t)
 	// Under ProgramData, whose parent ACL a SYSTEM service trusts; the temp

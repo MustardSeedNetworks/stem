@@ -198,17 +198,21 @@ func TestSetupTokenNeverServed(t *testing.T) {
 	s := newFirstRunServer(t)
 
 	// The setup code's directory is canonicalised, so compare against the
-	// resolved data directory (macOS's /var is a link to /private/var).
-	resolved, err := filepath.EvalSymlinks(dataDir)
-	if err != nil {
-		t.Fatal(err)
+	// resolved data directory (macOS's /var is a link to /private/var). Not on
+	// Windows, where resolving also spells out short names such as RUNNER~1.
+	resolved := dataDir
+	if runtime.GOOS != "windows" {
+		var err error
+		if resolved, err = filepath.EvalSymlinks(dataDir); err != nil {
+			t.Fatal(err)
+		}
 	}
 	tokenFile := filepath.Join(resolved, "setup", "setup-code")
 	info, err := os.Stat(tokenFile)
 	if err != nil {
 		t.Fatalf("a fresh install wrote no setup token file: %v", err)
 	}
-	if mode := info.Mode().Perm(); mode != 0o600 {
+	if mode := info.Mode().Perm(); mode != 0o600 && runtime.GOOS != "windows" {
 		t.Errorf("setup token file mode = %o, want 600", mode)
 	}
 	token := readSetupToken(t, s)
