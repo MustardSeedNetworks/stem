@@ -42,7 +42,9 @@ func TestFollowServiceEveryCommandIsDecided(t *testing.T) {
 }
 
 func TestFollowService(t *testing.T) {
-	const moved, movedCerts, own, packaged = "/moved", "/keys", "/own", ""
+	const packaged = ""
+	root := t.TempDir()
+	moved, movedCerts, own := filepath.Join(root, "moved"), filepath.Join(root, "keys"), filepath.Join(root, "own")
 	for name, tt := range map[string]struct {
 		command         string
 		data, certs     string
