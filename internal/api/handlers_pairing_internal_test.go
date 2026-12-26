@@ -549,7 +549,8 @@ func TestACheckOfAReflectorThatIsStopped(t *testing.T) {
 	}
 	code.Address = s.sessionAddr
 	got, err := refsession.CheckFrom(t.Context(), &net.Dialer{}, code)
-	if want := (refsession.State{MaxMbps: 50, Address: "127.0.0.1"}); err != nil || got != want {
+	canSend, _ := s.dataplaneAvailability()
+	if want := (refsession.State{MaxMbps: 50, Address: "127.0.0.1", SendsToo: canSend}); err != nil || got != want {
 		t.Errorf("CheckFrom = %+v, %v, want %+v", got, err, want)
 	}
 }
