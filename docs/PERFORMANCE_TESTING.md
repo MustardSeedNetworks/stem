@@ -306,7 +306,7 @@ Defaults that matter, all visible in the run banner before traffic starts:
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--peer` | none (required) | reflector host name or IPv4 address |
-| `--peer-port` | 3842 | reflector UDP port |
+| `--peer-port` | 3842 | reflector UDP port; the test sends from port 12345, or from a free one if that is taken |
 | `--duration` / `-d` | 60 | seconds per trial |
 | `--frame-sizes` | `64,128,256,512,1024,1280,1518` | RFC 2544's frame-size ladder; Y.1564 uses its own default size unless you pass this (minimum 70 bytes) |
 | `--imix` | `none` | a mixed-size stream measured after the sizes: `simple` or `SIZE:WEIGHT,...`; Y.1564 runs only the EMIX unless you pass `--frame-sizes` |
