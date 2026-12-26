@@ -73,17 +73,13 @@ func TestWindowsService_AUserSetsUpTheirOwnDirectory(t *testing.T) {
 		if _, err := os.ReadDir(filepath.Join(programData, "stem")); err == nil {
 			t.Fatal("the user can read the service's directory, so this proves nothing")
 		}
-		// The folder for the tests' files can be below one for administrators only.
+		// The usual folder for temporary files can be below one for administrators only.
 		cache, err := os.UserCacheDir()
 		if err != nil {
 			t.Fatal(err)
 		}
-		parent, err := os.MkdirTemp(cache, "stem-test-")
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = os.RemoveAll(parent) })
-		own := filepath.Join(parent, "own")
+		t.Setenv("TMP", cache)
+		own := filepath.Join(t.TempDir(), "own")
 		t.Setenv("ProgramData", programData)
 		t.Setenv("STEM_DATA_DIR", own)
 		var stdout, stderr bytes.Buffer
