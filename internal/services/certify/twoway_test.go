@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -30,6 +31,9 @@ type twoWayPath struct {
 	cancelled  chan struct{}
 	untilStop  bool
 	unanswered bool
+
+	// arrived is the frames of the running trial, and signs how often the session heard of them.
+	arrived, signs atomic.Uint64
 }
 
 const twoWayFrame = 1000
@@ -41,6 +45,9 @@ func framesOf(mbps float64, seconds float64) uint64 {
 func (p *twoWayPath) Configure(cfg *dataplane.Config) error { p.config = *cfg; return nil }
 func (p *twoWayPath) MarksSeen() modtypes.MarksSeen         { return modtypes.MarksSeen{} }
 func (p *twoWayPath) Cancel()                               { close(p.cancelled) }
+
+func (p *twoWayPath) TwoWayFramesHeard() uint64 { return p.arrived.Load() }
+func (p *twoWayPath) Heard()                    { p.signs.Add(1) }
 
 func (p *twoWayPath) StartTrial(ctx context.Context, trial refsession.Trial) error {
 	p.trial, p.trials = trial, p.trials+1
@@ -117,6 +124,38 @@ func TestAStopEndsARunningTwoWayTrialAtOnce(t *testing.T) {
 		exec.Cancel()
 		if err := <-ended; !errors.Is(err, dataplane.ErrCancelled) || time.Since(began) > 0 || p.trials != 1 {
 			t.Errorf("%v after %v and %d trials, want it cancelled at once", err, time.Since(began), p.trials)
+		}
+	})
+}
+
+// A full link can hold up the messages of a reflector whose frames arrive.
+func TestTheFramesOfATwoWayTrialAreASignOfTheReflector(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &twoWayPath{untilStop: true, sending: make(chan struct{}), cancelled: make(chan struct{})}
+		exec := certify.NewExecutorWithDataplane(p)
+		ended := make(chan struct{})
+		go func() {
+			_, _ = exec.Execute(certify.TestTwoWay, p.asked(100, 100))
+			close(ended)
+		}()
+		<-p.sending
+		time.Sleep(time.Second)
+		if signs := p.signs.Load(); signs != 0 {
+			t.Errorf("%d signs without a frame", signs)
+		}
+		for range 5 {
+			p.arrived.Add(100)
+			time.Sleep(time.Second)
+		}
+		if signs := p.signs.Load(); signs != 5 {
+			t.Errorf("%d signs, want one each time that frames arrived", signs)
+		}
+		exec.Cancel()
+		<-ended
+		p.arrived.Add(100)
+		time.Sleep(time.Second)
+		if signs := p.signs.Load(); signs != 5 {
+			t.Errorf("%d signs, want none after the trial", signs)
 		}
 	})
 }

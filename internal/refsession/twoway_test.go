@@ -5,9 +5,11 @@ package refsession_test
 import (
 	"context"
 	"errors"
+	"io"
 	"math"
 	"net"
 	"net/netip"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -416,6 +418,89 @@ func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
 			r.endedFor(t, refsession.ReasonQuiet)
 			if took := time.Since(began); took < tc.lasts-200*time.Millisecond || took > tc.lasts+time.Second {
 				t.Errorf("it ended after %v, want %v", took, tc.lasts)
+			}
+		})
+	}
+}
+
+// silenced is an address that leads to the one given until silence is set. From then on nothing
+// comes back from there, while everything still arrives.
+func silenced(t *testing.T, address string, silence *atomic.Bool) string {
+	t.Helper()
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	carry := func(near net.Conn) {
+		defer func() { _ = near.Close() }()
+		far, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
+		if dialErr != nil {
+			return
+		}
+		go func() {
+			_, _ = io.Copy(far, near)
+			_ = far.Close()
+		}()
+		buffer := make([]byte, 4096)
+		for {
+			n, readErr := far.Read(buffer)
+			if readErr != nil {
+				return
+			}
+			if !silence.Load() {
+				_, _ = near.Write(buffer[:n])
+			}
+		}
+	}
+	go func() {
+		for {
+			near, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			go carry(near)
+		}
+	}()
+	return ln.Addr().String()
+}
+
+// The test master must not go on sending to a reflector that it no longer hears either. When it
+// stops, a reflector that still hears it stops too.
+func TestATestMasterEndsItsTwoWaySessionSoonWithoutASignOfLife(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		frames bool
+		lasts  time.Duration
+	}{
+		"silent":     {false, 3 * time.Second},
+		"its frames": {true, 14 * time.Second}, // Longer than another session may be silent.
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := startFarEnd(t, counting)
+			var silence atomic.Bool
+			code := r.code
+			code.Address = silenced(t, code.Address, &silence)
+			client := open(t, code, twoWayRequest())
+			silence.Store(true)
+			began := time.Now()
+			for tc.frames && time.Since(began) < tc.lasts-3*time.Second {
+				client.Heard()
+				time.Sleep(10 * time.Millisecond)
+			}
+			select {
+			case <-client.Done():
+			case <-time.After(5 * time.Second):
+				t.Fatal("the test master goes on")
+			}
+			if took := time.Since(began); client.Why() != refsession.ReasonQuiet ||
+				took < tc.lasts-200*time.Millisecond || took > tc.lasts+time.Second {
+				t.Errorf("it ended for %q after %v, want %v", client.Why(), took, tc.lasts)
+			}
+			r.endedFor(t, refsession.ReasonDisconnect)
+			if took := time.Since(began); took > tc.lasts+time.Second {
+				t.Errorf("the reflector ended after %v, want it to end with the test master", took)
 			}
 		})
 	}

@@ -38,6 +38,7 @@ type pathCheckRunner interface {
 
 type twoWayRunner interface {
 	RunTwoWayTrial(key [16]byte, trial *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error)
+	TwoWayFramesHeard() uint64
 }
 
 type tsnRunner interface {

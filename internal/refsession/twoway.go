@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -24,8 +25,8 @@ const (
 	// twoWayLate is how long each end waits for the last frames.
 	twoWayLate = 2 * time.Second
 
-	// The reflector sends a stream of its own in such a session, so one that loses its test
-	// master ends much sooner than another: when neither a message nor a frame has come for
+	// Both ends send at a rate that nothing slows down, so an end that loses the other stops much
+	// sooner than in another session: when neither a message nor a frame has come for
 	// twoWayQuiet.
 	twoWayAliveEvery = time.Second
 	twoWayQuiet      = 3 * time.Second
@@ -140,25 +141,34 @@ func (e *TrialError) Error() string {
 // which reads the request as one for no test that it knows.
 var ErrSendsNothing = errors.New("this reflector cannot send a stream of its own; update it")
 
-// Heard notes a sign of life of the test master: a message, or a frame of its trial.
-func (s *Session) Heard() { s.heard.Store(int64(time.Since(s.Started))) }
+// lastSign is when the other end of a two-way session last gave a sign of life.
+type lastSign struct{ at atomic.Pointer[time.Time] }
 
-// endWhenQuiet ends the session once nothing has been heard for limit. A deadline on the
-// connection would not do: a full link can hold its messages up while the frames arrive.
-func (s *Session) endWhenQuiet(limit time.Duration) {
+func (l *lastSign) heard() { l.at.Store(new(time.Now())) }
+
+// whenQuiet calls end once there has been no sign for twoWayQuiet, unless done is closed first.
+// A deadline on the connection would not do: a full link can hold its messages up while the
+// frames arrive.
+func (l *lastSign) whenQuiet(done <-chan struct{}, end func()) {
 	for {
-		left := time.Duration(s.heard.Load()) + limit - time.Since(s.Started)
+		left := time.Until(l.at.Load().Add(twoWayQuiet))
 		if left <= 0 {
-			s.end(ReasonQuiet)
+			end()
 			return
 		}
 		select {
-		case <-s.ended:
+		case <-done:
 			return
 		case <-time.After(left):
 		}
 	}
 }
+
+// Heard notes a sign of life of the test master: a message, or a frame of its trial.
+func (s *Session) Heard() { s.master.heard() }
+
+// Heard notes a sign of life of the reflector: a message, or a frame of its trial.
+func (c *Client) Heard() { c.reflector.heard() }
 
 // FarEnd runs the reflector's half of a trial. It calls listening once the test master's
 // frames can arrive, and then sends to the session's peer and to nobody else, at no more
