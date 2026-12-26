@@ -5,6 +5,69 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.57.0](https://github.com/MustardSeedNetworks/stem/compare/v0.56.0...v0.57.0) (2026-12-26)
+
+
+### Features
+
+* **api:** give every failed test a code and its values ([#2734](https://github.com/MustardSeedNetworks/stem/issues/2734)) ([18ef2a8](https://github.com/MustardSeedNetworks/stem/commit/18ef2a8ff5010abb3fa11fd977bc8a9faf56a7ce))
+* **auth:** check the session next to each change ([#2693](https://github.com/MustardSeedNetworks/stem/issues/2693)) ([849e739](https://github.com/MustardSeedNetworks/stem/commit/849e7391c16bddacdaf3c3331a87a9d19003f8fa))
+* **campaigns:** make one signed report of a campaign ([#2698](https://github.com/MustardSeedNetworks/stem/issues/2698)) ([742b4a0](https://github.com/MustardSeedNetworks/stem/commit/742b4a0bd7fd2b068da3b46217c6e9de173c1d10))
+* **campaigns:** run every test on paired devices ([#2710](https://github.com/MustardSeedNetworks/stem/issues/2710)) ([1418607](https://github.com/MustardSeedNetworks/stem/commit/141860775ff55a7149a230e7a68428235b081ec6))
+* **dataplane:** send test frames on a VLAN and compare their tags ([#2719](https://github.com/MustardSeedNetworks/stem/issues/2719)) ([5cf65bb](https://github.com/MustardSeedNetworks/stem/commit/5cf65bb4e91a18a8c067c505fcf82bc038580db3))
+* **dataplane:** send test frames with a DSCP value and compare it ([#2729](https://github.com/MustardSeedNetworks/stem/issues/2729)) ([0f21f71](https://github.com/MustardSeedNetworks/stem/commit/0f21f71276ecff4df08b2c268fa26771965f1d98))
+* fail a test whose VLAN tag or DSCP value changed on the way ([#2740](https://github.com/MustardSeedNetworks/stem/issues/2740)) ([b08008c](https://github.com/MustardSeedNetworks/stem/commit/b08008cee5a0921a460890063ee89e0ce98604b6))
+* **license:** warn before a license ends and explain an ended one ([#2705](https://github.com/MustardSeedNetworks/stem/issues/2705)) ([a5d9006](https://github.com/MustardSeedNetworks/stem/commit/a5d90061b159dcc52e8ea0149302c88860f48d66))
+* **pairing:** have a paired device prove itself before every test ([#2703](https://github.com/MustardSeedNetworks/stem/issues/2703)) ([a55db35](https://github.com/MustardSeedNetworks/stem/commit/a55db350b22e6294ac5af199ac4ab5d812f68796))
+* **pairing:** refuse a test its reflector would not answer ([#2716](https://github.com/MustardSeedNetworks/stem/issues/2716)) ([4b16cc7](https://github.com/MustardSeedNetworks/stem/commit/4b16cc714c170fa2cd5c9a036e67e482ac462097))
+* probe a saved device on the VLAN that the tests use ([#2738](https://github.com/MustardSeedNetworks/stem/issues/2738)) ([6b6b7fd](https://github.com/MustardSeedNetworks/stem/commit/6b6b7fdafb8b346e6e3c40b1e35f8906c486e283))
+* say why a campaign ended in the reader's language ([#2737](https://github.com/MustardSeedNetworks/stem/issues/2737)) ([20b0abd](https://github.com/MustardSeedNetworks/stem/commit/20b0abdb69b6b0c2addfc9c703674512996dc02c))
+* say why a test gave no pass in the reader's language ([#2736](https://github.com/MustardSeedNetworks/stem/issues/2736)) ([3658207](https://github.com/MustardSeedNetworks/stem/commit/3658207e8fe5d3918ac92b6c11bb2f73b6e3ebb5))
+* send every test on a VLAN ([#2721](https://github.com/MustardSeedNetworks/stem/issues/2721)) ([921ce84](https://github.com/MustardSeedNetworks/stem/commit/921ce845cb212f649e3f32e5ed29267dd4c6d51b))
+* test with a DSCP value from the page, the API and the terminal ([#2731](https://github.com/MustardSeedNetworks/stem/issues/2731)) ([d74d0e8](https://github.com/MustardSeedNetworks/stem/commit/d74d0e8a77d25338dbba01fd51c03ea60b456d5e))
+* **ui:** add the campaigns page ([#2715](https://github.com/MustardSeedNetworks/stem/issues/2715)) ([cbfcc54](https://github.com/MustardSeedNetworks/stem/commit/cbfcc544909a1bcfc751da5a4272f8306b93b0df))
+* **ui:** say why a test failed in the reader's language ([#2735](https://github.com/MustardSeedNetworks/stem/issues/2735)) ([a85afee](https://github.com/MustardSeedNetworks/stem/commit/a85afeef94cbd9f029ce06053aaa79d5faea89dd)), closes [#2713](https://github.com/MustardSeedNetworks/stem/issues/2713)
+
+
+### Bug Fixes
+
+* **api:** stop a run at every moment, also while its test opens ([#2722](https://github.com/MustardSeedNetworks/stem/issues/2722)) ([060c02e](https://github.com/MustardSeedNetworks/stem/commit/060c02ebbd6f8240345b118fe12f4a32e3863168))
+* call the product Stem everywhere a user sees it ([#2714](https://github.com/MustardSeedNetworks/stem/issues/2714)) ([50b7887](https://github.com/MustardSeedNetworks/stem/commit/50b7887b2348c7830872545005b4e8c643bc8171))
+* **campaigns:** free the runs before a campaign reads as over ([#2695](https://github.com/MustardSeedNetworks/stem/issues/2695)) ([7400264](https://github.com/MustardSeedNetworks/stem/commit/74002642aa36e05e74c31d8c3c2466ffa9cbd829))
+* **certify:** call a service nobody answered not measured ([#2707](https://github.com/MustardSeedNetworks/stem/issues/2707)) ([bb19429](https://github.com/MustardSeedNetworks/stem/commit/bb19429c00953aae9d6fb802f2627e6f3fc07f52)), closes [#2635](https://github.com/MustardSeedNetworks/stem/issues/2635)
+* **dataplane:** count only answers from the reflector under test ([#2694](https://github.com/MustardSeedNetworks/stem/issues/2694)) ([a2f45fd](https://github.com/MustardSeedNetworks/stem/commit/a2f45fd9692582bd8c720ad762abc0a531822a3b)), closes [#2684](https://github.com/MustardSeedNetworks/stem/issues/2684)
+* **dataplane:** don't blame the path for this computer's own waits ([#2697](https://github.com/MustardSeedNetworks/stem/issues/2697)) ([2a51934](https://github.com/MustardSeedNetworks/stem/commit/2a51934f7d765c15981da31a537e4ee9f933158a)), closes [#2685](https://github.com/MustardSeedNetworks/stem/issues/2685)
+* **dataplane:** keep every test of a run on the same packet path ([#2743](https://github.com/MustardSeedNetworks/stem/issues/2743)) ([bb3c10d](https://github.com/MustardSeedNetworks/stem/commit/bb3c10d12f33ab8ce85afec92af8edc7f74c83b7))
+* **dataplane:** leave no queue standing at the card on a full line ([#2733](https://github.com/MustardSeedNetworks/stem/issues/2733)) ([9d6c473](https://github.com/MustardSeedNetworks/stem/commit/9d6c47349315a3b84836075f1af9774dfeac3bde))
+* **dataplane:** repeat a step this computer sent too slowly ([#2718](https://github.com/MustardSeedNetworks/stem/issues/2718)) ([123355b](https://github.com/MustardSeedNetworks/stem/commit/123355bbcdfc65bff2b033e1c3cb3e63ba720707))
+* **dataplane:** say in the result what a pause of this computer did ([#2739](https://github.com/MustardSeedNetworks/stem/issues/2739)) ([8179457](https://github.com/MustardSeedNetworks/stem/commit/81794572a7f4902366a1ce5368ffec050a16dc73))
+* **reflector:** answer every Stem test on the MSN profile ([#2711](https://github.com/MustardSeedNetworks/stem/issues/2711)) ([9c495e6](https://github.com/MustardSeedNetworks/stem/commit/9c495e68f70ccf5318641e5198b16a8cdbe4beec))
+* **reflector:** keep the VLAN tag whatever the network card does ([#2706](https://github.com/MustardSeedNetworks/stem/issues/2706)) ([bf52405](https://github.com/MustardSeedNetworks/stem/commit/bf52405eda80a9f090c559df5cbd5d69fb10355a)), closes [#2680](https://github.com/MustardSeedNetworks/stem/issues/2680)
+* **reflector:** send the VLAN tag back with the answer ([#2702](https://github.com/MustardSeedNetworks/stem/issues/2702)) ([0b64755](https://github.com/MustardSeedNetworks/stem/commit/0b64755b1d64d1145d39981f21ad50c662b57275)), closes [#2680](https://github.com/MustardSeedNetworks/stem/issues/2680)
+* **rfc2544:** give back-to-back a result when this computer pauses ([#2744](https://github.com/MustardSeedNetworks/stem/issues/2744)) ([cbc1e6d](https://github.com/MustardSeedNetworks/stem/commit/cbc1e6d8d07fdfe1940edf237ce0f3264cd06605))
+* **setup:** clear the setup code when the account is made by command ([#2712](https://github.com/MustardSeedNetworks/stem/issues/2712)) ([8b41169](https://github.com/MustardSeedNetworks/stem/commit/8b411699fa57ca362a1acfffccbe6634966a9557))
+* **support:** list what a support bundle could not read ([#2701](https://github.com/MustardSeedNetworks/stem/issues/2701)) ([aabecc9](https://github.com/MustardSeedNetworks/stem/commit/aabecc9e3c33762500b94f23887b58fb2328d72f))
+* **ui:** show exactly the settings each test uses ([#2708](https://github.com/MustardSeedNetworks/stem/issues/2708)) ([752a9c9](https://github.com/MustardSeedNetworks/stem/commit/752a9c912bbb22061f8b4eef30b031b6d645061a)), closes [#2687](https://github.com/MustardSeedNetworks/stem/issues/2687)
+* **update:** update a Windows MSI install with the MSI ([#2709](https://github.com/MustardSeedNetworks/stem/issues/2709)) ([77bbd7e](https://github.com/MustardSeedNetworks/stem/commit/77bbd7e5e91f9a10bd79ec00163ca7c411a258b4))
+* wait for a link that Stem restarted itself ([#2728](https://github.com/MustardSeedNetworks/stem/issues/2728)) ([5fbc441](https://github.com/MustardSeedNetworks/stem/commit/5fbc44150e0ca1df1644f665935abecd523fa6c5)), closes [#2723](https://github.com/MustardSeedNetworks/stem/issues/2723)
+
+
+### Code Refactoring
+
+* **dataplane:** remove the unused Y.1564 test of several services ([#2724](https://github.com/MustardSeedNetworks/stem/issues/2724)) ([ed13491](https://github.com/MustardSeedNetworks/stem/commit/ed134918678efc775d90701913ab5df7979046b8))
+* **dataplane:** remove unused IPv6 code ([#2717](https://github.com/MustardSeedNetworks/stem/issues/2717)) ([eb32c0b](https://github.com/MustardSeedNetworks/stem/commit/eb32c0b570cddc47c28ec8c7c917e2c564b4b200))
+
+
+### Tests
+
+* **ui:** load one jsdom per worker ([#2699](https://github.com/MustardSeedNetworks/stem/issues/2699)) ([5310e2d](https://github.com/MustardSeedNetworks/stem/commit/5310e2d2e38349303917a3f5088f6678628d9e91))
+
+
+### Continuous Integration
+
+* move to .github 1.41.0 and split the Windows installer check ([#2746](https://github.com/MustardSeedNetworks/stem/issues/2746)) ([af35dae](https://github.com/MustardSeedNetworks/stem/commit/af35daea907122c0fda5badc11f93704bcd9e0f2))
+* run every C test ([#2730](https://github.com/MustardSeedNetworks/stem/issues/2730)) ([d36eaad](https://github.com/MustardSeedNetworks/stem/commit/d36eaad5824eaca76f286691b5864c867ab5a70b))
+
 ## [0.56.0](https://github.com/MustardSeedNetworks/stem/compare/v0.55.0...v0.56.0) (2026-12-25)
 
 
