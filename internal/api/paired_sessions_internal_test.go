@@ -97,6 +97,12 @@ func pairedWith(t *testing.T, f *broadcastReflector) pairing.Code {
 // pairedOver is pairedWith on a link of linkMbps, or 0 for an unknown one.
 func pairedOver(t *testing.T, f *broadcastReflector, linkMbps float64) pairing.Code {
 	t.Helper()
+	return pairedStreams(t, f, linkMbps, func(context.Context, *refsession.Session, net.Conn) {})
+}
+
+// pairedStreams is pairedOver with a reflector that serves streams with stream.
+func pairedStreams(t *testing.T, f *broadcastReflector, linkMbps float64, stream refsession.Handler) pairing.Code {
+	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +119,7 @@ func pairedOver(t *testing.T, f *broadcastReflector, linkMbps float64) pairing.C
 		Observer: sessions,
 		State:    func() refsession.State { return refsession.State{Running: true, LinkMbps: linkMbps} },
 		Prepare:  sessions.prepare,
-		Stream:   func(context.Context, *refsession.Session, net.Conn) {},
+		Stream:   stream,
 		Store:    store,
 		Listen:   func(context.Context) (net.Listener, error) { return ln, nil },
 		Failed:   func(err error) { t.Errorf("the session port stopped: %v", err) },

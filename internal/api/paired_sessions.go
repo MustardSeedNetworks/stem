@@ -3,6 +3,7 @@
 package api
 
 import (
+	"math"
 	"net"
 	"sync"
 	"time"
@@ -43,7 +44,11 @@ type pairedSessions struct {
 
 func (p *pairedSessions) prepare(session *refsession.Session) *refsession.RefusedError {
 	if session.Request.Test != refsession.TestBroadcast {
-		return p.fitsLink(session)
+		refused := p.fitsLink(session)
+		if refused == nil {
+			go p.watch(session, func() bool { return true }) // Whoever sends counts it.
+		}
+		return refused
 	}
 	reflector := p.reflector()
 	if reflector == nil || !reflector.IsRunning() {
@@ -61,13 +66,14 @@ func (p *pairedSessions) prepare(session *refsession.Session) *refsession.Refuse
 	p.mu.Lock()
 	p.answering, p.last = reflector, last
 	p.mu.Unlock()
-	go p.watch(session)
+	go p.watch(session, func() bool { return p.count(session) })
 	return nil
 }
 
 // watch ends a session that has been sent more than it agreed, or whose
-// reflector stopped.
-func (p *pairedSessions) watch(session *refsession.Session) {
+// reflector stopped. count brings session.Sent up to date, and is false for one that did.
+func (p *pairedSessions) watch(session *refsession.Session, count func() bool) {
+	allowed := newAllowance(session)
 	ticker := time.NewTicker(p.every)
 	defer ticker.Stop()
 	for {
@@ -76,23 +82,43 @@ func (p *pairedSessions) watch(session *refsession.Session) {
 			return
 		case <-ticker.C:
 		}
-		running := p.count(session)
-		if !running {
+		if !count() {
 			session.End(refsession.ReasonIdle)
 			return
 		}
-		if float64(session.Sent.Load()) > allowedBytes(session, time.Now()) {
+		if !allowed.covers(session.Sent.Load(), time.Now()) {
 			session.End(refsession.ReasonExceeded)
 			return
 		}
 	}
 }
 
-// allowedBytes is what the session's rate comes to by now, and one second more:
-// a rate has no meaning over an instant.
-func allowedBytes(session *refsession.Session, now time.Time) float64 {
+// allowance is how many bytes a session may still be sent: what its rate comes to, and one
+// second more, since a rate has no meaning over an instant.
+type allowance struct {
+	perSecond, left float64
+	// saves is the most that a pause can save up.
+	saves float64
+	sent  uint64
+	at    time.Time
+}
+
+func newAllowance(session *refsession.Session) *allowance {
 	const bytesPerMegabit = 1e6 / bitsPerByte
-	return session.Request.RateMbps * bytesPerMegabit * (now.Sub(session.Started).Seconds() + 1)
+	perSecond := session.Request.RateMbps * bytesPerMegabit
+	saves := perSecond
+	if session.Request.Test == refsession.TestBroadcast {
+		// The reflector answers what arrives, and the path may hold that up and let it go at once.
+		saves = math.Inf(1)
+	}
+	return &allowance{perSecond: perSecond, left: perSecond, saves: saves, at: session.Started}
+}
+
+// covers is whether all of sent, the session's bytes by now, was allowed.
+func (a *allowance) covers(sent uint64, now time.Time) bool {
+	a.left = min(a.left, a.saves) + a.perSecond*now.Sub(a.at).Seconds() - float64(sent-a.sent)
+	a.sent, a.at = sent, now
+	return a.left >= 0
 }
 
 // count adds what the reflector sent since the last look, and says whether it

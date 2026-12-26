@@ -31,11 +31,28 @@ func (logless) Forbidden(netip.Addr)                                {}
 // session is a paired session over loopback, served by Serve.
 func session(t *testing.T, streams int, rateMbps float64) *refsession.Client {
 	t.Helper()
-	return sessionThrough(t, streams, rateMbps, func(address string) string { return address })
+	return sessionThrough(t, streams, rateMbps, directly)
 }
 
 // sessionThrough is session with the test master sent to where via says.
 func sessionThrough(t *testing.T, streams int, rateMbps float64, via func(address string) string) *refsession.Client {
+	t.Helper()
+	return sessionSeen(t, logless{}, streams, rateMbps, via)
+}
+
+// counted hears how many bytes the reflector counted as sent in a session.
+type counted struct {
+	logless
+
+	sent chan uint64
+}
+
+func (c counted) SessionEnded(s *refsession.Session, _ refsession.Reason) { c.sent <- s.Sent.Load() }
+
+// sessionSeen is sessionThrough with an observer.
+func sessionSeen(
+	t *testing.T, seen refsession.Observer, streams int, rateMbps float64, via func(address string) string,
+) *refsession.Client {
 	t.Helper()
 	trust, err := credstore.ProcessTrust()
 	if err != nil {
@@ -51,7 +68,7 @@ func sessionThrough(t *testing.T, streams int, rateMbps float64, via func(addres
 	}
 	host := refsession.NewHost(refsession.HostConfig{
 		Limits:   refsession.Limits{RateMbps: 1e6, Duration: time.Hour, Streams: 129},
-		Observer: logless{}, Stream: Serve,
+		Observer: seen, Stream: Serve,
 		Store:  pairing.NewStore(dir, trust),
 		Listen: func(context.Context) (net.Listener, error) { return ln, nil },
 		Failed: func(err error) { t.Errorf("the session port stopped: %v", err) },
@@ -94,6 +111,58 @@ func TestARunMeasuresBothDirections(t *testing.T) {
 		if d.SenderMeasured && (d.EfficiencyPct <= 0 || d.MSS == 0 || d.PathMTU == 0 || d.BusyPct <= 0) {
 			t.Errorf("%s: %+v, want TCP's own figures", name, d)
 		}
+	}
+}
+
+// after is what the reflector had counted when the session of client ended.
+func (c counted) after(t *testing.T, client *refsession.Client) uint64 {
+	t.Helper()
+	_ = client.Close()
+	select {
+	case sent := <-c.sent:
+		return sent
+	case <-time.After(settleFor):
+		t.Fatal("the session did not end")
+		return 0
+	}
+}
+
+func directly(address string) string { return address }
+
+// The session is held to its rate by what the reflector counts, so that has to be all of it.
+func TestTheReflectorCountsWhatItSends(t *testing.T) {
+	const streams, rate = 2, 80
+	seen := counted{sent: make(chan uint64, 1)}
+	client := sessionSeen(t, seen, streams, rate, directly)
+	moved, err := together(t.Context(), client, Config{Streams: streams, Seconds: 1}, modeDown, download)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrived := uint64(0)
+	for _, transfer := range moved {
+		arrived += transfer.received.Bytes
+	}
+	if got := seen.after(t, client); got != arrived || arrived == 0 {
+		t.Errorf("the reflector counted %d bytes, and %d arrived", got, arrived)
+	}
+}
+
+// A piece that waits for its time has not been sent.
+func TestAPieceThatIsNotDueIsNotCounted(t *testing.T) {
+	const rate = 0.01 // The first piece is due after most of a minute.
+	seen := counted{sent: make(chan uint64, 1)}
+	client := sessionSeen(t, seen, 1, rate, directly)
+	conn, err := open(t.Context(), client, modeDown, Config{Seconds: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if err = conn.begin(settleFor); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := seen.after(t, client); got != 0 {
+		t.Errorf("%d bytes were counted before they were sent", got)
 	}
 }
 
