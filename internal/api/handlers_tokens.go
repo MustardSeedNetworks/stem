@@ -172,7 +172,7 @@ func (s *Server) revokeUnattended(why i18n.PlainReason) error {
 		).WithCause(err)
 	}
 	if err != nil {
-		return storageError(err, "The removal of the API tokens")
+		return storageError(err, "the removal of the API tokens")
 	}
 	s.stopTokenRun("", i18n.RunTokenRevoked)
 	if count > 0 {
@@ -206,13 +206,13 @@ func apiTokenError(err error) error {
 		return refuse(
 			apierr.Conflict,
 			i18n.RefusedTokensFull,
-			apierr.Values{"limit": apitoken.MaxTokens},
+			apierr.Values{valueLimit: apitoken.MaxTokens},
 		).WithCause(err)
 	case errors.Is(err, apitoken.ErrNotFound):
 		return refuse(apierr.NotFound, i18n.RefusedTokenMissing, nil).WithCause(err)
 	case errors.Is(err, apitoken.ErrUnusable):
 		return errTokensUnusable().WithCause(err)
 	default:
-		return storageError(err, "The API token change")
+		return storageError(err, "the API token change")
 	}
 }

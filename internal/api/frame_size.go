@@ -5,6 +5,9 @@ package api
 import (
 	"fmt"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -28,34 +31,38 @@ func validateFrameSizes(step RunPlanStep) error {
 	if step.Config.marks(step.TestType).VLANID != 0 {
 		return nil // validateTaggedSizes has them.
 	}
+	var sizes []uint32
 	if tsn := step.Config.TSN; tsn != nil {
-		if err := checkFrameSize("TSN", tsn.FrameSize); err != nil {
-			return err
-		}
+		sizes = append(sizes, tsn.FrameSize)
 	}
 	if gen := step.Config.TrafficGen; gen != nil {
-		if err := checkFrameSize("TrafficGen", gen.FrameSize); err != nil {
-			return err
-		}
+		sizes = append(sizes, gen.FrameSize)
 	}
 	if probe := step.Config.Probe; probe != nil {
-		if err := checkFrameSize("UDP probe", probe.FrameSize); err != nil {
-			return err
-		}
+		sizes = append(sizes, probe.FrameSize)
 	}
 	if twoWay := step.Config.TwoWay; twoWay != nil {
-		if err := checkFrameSize("two-way", twoWay.FrameSize); err != nil {
+		sizes = append(sizes, twoWay.FrameSize)
+	}
+	if y1564 := step.Config.Y1564; y1564 != nil {
+		sizes = append(sizes, y1564.FrameSizes...)
+	}
+	for _, size := range sizes {
+		if err := checkFrameSize(size); err != nil {
 			return err
 		}
 	}
-	if y1564 := step.Config.Y1564; y1564 != nil {
-		for _, size := range y1564.FrameSizes {
-			if err := checkFrameSize("Y.1564", size); err != nil {
-				return err
-			}
-		}
+	if err := validateFrameMixes(step); err != nil {
+		return unusableMix(err)
 	}
-	return validateFrameMixes(step)
+	return nil
+}
+
+// unusableMix refuses a mix that the page offers for no test.
+func unusableMix(err error) error {
+	return apierr.Wrap(err, apierr.InvalidInput, "The "+err.Error()+".",
+		fmt.Sprintf("Set the frame size to at least %d bytes, or 0 for the test's default.", MinExtendedFrameSize),
+	).WithField("frameSize")
 }
 
 // validateFrameMixes checks the IMIX and EMIX streams a step carries, for
@@ -110,11 +117,10 @@ func checkMixTest(testType, label string) error {
 
 // checkFrameSize treats 0 as "unset": the module applies its own default,
 // which the defaults tests hold at or above the minimum.
-func checkFrameSize(format string, size uint32) error {
+func checkFrameSize(size uint32) error {
 	if size == 0 || size >= MinExtendedFrameSize {
 		return nil
 	}
-	return fmt.Errorf(
-		"%s frame size %d is below the %d-byte minimum for its payload format",
-		format, size, MinExtendedFrameSize)
+	return refuse(apierr.InvalidInput, i18n.RefusedFrameSizeSmall,
+		apierr.Values{"size": size, valueLimit: MinExtendedFrameSize}).WithField("frameSize")
 }

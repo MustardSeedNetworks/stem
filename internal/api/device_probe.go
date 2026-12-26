@@ -206,7 +206,7 @@ func (s *Server) identify(
 func checkTestable(target device.Target) error {
 	address, err := netip.ParseAddr(target.Address)
 	if err != nil {
-		return refuse(apierr.InvalidInput, i18n.RefusedAddressNotIpv4, nil).WithCause(err).WithField("address")
+		return refuse(apierr.InvalidInput, i18n.RefusedAddressNotIPv4, nil).WithCause(err).WithField("address")
 	}
 	networks, err := net.InterfaceAddrs()
 	if err != nil {

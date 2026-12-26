@@ -175,13 +175,13 @@ func (s *Server) deviceError(err error) error {
 		return refuse(
 			apierr.InvalidInput,
 			i18n.RefusedDeviceName,
-			apierr.Values{"limit": device.MaxNameLength},
+			apierr.Values{valueLimit: device.MaxNameLength},
 		).WithCause(err).
 			WithField("name")
 	case errors.Is(err, device.ErrNameTaken):
 		return refuse(apierr.Conflict, i18n.RefusedDeviceNameTaken, nil).WithCause(err).WithField("name")
 	case errors.Is(err, device.ErrIPv6):
-		return refuse(apierr.InvalidInput, i18n.RefusedDeviceIpv6, nil).WithCause(err).WithField("address")
+		return refuse(apierr.InvalidInput, i18n.RefusedDeviceIPv6, nil).WithCause(err).WithField("address")
 	case errors.Is(err, device.ErrAddress):
 		return refuse(apierr.InvalidInput, i18n.RefusedDeviceAddress, nil).WithCause(err).WithField("address")
 	case errors.Is(err, device.ErrPort):
@@ -197,7 +197,7 @@ func (s *Server) deviceError(err error) error {
 		return refuse(
 			apierr.Conflict,
 			i18n.RefusedDevicesFull,
-			apierr.Values{"limit": device.MaxDevices},
+			apierr.Values{valueLimit: device.MaxDevices},
 		).WithCause(err)
 	case errors.Is(err, device.ErrUnusable) && storedfile.Denied(err):
 		return refuse(
@@ -212,6 +212,6 @@ func (s *Server) deviceError(err error) error {
 			apierr.Values{"path": filepath.Join(s.dataDir, device.FileName)},
 		).WithCause(err)
 	default:
-		return storageError(err, "The device list")
+		return storageError(err, "the device list")
 	}
 }

@@ -149,7 +149,7 @@ func (s *Server) makePairing(w http.ResponseWriter, r *http.Request) {
 			refuse(
 				apierr.InvalidInput,
 				i18n.RefusedPairingRate,
-				apierr.Values{"limit": maxSessionMbps},
+				apierr.Values{valueLimit: maxSessionMbps},
 			).WithField("maxMbps"),
 		)
 		return
@@ -329,7 +329,7 @@ func (s *Server) unpairDevice(w http.ResponseWriter, r *http.Request) {
 	s.devicePairingMu.Lock()
 	defer s.devicePairingMu.Unlock()
 	if err := s.pairings.ForgetDevice(id); err != nil {
-		writeError(w, r, storageError(err, "The removal of the pairing"))
+		writeError(w, r, storageError(err, "the removal of the pairing"))
 		return
 	}
 	target, err := s.devices.Get(id)
@@ -371,7 +371,7 @@ func (s *Server) pairingNotSaved(err error) error {
 	}
 	taken, ok := errors.AsType[*pairing.TakenError](err)
 	if !ok {
-		return storageError(err, "The pairing")
+		return storageError(err, "the pairing")
 	}
 	why, values := i18n.RefusedPairingTakenUnnamed, apierr.Values(nil)
 	if other, getErr := s.devices.Get(taken.DeviceID); getErr == nil {

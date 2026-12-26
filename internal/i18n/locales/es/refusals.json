@@ -39,6 +39,18 @@
     "message": "El archivo de interfaces aprobadas, {{path}}, no es de confianza, así que no hay ninguna interfaz aprobada.",
     "hint": "Elimine el archivo como administrador. Después, vuelva a aprobar las interfaces en Configuración > Daemon > Interfaces."
   },
+  "backup_newer": {
+    "message": "Una versión posterior de Stem creó esta copia de seguridad.",
+    "hint": "Restáurela en esa versión o en una más reciente."
+  },
+  "backup_reflector_settings": {
+    "message": "Stem no puede leer su configuración del reflector, así que una copia de seguridad contendría en su lugar los valores predeterminados.",
+    "hint": "Guarde de nuevo la configuración del reflector o restaure una copia anterior, y haga entonces la copia de seguridad."
+  },
+  "burst_not_tested": {
+    "message": "Stem no prueba los tamaños de ráfaga, que en Y.1564 son opcionales.",
+    "hint": "No indique el CBS ni el EBS."
+  },
   "campaign_device_changed": {
     "message": "Después de planificar la campaña, se quitó el dispositivo o se cambió su dirección o su emparejamiento.",
     "hint": "Revíselo en la página Dispositivos y vuelva a planificar la campaña."
@@ -139,6 +151,14 @@
     "message": "Stem no puede leer su lista de dispositivos, así que no se puede usar ni cambiar.",
     "hint": "El archivo está dañado o lo escribió una versión posterior de Stem. Vuelva a instalar esa versión. O bien, detenga Stem, mueva {{path}} a otro lugar o restaure una copia de seguridad, e inicie Stem."
   },
+  "dscp_range": {
+    "message": "No existe el valor DSCP {{value}}.",
+    "hint": "Introduzca un valor de 0 a 63, o no indique ninguno."
+  },
+  "eir_not_tested": {
+    "message": "{{test}} se ejecuta al CIR y no prueba la tasa de información en exceso (EIR).",
+    "hint": "No indique el EIR, o ejecute y1564_config o y1564."
+  },
   "expiry_past": {
     "message": "La fecha de caducidad debe ser futura.",
     "hint": "Elija una fecha posterior."
@@ -151,13 +171,57 @@
     "message": "Una prueba bidireccional anterior no terminó y este equipo puede seguir enviando sus tramas.",
     "hint": "Reinicie Stem en Configuración > Daemon y vuelva a iniciar el reflector."
   },
+  "frame_size_small": {
+    "message": "Una trama de {{size}} bytes está por debajo del mínimo de {{limit}} bytes para los datos de esta prueba.",
+    "hint": "Indique un tamaño de trama de al menos {{limit}} bytes, o 0 para el valor predeterminado de la prueba."
+  },
   "interface_missing": {
     "message": "La interfaz {{interface}} no existe en este equipo.",
     "hint": "Elija una interfaz de la lista actual (vuelva a cargar la página para actualizarla) e inténtelo de nuevo."
   },
+  "interface_no_link": {
+    "message": "La interfaz {{interface}} no tiene enlace, así que Stem no puede probarla.",
+    "hint": "Conecte su cable, compruebe que el otro extremo esté encendido y vuelva a intentarlo."
+  },
   "interface_not_approved": {
     "message": "La interfaz {{interface}} requiere la aprobación de un administrador antes de que Stem envíe tráfico de prueba por ella.",
     "hint": "Un administrador la aprueba una sola vez en la página web de Stem: elija «Aprobar» junto a este error, o abra Configuración > Daemon > Interfaces, y confirme con la contraseña. Sin la página web, ejecute `{{command}}` en el equipo donde se ejecuta Stem."
+  },
+  "license_key_missing": {
+    "message": "No se introdujo ninguna clave de licencia.",
+    "hint": "Pegue la clave completa, que empieza por MSN1., y actívela."
+  },
+  "link_returning": {
+    "message": "El enlace de la interfaz {{interface}} se está restableciendo: Stem cambió un ajuste de su tarjeta.",
+    "hint": "Vuelva a intentarlo dentro de unos segundos."
+  },
+  "link_speed_above": {
+    "message": "La interfaz {{interface}} transporta {{speed, number(useGrouping: false)}} Mbps, y la velocidad introducida no puede ser mayor.",
+    "hint": "Introduzca la velocidad de la ruta cuando sea más lenta que el enlace, o borre el valor introducido."
+  },
+  "link_speed_above_bond": {
+    "message": "La interfaz {{interface}} transporta {{speed, number(useGrouping: false)}} Mbps, y la velocidad introducida no puede ser mayor. La interfaz es una agregación de enlaces, y una prueba usa un solo miembro, así que cuenta la velocidad de su miembro activo más lento.",
+    "hint": "Introduzca la velocidad de la ruta cuando sea más lenta que el enlace, o borre el valor introducido."
+  },
+  "link_speed_above_half": {
+    "message": "La interfaz {{interface}} transporta {{speed, number(useGrouping: false)}} Mbps, y la velocidad introducida no puede ser mayor. El enlace es semidúplex: las tramas también vuelven por él, así que cuenta la mitad de su velocidad.",
+    "hint": "Introduzca la velocidad de la ruta cuando sea más lenta que el enlace, o borre el valor introducido."
+  },
+  "link_speed_range": {
+    "message": "Ningún enlace funciona a {{speed, number(useGrouping: false)}} Mbps.",
+    "hint": "Introduzca una velocidad de 1 a 800000 Mbps, o 0 para borrar el valor introducido."
+  },
+  "link_speed_unknown": {
+    "message": "La interfaz {{interface}} no indica la velocidad de su enlace, así que Stem no puede probarla.",
+    "hint": "Introduzca su velocidad junto a la interfaz en la página web de Stem, o ejecute `stem interface speed {{interface}} 1000` para 1000 Mbps, y vuelva a intentarlo. Muchas máquinas virtuales no indican ninguna."
+  },
+  "link_speeds_unread": {
+    "message": "No se pudieron leer las velocidades de enlace introducidas en este equipo.",
+    "hint": "Busque la causa en el registro del servicio (`stem logs`) y vuelva a intentarlo."
+  },
+  "link_speeds_unusable": {
+    "message": "Stem no puede usar el archivo con las velocidades de enlace introducidas en este equipo: está dañado o lo escribió una versión posterior de Stem.",
+    "hint": "Introduzca o borre la velocidad del enlace en la interfaz. Stem empieza entonces un archivo nuevo y conserva el anterior con otro nombre."
   },
   "mfa_already_on": {
     "message": "Ya hay una app de autenticación configurada.",
@@ -174,6 +238,10 @@
   "mfa_not_started": {
     "message": "No hay ninguna configuración de la app de autenticación en curso.",
     "hint": "Inicie de nuevo la configuración de la app de autenticación en Configuración y escriba el código que muestre."
+  },
+  "mix_not_here": {
+    "message": "{{test}} no puede ejecutar {{mix}}.",
+    "hint": "No indique la mezcla para esta prueba. IMIX se ejecuta con rfc2544_throughput y rfc2544_latency, y EMIX con las pruebas Y.1564."
   },
   "no_dataplane": {
     "message": "Esta compilación de Stem no puede enviar tráfico de prueba.",
@@ -194,6 +262,26 @@
   "no_session": {
     "message": "La solicitud no incluía ninguna sesión.",
     "hint": "Inicie sesión de nuevo y vuelva a intentarlo."
+  },
+  "not_saved": {
+    "message": "No se pudo guardar el cambio.",
+    "hint": "Compruebe que se pueda escribir en el directorio de datos del servicio, busque la causa en el registro del servicio (`stem logs`) y vuelva a intentarlo."
+  },
+  "not_saved_damaged": {
+    "message": "No se pudo guardar el cambio: el archivo está dañado, así que se queda como está.",
+    "hint": "Consulte en `stem logs` de qué archivo se trata. Si lo mueve a otro lugar, Stem crea uno nuevo."
+  },
+  "not_saved_denied": {
+    "message": "No se pudo guardar el cambio: la cuenta de Stem no tiene permiso para usar el archivo, o bien otras cuentas pueden modificarlo.",
+    "hint": "Consulte en `stem logs` de qué archivo se trata, haga que la cuenta con la que se ejecuta Stem vuelva a ser su propietaria y vuelva a intentarlo."
+  },
+  "not_saved_later": {
+    "message": "No se pudo guardar el cambio: una versión posterior de Stem escribió el archivo, así que se queda como está.",
+    "hint": "Vuelva a instalar esa versión, o consulte en `stem logs` de qué archivo se trata. Si lo mueve a otro lugar, Stem crea uno nuevo."
+  },
+  "nothing_to_stop": {
+    "message": "No hay ninguna prueba ni ningún reflector en curso, así que no hay nada que detener.",
+    "hint": "Actualice la página para ver el estado actual."
   },
   "pairing_code_damaged": {
     "message": "El código de emparejamiento está incompleto o contiene un error.",
@@ -295,6 +383,10 @@
     "message": "Esta contraseña es demasiado fácil de adivinar. Use una frase más larga, de varias palabras sin relación entre sí, y evite el usuario y el nombre del producto.",
     "hint": "Elija una contraseña que cumpla la regla y vuelva a enviarla."
   },
+  "path_rtt": {
+    "message": "Ninguna ruta puede cumplir un RTT máximo de {{maximum, number(useGrouping: false)}} ms con un mínimo de {{minimum, number(useGrouping: false)}} ms.",
+    "hint": "Indique el RTT base más alto que se acepta, mayor que 0 y no inferior al mínimo."
+  },
   "peer_not_paired": {
     "message": "Esta prueba necesita un reflector emparejado, y el dispositivo en {{address}} no lo está.",
     "hint": "Cree un código de emparejamiento nuevo en la página Reflector del reflector e introdúzcalo aquí, en la página Dispositivos."
@@ -302,6 +394,10 @@
   "peer_not_saved": {
     "message": "Esta prueba necesita un reflector emparejado, y no hay ningún dispositivo guardado en {{address}}.",
     "hint": "Guarde el dispositivo y emparéjelo en la página Dispositivos."
+  },
+  "policing_not_tested": {
+    "message": "{{test}} no comprueba si un policer limita el servicio.",
+    "hint": "Desactive esa comprobación, o ejecute y1564_config o y1564."
   },
   "probe_late": {
     "message": "El sondeo no terminó a tiempo.",
@@ -323,9 +419,73 @@
     "message": "El token de recuperación es incorrecto o venció.",
     "hint": "Ejecute de nuevo el comando de la página de recuperación para leer el token actual; si venció, vuelva a crear el archivo de solicitud para obtener uno nuevo."
   },
+  "reflector_oui": {
+    "message": "El filtro OUI «{{filter}}» no es un prefijo de fabricante.",
+    "hint": "Introduzca tres bytes en hexadecimal, por ejemplo, 00:C0:17."
+  },
+  "reflector_port": {
+    "message": "El puerto {{port}} está fuera del intervalo de puertos UDP.",
+    "hint": "Introduzca un puerto del 1 al 65535, o 0 para el valor predeterminado del perfil."
+  },
+  "reflector_profile": {
+    "message": "Stem no conoce el perfil de Reflector «{{profile}}».",
+    "hint": "Elija uno de estos: {{choices}}."
+  },
+  "reflector_running": {
+    "message": "El reflector está en ejecución, y su configuración no puede cambiar mientras funciona.",
+    "hint": "Detenga el reflector, guarde la configuración y vuelva a iniciarlo."
+  },
+  "reflector_signature": {
+    "message": "Stem no conoce el filtro de firmas «{{filter}}».",
+    "hint": "Elija all, ito, probeot, dataot, latency, rfc2544, y1564, custom o msn."
+  },
+  "reflector_signatures": {
+    "message": "Se indicaron {{count}} filtros de firmas; el reflector admite exactamente uno.",
+    "hint": "Indique un solo filtro de firmas."
+  },
   "release_notes_unreachable": {
     "message": "No se pudieron obtener las notas de la versión.",
     "hint": "Compruebe que este equipo puede conectarse al sitio de las versiones y abra de nuevo Configuración > Actualizaciones."
+  },
+  "report_circuit": {
+    "message": "El informe no puede imprimir todos los caracteres del campo «Circuito».",
+    "hint": "Escríbalo en una sola línea con letras latinas, griegas o cirílicas, sin emojis."
+  },
+  "report_customer": {
+    "message": "El informe no puede imprimir todos los caracteres del campo «Cliente».",
+    "hint": "Escríbalo en una sola línea con letras latinas, griegas o cirílicas, sin emojis."
+  },
+  "report_failed": {
+    "message": "No se pudo crear el informe.",
+    "hint": "Busque la causa en el registro del servicio (`stem logs`) y vuelva a intentarlo, o ejecute de nuevo la prueba."
+  },
+  "report_no_results": {
+    "message": "Esta ejecución no contiene resultados de pruebas para un informe.",
+    "hint": "Elija una ejecución de una o más pruebas. La ejecución de un reflector no mide nada por sí misma."
+  },
+  "report_other_version": {
+    "message": "Otra versión de Stem guardó esta ejecución, y esta versión no puede imprimir sus resultados.",
+    "hint": "Ejecute de nuevo la prueba y cree el informe a partir de la ejecución nueva."
+  },
+  "report_signer": {
+    "message": "No se pudo usar la clave con la que se firman los informes.",
+    "hint": "Compruebe que la carpeta `report` del directorio de datos de Stem pertenezca al servicio, o restáurela desde una copia de seguridad, y vuelva a intentarlo."
+  },
+  "report_site": {
+    "message": "El informe no puede imprimir todos los caracteres del campo «Sede».",
+    "hint": "Escríbalo en una sola línea con letras latinas, griegas o cirílicas, sin emojis."
+  },
+  "report_technician": {
+    "message": "El informe no puede imprimir todos los caracteres del campo «Técnico».",
+    "hint": "Escríbalo en una sola línea con letras latinas, griegas o cirílicas, sin emojis."
+  },
+  "report_too_large": {
+    "message": "Esta ejecución contiene demasiados resultados para un solo informe.",
+    "hint": "Ejecute menos pruebas o tamaños de trama cada vez y cree un informe de cada ejecución."
+  },
+  "restore_while_running": {
+    "message": "Hay una prueba o el reflector en curso, y la configuración no puede cambiar mientras tanto.",
+    "hint": "Detenga lo que esté en curso y restaure entonces la copia de seguridad."
   },
   "rollback_point_changed": {
     "message": "Desde que se cargó esta página se ejecutó otra actualización.",
@@ -342,6 +502,30 @@
   "run_in_progress": {
     "message": "Ya hay una prueba o el reflector en ejecución.",
     "hint": "Detenga la ejecución actual en la página Pruebas, o espere a que termine, y vuelva a intentarlo."
+  },
+  "run_missing": {
+    "message": "Stem no tiene ninguna ejecución con ese ID.",
+    "hint": "Puede que se haya eliminado, o quitado para dejar sitio a ejecuciones más recientes. Actualice la página Resultados para ver las que hay."
+  },
+  "run_no_interface": {
+    "message": "No se eligió ninguna interfaz de red para esta ejecución.",
+    "hint": "Elija en el formulario la interfaz desde la que se prueba, o añada `-i <interface>` a `stem test`."
+  },
+  "run_no_peer": {
+    "message": "No se indicó ningún par: el tráfico de prueba necesita un reflector al que enviarse.",
+    "hint": "Introduzca la dirección IP del par (un equipo con `stem reflect` en ejecución o con el reflector iniciado en su página Reflector) y vuelva a intentarlo."
+  },
+  "run_not_deleted": {
+    "message": "No se pudo eliminar la ejecución.",
+    "hint": "Compruebe que la carpeta `runs` del directorio de datos de Stem pertenezca al servicio, busque la causa en el registro del servicio (`stem logs`) y vuelva a intentarlo."
+  },
+  "run_unread": {
+    "message": "No se pudo leer la ejecución guardada.",
+    "hint": "Compruebe que la carpeta `runs` del directorio de datos de Stem pertenezca al servicio, busque la causa en el registro del servicio (`stem logs`) y vuelva a intentarlo."
+  },
+  "runs_not_cleared": {
+    "message": "No se pudo borrar por completo el historial de ejecuciones.",
+    "hint": "Compruebe que la carpeta `runs` del directorio de datos de Stem pertenezca al servicio, busque la causa en el registro del servicio (`stem logs`) y vuelva a intentarlo."
   },
   "session_ended": {
     "message": "Su sesión terminó o no es válida.",
@@ -459,6 +643,10 @@
     "message": "Hubo demasiadas solicitudes desde esta dirección en el último minuto.",
     "hint": "Espere un momento y vuelva a intentarlo."
   },
+  "trials_not_used": {
+    "message": "{{test}} no repite su medición.",
+    "hint": "No indique el número de repeticiones. Solo se aplica a rfc2544_back_to_back y rfc2544_system_recovery."
+  },
   "update_files_unreadable": {
     "message": "No se pudo leer la configuración o el estado de las actualizaciones.",
     "hint": "El registro del servicio indica el archivo. Elija un modo en Configuración > Actualizaciones o ejecute `stem update --mode check` (u off) para escribir de nuevo update.json; si lo borra, vuelve el valor predeterminado: buscar y avisar."
@@ -498,5 +686,61 @@
   "updates_off": {
     "message": "Las actualizaciones están desactivadas.",
     "hint": "Elija «Buscar y avisar» o «Instalar automáticamente» en Configuración > Actualizaciones."
+  },
+  "vlan_frame_large": {
+    "message": "El puerto {{interface}} envía tramas de hasta {{limit}} bytes con etiqueta VLAN, y esta prueba tiene una de {{size}}.",
+    "hint": "Elija tramas más pequeñas o aumente la MTU del puerto."
+  },
+  "vlan_frame_small": {
+    "message": "Una trama de {{size}} bytes no tiene espacio para una etiqueta VLAN y los datos de la prueba.",
+    "hint": "Con una etiqueta VLAN, que cuenta en el tamaño de la trama, elija al menos {{limit}} bytes."
+  },
+  "vlan_interface_no_ipv4": {
+    "message": "La interfaz {{interface}}, que el puerto {{port}} tiene en la VLAN {{vlan}}, no tiene dirección IPv4.",
+    "hint": "Asígnele una dirección IPv4 de la red de esa VLAN, o introduzca aquí una dirección libre de esa red para este equipo."
+  },
+  "vlan_interface_off": {
+    "message": "La interfaz {{interface}}, que el puerto {{port}} tiene en la VLAN {{vlan}}, está desactivada.",
+    "hint": "Actívela, con una dirección IPv4 de la red de esa VLAN, o introduzca aquí una dirección libre de esa red para este equipo."
+  },
+  "vlan_interface_unread": {
+    "message": "Stem no pudo averiguar si el puerto {{interface}} tiene una interfaz en la VLAN {{vlan}}.",
+    "hint": "Inténtelo de nuevo. Si vuelve a ocurrir, consulte el registro del servicio (`stem logs`)."
+  },
+  "vlan_mix": {
+    "message": "{{mix}} no se puede enviar con una etiqueta VLAN tal como está.",
+    "hint": "Con una etiqueta VLAN, que cuenta en el tamaño de la trama, elija tamaños de al menos {{limit}} bytes."
+  },
+  "vlan_no_address": {
+    "message": "El puerto {{interface}} no tiene ninguna interfaz en la VLAN {{vlan}}, así que Stem no tiene allí una dirección desde la que buscar al par.",
+    "hint": "Introduzca una dirección libre de la red de esa VLAN para este equipo. Para un dispositivo emparejado, o un par detrás de un router, cree en su lugar en este equipo una interfaz VLAN para la VLAN {{vlan}} en {{interface}}."
+  },
+  "vlan_on_vlan": {
+    "message": "La interfaz {{interface}} ya envía sus tramas en una VLAN, y una segunda etiqueta la ocultaría.",
+    "hint": "No indique el ID de VLAN para probar en esa VLAN, o elija el propio puerto."
+  },
+  "vlan_priority_alone": {
+    "message": "La prioridad forma parte de una etiqueta VLAN, y no se indicó ningún ID de VLAN.",
+    "hint": "Introduzca el ID de VLAN o no indique la prioridad."
+  },
+  "vlan_priority_range": {
+    "message": "La prioridad {{priority}} no está entre 0 y 7.",
+    "hint": "Elija una prioridad de 0 a 7."
+  },
+  "vlan_range": {
+    "message": "No existe la VLAN {{vlan}}.",
+    "hint": "Introduzca un ID de 1 a 4094, o no indique ninguno para enviar las tramas sin etiqueta."
+  },
+  "vlan_service_tag": {
+    "message": "La interfaz que el puerto {{interface}} tiene en la VLAN {{vlan}} es de tipo 802.1ad, y Stem envía tramas 802.1Q.",
+    "hint": "Cree en este equipo una interfaz 802.1Q para la VLAN {{vlan}} en {{interface}}."
+  },
+  "vlan_source": {
+    "message": "«{{address}}» no es la dirección IPv4 de un equipo.",
+    "hint": "Introduzca una dirección libre de la red de la VLAN, por ejemplo, 192.0.2.10."
+  },
+  "vlan_source_alone": {
+    "message": "Se indicó una dirección en la VLAN, pero ningún ID de VLAN.",
+    "hint": "Introduzca el ID de VLAN o no indique la dirección."
   }
 }

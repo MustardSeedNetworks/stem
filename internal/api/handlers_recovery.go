@@ -113,7 +113,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	default:
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", prevAlgorithm, err.Error())
-		writeError(w, r, storageError(err, "The new password"))
+		writeError(w, r, storageError(err, "the new password"))
 		return
 	}
 	logging.AuditPasswordChange(r.Context(), r, username,

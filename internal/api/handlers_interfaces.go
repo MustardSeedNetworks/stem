@@ -114,7 +114,7 @@ func interfaceNotApproved(name string) *apierr.Error {
 	return refuse(
 		apierr.InterfaceNotApproved,
 		i18n.RefusedInterfaceNotApproved,
-		apierr.Values{"interface": name, "command": ifapproval.Command(name)},
+		apierr.Values{valueInterface: name, "command": ifapproval.Command(name)},
 	).WithField("interface")
 }
 
@@ -161,5 +161,5 @@ func (s *Server) approvalFailure(name string, err error) error {
 	if errors.Is(err, ifpolicy.ErrUntrusted) || errors.Is(err, ifpolicy.ErrMalformed) {
 		return s.approvalsUnreadable(err)
 	}
-	return storageError(err, "The interface approval")
+	return storageError(err, "the interface approval")
 }

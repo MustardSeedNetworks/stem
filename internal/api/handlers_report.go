@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
@@ -65,9 +66,7 @@ func (m *reportMaker) key(dataDir string, trust securedir.Options) (*report.Sign
 	}
 	signer, made, err := report.OpenSigner(dataDir, trust)
 	if err != nil {
-		return nil, apierr.Wrap(err, apierr.Internal, "The key that signs reports could not be used.",
-			"Check that the `report` folder in Stem's data directory belongs to the service, or restore it from a "+
-				"backup, then retry.")
+		return nil, refuse(apierr.Internal, i18n.RefusedReportSigner, nil).WithCause(err)
 	}
 	if made {
 		// Reports signed before this, if there were any, carry another fingerprint.
@@ -115,7 +114,7 @@ func (s *Server) handleRunReport(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	record, err := s.runs.Get(id)
 	if err != nil {
-		writeError(w, r, runHistoryError(err, "The stored run could not be read."))
+		writeError(w, r, runHistoryError(err, i18n.RefusedRunUnread))
 		return
 	}
 	doc, err := runreport.Build(record, options)
@@ -182,15 +181,20 @@ func sendReport(w http.ResponseWriter, r *http.Request, signer *report.Signer, d
 // characters go to the caller as details, which are not logged: they are part of
 // somebody's name.
 func (r RunReportRequest) checkPrintable() error {
-	for _, field := range []struct{ name, value string }{
-		{"customer", r.Customer}, {"site", r.Site}, {"circuit", r.Circuit}, {"technician", r.Technician},
+	for _, field := range []struct {
+		name, value string
+		why         i18n.Refusal
+	}{
+		{"customer", r.Customer, i18n.RefusedReportCustomer},
+		{"site", r.Site, i18n.RefusedReportSite},
+		{"circuit", r.Circuit, i18n.RefusedReportCircuit},
+		{"technician", r.Technician, i18n.RefusedReportTechnician},
 	} {
 		unprintable := report.Unprintable(field.value)
 		if len(unprintable) == 0 {
 			continue
 		}
-		return apierr.New(apierr.InvalidInput, "The report cannot print every character in the "+field.name+".",
-			"Write it on one line in Latin, Greek or Cyrillic letters, without emoji.").
+		return refuse(apierr.InvalidInput, field.why, nil).
 			WithField(field.name).
 			WithDetails(apierr.Detail{Field: field.name, Reason: "cannot be printed: " + shown(unprintable)})
 	}
@@ -209,17 +213,12 @@ func shown(characters []rune) string {
 func reportError(err error) *apierr.Error {
 	switch {
 	case errors.Is(err, runreport.ErrNotReportable):
-		return apierr.Wrap(err, apierr.Precondition, "This run holds no test results to report.",
-			"Choose a run of one or more tests. A reflector's run measures nothing itself.")
+		return refuse(apierr.Precondition, i18n.RefusedReportNoResults, nil).WithCause(err)
 	case errors.Is(err, runreport.ErrOtherVersion):
-		return apierr.Wrap(err, apierr.Precondition,
-			"Another version of Stem recorded this run, and this version cannot print its results.",
-			"Run the test again, then make the report from the new run.")
+		return refuse(apierr.Precondition, i18n.RefusedReportOtherVersion, nil).WithCause(err)
 	case errors.Is(err, runreport.ErrTooLarge):
-		return apierr.Wrap(err, apierr.Precondition, "This run holds too many results for one report.",
-			"Run fewer tests or frame sizes at a time, and make a report of each run.")
+		return refuse(apierr.Precondition, i18n.RefusedReportTooLarge, nil).WithCause(err)
 	default:
-		return apierr.Wrap(err, apierr.Internal, "The report could not be made.",
-			"Look in the service log (`stem logs`) for the cause, then retry or run the test again.")
+		return refuse(apierr.Internal, i18n.RefusedReportFailed, nil).WithCause(err)
 	}
 }

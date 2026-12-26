@@ -90,9 +90,12 @@ func passwordRejection(err error) (string, *apierr.Error, bool) {
 	}
 	switch {
 	case errors.Is(err, passwordpolicy.ErrTooShort):
-		return "too_short", refused(i18n.RefusedPasswordShort, apierr.Values{"limit": passwordpolicy.MinLength}), true
+		return "too_short", refused(
+			i18n.RefusedPasswordShort,
+			apierr.Values{valueLimit: passwordpolicy.MinLength},
+		), true
 	case errors.Is(err, passwordpolicy.ErrTooLong):
-		return "too_long", refused(i18n.RefusedPasswordLong, apierr.Values{"limit": fdnpassword.MaxBytes}), true
+		return "too_long", refused(i18n.RefusedPasswordLong, apierr.Values{valueLimit: fdnpassword.MaxBytes}), true
 	case errors.Is(err, passwordpolicy.ErrBreached):
 		return "breached", refused(i18n.RefusedPasswordBreached, nil), true
 	default:
@@ -211,6 +214,6 @@ func (s *Server) writePasswordChangeError(w http.ResponseWriter, r *http.Request
 	default:
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", "argon2id", err.Error())
-		writeError(w, r, storageError(err, "The new password"))
+		writeError(w, r, storageError(err, "the new password"))
 	}
 }

@@ -233,9 +233,12 @@ func TestStorageError(t *testing.T) {
 		errors.New("disk exploded"),
 		&fs.PathError{Op: "write", Path: "/var/lib/stem/update.json", Err: syscall.ENOSPC},
 	} {
-		other := storageError(err, "The setting")
-		if e, ok := apierr.As(other); !ok || e.Code != apierr.Internal || !strings.Contains(e.Message, "The setting") {
-			t.Errorf("%v = %+v, want an internal fault naming what was not saved", err, e)
+		e, ok := apierr.As(storageError(err, "the setting"))
+		if !ok || e.Code != apierr.Internal || !strings.Contains(e.Message, "could not be saved") {
+			t.Fatalf("%v = %+v, want an internal fault", err, e)
+		}
+		if !errors.Is(e, err) || !strings.Contains(e.Cause().Error(), "save the setting") {
+			t.Errorf("cause = %v, want %v and what was not saved, for the log", e.Cause(), err)
 		}
 	}
 }

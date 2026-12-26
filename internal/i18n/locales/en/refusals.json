@@ -39,6 +39,18 @@
     "message": "The interface approvals file {{path}} is not trusted, so no interface is approved.",
     "hint": "Delete the file as an administrator. Then approve the interfaces again in Settings > Daemon > Interfaces."
   },
+  "backup_newer": {
+    "message": "A later version of Stem made this backup.",
+    "hint": "Restore it on that version or a newer one."
+  },
+  "backup_reflector_settings": {
+    "message": "Stem cannot read its reflector settings, so a backup would hold the defaults in their place.",
+    "hint": "Save the reflector settings again, or restore an earlier backup, then back up."
+  },
+  "burst_not_tested": {
+    "message": "Stem does not test burst sizes, which Y.1564 makes optional.",
+    "hint": "Leave the CBS and the EBS out."
+  },
   "campaign_device_changed": {
     "message": "The device was removed, or its address or its pairing was changed, after the campaign was planned.",
     "hint": "Check it on the Devices page, then plan the campaign again."
@@ -139,6 +151,14 @@
     "message": "Stem cannot read its device list, so it cannot be used or changed.",
     "hint": "The file is damaged, or a later version of Stem wrote it. Install that version again, or stop Stem, move {{path}} away or restore a backup, and start Stem."
   },
+  "dscp_range": {
+    "message": "There is no DSCP value {{value}}.",
+    "hint": "Enter a value from 0 to 63, or leave it out."
+  },
+  "eir_not_tested": {
+    "message": "{{test}} runs at the CIR and does not test the excess information rate.",
+    "hint": "Leave the EIR out, or run y1564_config or y1564."
+  },
   "expiry_past": {
     "message": "The expiry is not in the future.",
     "hint": "Choose a later date."
@@ -151,13 +171,57 @@
     "message": "An earlier two-way test did not end, and this computer may still be sending its frames.",
     "hint": "Restart Stem in Settings > Daemon, then start the reflector again."
   },
+  "frame_size_small": {
+    "message": "A frame of {{size}} bytes is below the minimum of {{limit}} bytes for the data of this test.",
+    "hint": "Set the frame size to at least {{limit}} bytes, or 0 for the test's default."
+  },
   "interface_missing": {
     "message": "Interface {{interface}} does not exist on this host.",
     "hint": "Choose an interface from the current list (reload the page to refresh it), then try again."
   },
+  "interface_no_link": {
+    "message": "Interface {{interface}} has no link, so Stem cannot test it.",
+    "hint": "Connect its cable and check that the other end is on, then start again."
+  },
   "interface_not_approved": {
     "message": "Interface {{interface}} needs administrator approval before Stem sends test traffic on it.",
     "hint": "An administrator approves it once in the web UI: choose Approve beside this error, or open Settings > Daemon > Interfaces, and confirm with the password. Without the web UI, run `{{command}}` on this host."
+  },
+  "license_key_missing": {
+    "message": "No license key was entered.",
+    "hint": "Paste the whole key, which starts with MSN1., then activate."
+  },
+  "link_returning": {
+    "message": "The link of interface {{interface}} is coming back: Stem changed a setting of its card.",
+    "hint": "Start again in a few seconds."
+  },
+  "link_speed_above": {
+    "message": "Interface {{interface}} carries {{speed, number(useGrouping: false)}} Mbps, and an entry cannot raise that.",
+    "hint": "Enter the speed of the path when it is slower than the link, or clear the entry."
+  },
+  "link_speed_above_bond": {
+    "message": "Interface {{interface}} carries {{speed, number(useGrouping: false)}} Mbps, and an entry cannot raise that. The interface is a bond, and a test uses one member, so its slowest active member's speed counts.",
+    "hint": "Enter the speed of the path when it is slower than the link, or clear the entry."
+  },
+  "link_speed_above_half": {
+    "message": "Interface {{interface}} carries {{speed, number(useGrouping: false)}} Mbps, and an entry cannot raise that. The link is half duplex: the frames come back over it too, so half its speed counts.",
+    "hint": "Enter the speed of the path when it is slower than the link, or clear the entry."
+  },
+  "link_speed_range": {
+    "message": "No link runs at {{speed, number(useGrouping: false)}} Mbps.",
+    "hint": "Enter a speed from 1 to 800000 Mbps, or 0 to clear the entry."
+  },
+  "link_speed_unknown": {
+    "message": "Interface {{interface}} does not say how fast its link is, so Stem cannot test it.",
+    "hint": "Enter its speed beside the interface in the web UI, or run `stem interface speed {{interface}} 1000` for 1000 Mbps, then start again. Many virtual machines do not report one."
+  },
+  "link_speeds_unread": {
+    "message": "The link speeds entered on this computer could not be read.",
+    "hint": "Check the service log (`stem logs`) for the cause, then start again."
+  },
+  "link_speeds_unusable": {
+    "message": "Stem cannot use the file with the link speeds entered on this computer: it is damaged, or a later version of Stem wrote it.",
+    "hint": "On the interface, enter the speed of the link or clear it. Stem then starts a new file and keeps the old one under another name."
   },
   "mfa_already_on": {
     "message": "An authenticator is already set up.",
@@ -174,6 +238,10 @@
   "mfa_not_started": {
     "message": "No authenticator setup is in progress.",
     "hint": "Start the authenticator setup again from Settings, then enter the code it shows."
+  },
+  "mix_not_here": {
+    "message": "{{test}} cannot run {{mix}}.",
+    "hint": "Leave the mix out for this test. IMIX runs with rfc2544_throughput and rfc2544_latency, and EMIX with the Y.1564 tests."
   },
   "no_dataplane": {
     "message": "This build of Stem cannot transmit test traffic.",
@@ -194,6 +262,26 @@
   "no_session": {
     "message": "The request carried no session.",
     "hint": "Sign in again, then retry."
+  },
+  "not_saved": {
+    "message": "The change could not be saved.",
+    "hint": "Check that the service's data directory is writable, and the service log (`stem logs`) for the cause, then retry."
+  },
+  "not_saved_damaged": {
+    "message": "The change could not be saved: the file is damaged, so it stays as it is.",
+    "hint": "See `stem logs` for the file. Stem makes a new one once it is moved away."
+  },
+  "not_saved_denied": {
+    "message": "The change could not be saved: Stem's account may not use the file, or others can change it.",
+    "hint": "See `stem logs` for the file, make the account Stem runs as its owner again, then retry."
+  },
+  "not_saved_later": {
+    "message": "The change could not be saved: a later version of Stem wrote the file, so it stays as it is.",
+    "hint": "Install that version again, or see `stem logs` for the file. Stem makes a new one once it is moved away."
+  },
+  "nothing_to_stop": {
+    "message": "No test or reflector is running, so there is nothing to stop.",
+    "hint": "Refresh the page to see the current run state."
   },
   "pairing_code_damaged": {
     "message": "The pairing code is incomplete or has a mistake in it.",
@@ -295,6 +383,10 @@
     "message": "This password is too easy to guess. Use a longer passphrase of several unrelated words, and avoid the username and the product name.",
     "hint": "Choose a password that meets the rule, then submit again."
   },
+  "path_rtt": {
+    "message": "No path can meet a maximum RTT of {{maximum, number(useGrouping: false)}} ms with a minimum of {{minimum, number(useGrouping: false)}} ms.",
+    "hint": "Set the highest baseline RTT that passes, above 0 and at least the minimum."
+  },
   "peer_not_paired": {
     "message": "This test needs a paired reflector, and the device at {{address}} is not paired.",
     "hint": "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
@@ -302,6 +394,10 @@
   "peer_not_saved": {
     "message": "This test needs a paired reflector, and no device is saved at {{address}}.",
     "hint": "Save the device and pair it on the Devices page."
+  },
+  "policing_not_tested": {
+    "message": "{{test}} does not test traffic policing.",
+    "hint": "Turn it off, or run y1564_config or y1564."
   },
   "probe_late": {
     "message": "The probe did not end in time.",
@@ -323,9 +419,73 @@
     "message": "The recovery token is wrong or has expired.",
     "hint": "Run the command on the recovery page again to read the current token; if it has expired, create the trigger file again for a new one."
   },
+  "reflector_oui": {
+    "message": "OUI filter \"{{filter}}\" is not a vendor prefix.",
+    "hint": "Enter three bytes in hex, such as 00:C0:17."
+  },
+  "reflector_port": {
+    "message": "Port {{port}} is outside the UDP port range.",
+    "hint": "Enter a port from 1 to 65535, or 0 for the profile's default."
+  },
+  "reflector_profile": {
+    "message": "Reflector profile \"{{profile}}\" is not one stem knows.",
+    "hint": "Choose one of: {{choices}}."
+  },
+  "reflector_running": {
+    "message": "The reflector is running, and its configuration cannot change while it runs.",
+    "hint": "Stop the reflector, save the configuration, then start it again."
+  },
+  "reflector_signature": {
+    "message": "Signature filter \"{{filter}}\" is not one stem knows.",
+    "hint": "Choose all, ito, probeot, dataot, latency, rfc2544, y1564, custom or msn."
+  },
+  "reflector_signatures": {
+    "message": "{{count}} signature filters were given; the reflector takes exactly one.",
+    "hint": "Send a single signature filter."
+  },
   "release_notes_unreachable": {
     "message": "The release notes could not be fetched.",
     "hint": "Check that this host can reach the release source, then open Settings > Updates again."
+  },
+  "report_circuit": {
+    "message": "The report cannot print every character in the Circuit field.",
+    "hint": "Write it on one line in Latin, Greek or Cyrillic letters, without emoji."
+  },
+  "report_customer": {
+    "message": "The report cannot print every character in the Customer field.",
+    "hint": "Write it on one line in Latin, Greek or Cyrillic letters, without emoji."
+  },
+  "report_failed": {
+    "message": "The report could not be made.",
+    "hint": "Look in the service log (`stem logs`) for the cause, then retry or run the test again."
+  },
+  "report_no_results": {
+    "message": "This run holds no test results to report.",
+    "hint": "Choose a run of one or more tests. A reflector's run measures nothing itself."
+  },
+  "report_other_version": {
+    "message": "Another version of Stem recorded this run, and this version cannot print its results.",
+    "hint": "Run the test again, then make the report from the new run."
+  },
+  "report_signer": {
+    "message": "The key that signs reports could not be used.",
+    "hint": "Check that the `report` folder in Stem's data directory belongs to the service, or restore it from a backup, then retry."
+  },
+  "report_site": {
+    "message": "The report cannot print every character in the Site field.",
+    "hint": "Write it on one line in Latin, Greek or Cyrillic letters, without emoji."
+  },
+  "report_technician": {
+    "message": "The report cannot print every character in the Technician field.",
+    "hint": "Write it on one line in Latin, Greek or Cyrillic letters, without emoji."
+  },
+  "report_too_large": {
+    "message": "This run holds too many results for one report.",
+    "hint": "Run fewer tests or frame sizes at a time, and make a report of each run."
+  },
+  "restore_while_running": {
+    "message": "A test or the reflector is running, and the settings cannot change under it.",
+    "hint": "Stop it, then restore the backup again."
   },
   "rollback_point_changed": {
     "message": "Another update has run since this page was loaded.",
@@ -342,6 +502,30 @@
   "run_in_progress": {
     "message": "A test or the reflector is already running.",
     "hint": "Stop the current run on the Tests page, or wait for it to finish, then start again."
+  },
+  "run_missing": {
+    "message": "Stem holds no run with that ID.",
+    "hint": "It may have been deleted, or removed to make room for newer runs. Refresh the Results page to see the runs it holds."
+  },
+  "run_no_interface": {
+    "message": "No network interface is selected for this run.",
+    "hint": "Choose the interface to test from in the run form, or pass `-i <interface>` to `stem test`."
+  },
+  "run_no_peer": {
+    "message": "No peer is set: test traffic needs a reflector to send to.",
+    "hint": "Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again."
+  },
+  "run_not_deleted": {
+    "message": "The run could not be deleted.",
+    "hint": "Check that the `runs` folder in Stem's data directory belongs to the service, and the service log (`stem logs`) for the cause, then retry."
+  },
+  "run_unread": {
+    "message": "The stored run could not be read.",
+    "hint": "Check that the `runs` folder in Stem's data directory belongs to the service, and the service log (`stem logs`) for the cause, then retry."
+  },
+  "runs_not_cleared": {
+    "message": "The run history could not be cleared in full.",
+    "hint": "Check that the `runs` folder in Stem's data directory belongs to the service, and the service log (`stem logs`) for the cause, then retry."
   },
   "session_ended": {
     "message": "Your session has ended or is not valid.",
@@ -459,6 +643,10 @@
     "message": "Too many requests from this address in the last minute.",
     "hint": "Wait a moment, then retry."
   },
+  "trials_not_used": {
+    "message": "{{test}} does not repeat its measurement.",
+    "hint": "Leave the number of trials out. It applies to rfc2544_back_to_back and rfc2544_system_recovery."
+  },
   "update_files_unreadable": {
     "message": "The update settings or status could not be read.",
     "hint": "The service log names the file. Choose an update mode in Settings > Updates or run `stem update --mode check` (or off) to rewrite update.json; deleting it restores the default, check and notify."
@@ -498,5 +686,61 @@
   "updates_off": {
     "message": "Updates are off.",
     "hint": "Choose Check and notify, or Install automatically, in Settings > Updates."
+  },
+  "vlan_frame_large": {
+    "message": "Port {{interface}} sends frames of up to {{limit}} bytes with a VLAN tag, and this test has one of {{size}}.",
+    "hint": "Choose smaller frames, or raise the port's MTU."
+  },
+  "vlan_frame_small": {
+    "message": "A frame of {{size}} bytes has no room for a VLAN tag and the test's data.",
+    "hint": "With a VLAN tag, which the frame size counts, choose at least {{limit}} bytes."
+  },
+  "vlan_interface_no_ipv4": {
+    "message": "Interface {{interface}}, which port {{port}} has on VLAN {{vlan}}, has no IPv4 address.",
+    "hint": "Give it an IPv4 address of that VLAN's network, or enter a free address of the network here for this computer."
+  },
+  "vlan_interface_off": {
+    "message": "Interface {{interface}}, which port {{port}} has on VLAN {{vlan}}, is turned off.",
+    "hint": "Turn it on, with an IPv4 address of that VLAN's network, or enter a free address of the network here for this computer."
+  },
+  "vlan_interface_unread": {
+    "message": "Stem could not find out whether port {{interface}} has an interface on VLAN {{vlan}}.",
+    "hint": "Try again. If it happens again, check the service log (`stem logs`)."
+  },
+  "vlan_mix": {
+    "message": "{{mix}} cannot be sent with a VLAN tag as it is entered.",
+    "hint": "With a VLAN tag, which the frame size counts, choose sizes of at least {{limit}} bytes."
+  },
+  "vlan_no_address": {
+    "message": "Port {{interface}} has no interface on VLAN {{vlan}}, so Stem has no address there to find the peer from.",
+    "hint": "Enter a free address of that VLAN's network for this computer. For a paired device, or a peer behind a router, give this computer a VLAN interface for VLAN {{vlan}} on {{interface}} instead."
+  },
+  "vlan_on_vlan": {
+    "message": "Interface {{interface}} already puts its frames on a VLAN, and a second tag would hide it.",
+    "hint": "Leave the VLAN ID out to test on that VLAN, or choose the port itself."
+  },
+  "vlan_priority_alone": {
+    "message": "A priority is part of a VLAN tag, and no VLAN ID is set.",
+    "hint": "Enter the VLAN ID, or leave the priority out."
+  },
+  "vlan_priority_range": {
+    "message": "The priority {{priority}} is outside 0 to 7.",
+    "hint": "Choose a priority from 0 to 7."
+  },
+  "vlan_range": {
+    "message": "There is no VLAN {{vlan}}.",
+    "hint": "Enter an ID from 1 to 4094, or leave it out to send the frames without a tag."
+  },
+  "vlan_service_tag": {
+    "message": "The interface that port {{interface}} has on VLAN {{vlan}} is of the 802.1ad kind, and Stem sends 802.1Q frames.",
+    "hint": "Give this computer an 802.1Q interface for VLAN {{vlan}} on {{interface}}."
+  },
+  "vlan_source": {
+    "message": "\"{{address}}\" is not an IPv4 address of a computer.",
+    "hint": "Enter a free address of the VLAN's network, such as 192.0.2.10."
+  },
+  "vlan_source_alone": {
+    "message": "An address in the VLAN is set, and no VLAN ID.",
+    "hint": "Enter the VLAN ID, or leave the address out."
   }
 }
