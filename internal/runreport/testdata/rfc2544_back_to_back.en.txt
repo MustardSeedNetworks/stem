@@ -31,7 +31,7 @@ The far end's link speed was not checked.
 ## RFC 2544 back-to-back frames
 [inconclusive] INCONCLUSIVE | Measured, with no acceptance criteria to judge it against.
 Method: Bursts at line rate with the smallest gaps, up to two seconds of line rate, with a rest after each so the device can empty its buffers.
-Pass or fail: None. RFC 2544 sets no limit. If pauses take more than 2 % off a burst, it is sent again, up to three times. If they still do, the result is a lower bound. A device above about 99 % of line rate gets a lower bound only, because the difference between the two clocks hides its limit. With a network card that does not report what it has sent, that begins at about 98 %. In these cases the burst is not sent again. Inconclusive without a figure when they leave next to nothing. If a burst lost a frame before half the length of one that came back whole, the result says that the figure is not the size of the buffers.
+Pass or fail: None. RFC 2544 sets no limit. If pauses take more than 2 % off a burst, it is sent again, up to three times. If they still do, the result is a lower bound. A device above about 99 % of line rate gets a lower bound only, because the difference between the two clocks hides its limit. With a network card that does not report what it has sent, that begins at about 98 %. In these cases the burst is not sent again. Inconclusive without a figure when the pauses or the difference between the clocks leave next to nothing. If a burst lost a frame before half the length of one that came back whole, the result says that the figure is not the size of the buffers.
 Standard: RFC 2544 section 26.4, which recommends 50 trials; the default is 3.
 Trials: 3
 Packet path in the test computer: XDP (native, zero-copy)
@@ -41,7 +41,7 @@ Frame size | Mean burst, frames | Shortest | Longest | Trials | Frames sent | Fr
 1518 bytes | ≥ 162,548 | ≥ 162,548 | ≥ 162,548 | 3 | 487,644 | 487,644
 
 ## What these tests do not show
-RFC 2544 back-to-back frames: Not the device's buffer size, which also depends on how fast it forwards. If this computer paused, the figure can read too high for a device whose forwarding rate changes during a burst or lies between 99.9 % and 100 % of line rate, or if frames were lost outside the device's buffers. A pause in the network card itself is not noticed.
+RFC 2544 back-to-back frames: Not the device's buffer size, which also depends on how fast it forwards. If this computer paused, the figure can read too high for a device whose forwarding rate changes during a burst or lies between 99.9 % and 100 % of line rate, or if frames were lost outside the device's buffers. A pause in the network card itself is not noticed. A burst can go out up to 0.04 % slower than the line, measured by the line's own clock: 0.02 % for the clocks and 0.02 % that Stem stays below line rate if the network card does not report what it has sent. So when a burst of 2 s came back whole, the device's limit can be shorter than that burst, by up to 0.04 % ÷ (1 − f).
 
 UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 

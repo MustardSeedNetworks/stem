@@ -288,7 +288,7 @@ int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t 
         result->near_line_rate = hidden && !paused;
         const double least =
             found.whole == result->longest_tried ? BURST_LEAST_SHARE : BURST_LIMITED_SHARE;
-        if (!by_clocks && (double)found.proven < (double)found.whole * least) {
+        if ((double)found.proven < (double)found.whole * least) {
             result->generator_limited = result->trials == 0;
             return 0;
         }

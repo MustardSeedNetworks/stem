@@ -61,6 +61,12 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 			"at least 941 frames. The device forwards so close to line rate",
 		},
 		{
+			"burst, nothing left by the clocks",
+			burst(func(r *BackToBackResultCLI) { r.GeneratorLimited, r.LowerBound, r.NearLineRate = true, true, true }),
+			modtypes.VerdictInconclusive,
+			"hides the longest burst it returns whole",
+		},
+		{
 			"burst, a loss no full buffer explains",
 			burst(func(r *BackToBackResultCLI) { r.EarlyLossFrame, r.MaxBurstFrames, r.LowerBound = 3, 124, true }),
 			modtypes.VerdictInconclusive,

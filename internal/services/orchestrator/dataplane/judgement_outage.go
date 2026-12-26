@@ -17,6 +17,8 @@ func (r *BackToBackResultCLI) Judge() modtypes.Judgement {
 		return notMeasured(i18n.NoTrials)
 	case r.FramesReceived == 0:
 		return notMeasured(i18n.NothingReturned)
+	case r.GeneratorLimited && r.NearLineRate:
+		return modtypes.Inconclusive(i18n.BurstLostInClocks.Why())
 	case r.GeneratorLimited:
 		return modtypes.Inconclusive(i18n.BurstAt(r.LineSharePct))
 	case r.HostDrops > 0:

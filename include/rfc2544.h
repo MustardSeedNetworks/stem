@@ -197,7 +197,7 @@ typedef struct {
     uint64_t frames_sent;
     uint64_t frames_recv;
     uint64_t host_drops;        /* Lost in the test master's own socket */
-    bool     generator_limited; /* Pauses left next to nothing of what came back whole */
+    bool     generator_limited; /* Pauses, or the clocks, left next to nothing of what came back */
     bool     lower_bound;       /* They left less of it than the device returned */
     bool     near_line_rate;    /* Not they but the difference between two clocks did */
     double   line_share_pct;    /* How near line rate the first burst with a gap came */

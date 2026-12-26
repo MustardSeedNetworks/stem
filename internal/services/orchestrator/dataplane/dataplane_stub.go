@@ -528,8 +528,8 @@ type BackToBackResultCLI struct {
 	// LowerBound says that the figures are at least so many frames: more came back, but
 	// this computer's pauses had helped the device.
 	LowerBound bool `json:"lowerBound"`
-	// NearLineRate says that no pause but the difference between two clocks caused that: the
-	// device forwards so close to line rate that its limit cannot be told.
+	// NearLineRate says that no pause but the difference between two clocks caused that, or
+	// left no figure at all: the device forwards so close to line rate that its limit cannot be told.
 	NearLineRate bool    `json:"nearLineRate"`
 	LineSharePct float64 `json:"lineSharePct"`
 	// BurstsResent counts bursts sent again because this computer paused in them.

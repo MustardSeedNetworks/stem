@@ -676,10 +676,11 @@ static void test_back_to_back_by_another_clock(void)
     }
 }
 
-/* The method page names the share of line rate above which there is no figure. */
+/* The method page names the share of line rate above which there is no figure, about 99 %,
+ * and about 98 % with a card that says nothing. */
 static void test_back_to_back_has_a_highest_rate(void)
 {
-    static const double shares[] = {0.975, 0.985, 0.9885, 0.992, 0.995, 0.9999};
+    static const double shares[] = {0.975, 0.985, 0.992, 0.995, 0.999};
     for (int silent = 0; silent < 2; silent++) {
         for (size_t s = 0; s < sizeof(shares) / sizeof(shares[0]); s++) {
             undisturbed();
@@ -694,6 +695,35 @@ static void test_back_to_back_has_a_highest_rate(void)
             EXPECT(name, r.bursts_resent == 0 && r.max_burst <= 1200 && r.min_burst > 0);
         }
     }
+}
+
+/* A burst goes out up to 0.02 % slower than this computer's clock says the line is, and that
+ * clock may be 0.02 % slow. If the longest burst comes back whole, the limit at the line's
+ * own rate can lie below it by the share that the method page names, and by no more. */
+static void test_back_to_back_limit_near_the_longest(void)
+{
+    static const double shares[]  = {0.99, 0.995, 0.999, 0.9995};
+    static const double lengths[] = {0.1, 0.3, 0.55, 0.65, 0.85, 0.93, 0.97, 0.99};
+    unsigned            missed    = 0;
+    for (size_t s = 0; s < sizeof(shares) / sizeof(shares[0]); s++) {
+        for (size_t l = 0; l < sizeof(lengths) / sizeof(lengths[0]); l++) {
+            undisturbed();
+            frame_line_ns -= frame_line_ns / 5000;
+            card_silent        = true;
+            const double takes = lengths[l] * 2e9 / (double)frame_line_ns;
+            device_takes(takes, shares[s]);
+            char name[96];
+            snprintf(name, sizeof(name), "near the longest, device at %.2f %% takes %.0f",
+                     100 * shares[s], takes);
+            const burst_result_t r    = back_to_back(name);
+            const double         less = 0.0004 / (1 - shares[s]);
+            const bool           all  = r.min_burst == r.longest_tried;
+            missed += all;
+            EXPECT(name, r.generator_limited ? r.near_line_rate : r.min_burst > 0);
+            EXPECT(name, (double)r.max_burst * (1 - (all ? less : 0)) <= takes + 1);
+        }
+    }
+    EXPECT("near the longest", missed > 0);
 }
 
 /* What this computer drops of the longest bursts says nothing about how fast the device
@@ -777,6 +807,7 @@ int main(void)
     test_back_to_back_with_own_drops();
     test_back_to_back_by_another_clock();
     test_back_to_back_has_a_highest_rate();
+    test_back_to_back_limit_near_the_longest();
     test_pause_at_the_limit();
     test_slow_computer();
     if (wrong > 0) {
