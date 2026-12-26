@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: ae9b02da50d03fa35dc254f7a257b2d84218ab5aec1d0c3981199744cadabb0f -->
+     English SHA-256: bd674cefc18195ef8021524b954cfa38951f4b285ca3d093e7607020b7c7ea60 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -68,10 +68,12 @@ inglés, `TEST_METHODS.md`, es el original.
 - **A lost link.** Una prueba no se considera medida si el puerto que usa se quedó sin
   enlace en cualquier momento mientras se ejecutaba, o si fue desactivado: en ese caso
   se pierden tramas y nada indica si la causa fue el cable, el puerto o el dispositivo.
-  No empieza ningún ensayo más. Solo se permite que pierda el enlace el flujo de
-  `rfc2544_reset`, porque un dispositivo conectado al mismo cable lo interrumpe al
-  reiniciarse. En una agregación de enlaces o un puente, Stem vigila también las
-  tarjetas de red que hay por debajo, pero no los puertos virtuales.
+  No empieza ningún ensayo más. Reiniciar el reflector en el otro equipo durante una
+  prueba también puede cortar el enlace, y entonces la prueba tampoco se considera
+  medida. Solo se permite que pierda el enlace el flujo de `rfc2544_reset`, porque un
+  dispositivo conectado al mismo cable lo interrumpe al reiniciarse. En una agregación
+  de enlaces o un puente, Stem vigila también las tarjetas de red que hay por debajo,
+  pero no los puertos virtuales.
 - **Timing.** El retardo de cada trama que vuelve se mide con el reloj del Stem que
   hace la prueba. El mínimo, la media y el máximo son exactos. Un percentil nunca
   es demasiado bajo, y es demasiado alto en un 0,78 % como máximo.

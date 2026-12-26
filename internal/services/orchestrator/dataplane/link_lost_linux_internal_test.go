@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -165,8 +166,8 @@ func TestALostLinkIsNoticedThroughAnInterfaceOnTop(t *testing.T) {
 	}
 	ip(t, "link", "set", vethReflector, "down")
 	time.Sleep(settles)
-	if err := onVLAN(); !errors.Is(err, ErrLinkLost) {
-		t.Errorf("on the VLAN: %v, want %v", err, ErrLinkLost)
+	if err := onVLAN(); !errors.Is(err, ErrLinkLost) || !strings.Contains(err.Error(), vlan) {
+		t.Errorf("on the VLAN: %v, want %v with its name", err, ErrLinkLost)
 	}
 }
 

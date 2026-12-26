@@ -374,8 +374,9 @@ AF_PACKET counts as sent, and XDP counts them once they are in its ring. The ker
 counts how often a port lost or got its link, so a test compares that count with the
 one it began with: before each trial, after 100 ms in which nothing went out, and at
 its end. It takes the first count when the packet path is open and the link is back,
-so a restart that Stem caused is not in it. A changed count means not measured. The
-stream of the reset test is excepted.
+so a restart that Stem caused is not in it. A changed count means not measured, and
+the log names the port or card, of 32 at most. The stream of the reset test is
+excepted.
 
 The Reflector page and Settings > Interfaces show `path`, the attach mode and
 `detail`, at the size of the existing XDP-support line. The fallback is

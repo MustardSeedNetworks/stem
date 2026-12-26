@@ -392,17 +392,20 @@ func (c *Context) portError() error {
 	if c.ctx == nil {
 		return nil
 	}
-	return errorOfPort(C.rfc2544_test_port(c.ctx))
+	var changed [C.IF_NAMESIZE]C.char
+	return errorOfPort(C.rfc2544_test_port(c.ctx, &changed[0]), &changed[0])
 }
 
-func errorOfPort(state C.port_state_t) error {
+// errorOfPort names the port or card whose link changed: below a bridge, it need not be the
+// one that the test uses.
+func errorOfPort(state C.port_state_t, changed *C.char) error {
 	switch state {
 	case C.PORT_GONE:
 		return ErrPortGone
 	case C.PORT_OFF:
 		return ErrPortOff
 	case C.PORT_LINK_LOST:
-		return ErrLinkLost
+		return fmt.Errorf("%w: %s", ErrLinkLost, C.GoString(changed))
 	default:
 		return nil
 	}
@@ -412,12 +415,15 @@ func errorOfPort(state C.port_state_t) error {
 // frames of its own.
 func WatchPort(iface string) func() error {
 	name := C.CString(iface)
-	index, changes := C.if_nametoindex(name), C.rfc2544_link_changes(name)
+	index := C.if_nametoindex(name)
+	var links C.link_counts_t
+	C.rfc2544_count_links(name, &links)
 	C.free(unsafe.Pointer(name))
 	return func() error {
 		port := C.CString(iface)
 		defer C.free(unsafe.Pointer(port))
-		return errorOfPort(C.rfc2544_port_state(index, port, changes))
+		var changed [C.IF_NAMESIZE]C.char
+		return errorOfPort(C.rfc2544_port_state(index, port, &links, &changed[0]), &changed[0])
 	}
 }
 

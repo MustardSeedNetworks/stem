@@ -436,12 +436,18 @@ void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t
 
 void rfc2544_watch_link(rfc2544_ctx_t *ctx)
 {
-    ctx->link_changes = rfc2544_link_changes(ctx->interface);
+    rfc2544_count_links(ctx->interface, &ctx->links);
 }
 
-port_state_t rfc2544_test_port(const rfc2544_ctx_t *ctx)
+port_state_t rfc2544_test_port(const rfc2544_ctx_t *ctx, char changed[IF_NAMESIZE])
 {
-    return rfc2544_port_state(ctx->if_index, ctx->interface, ctx->link_changes);
+    return rfc2544_port_state(ctx->if_index, ctx->interface, &ctx->links, changed);
+}
+
+static bool port_failed(const rfc2544_ctx_t *ctx)
+{
+    char changed[IF_NAMESIZE];
+    return rfc2544_test_port(ctx, changed) != PORT_READY;
 }
 
 /* How long a test that sends a number of frames waits to send before it looks at the port. */
@@ -450,7 +456,7 @@ port_state_t rfc2544_test_port(const rfc2544_ctx_t *ctx)
 /* Whether waiting to send is in vain: nothing went out since last_sent_ns, and nothing will. */
 static bool cannot_send(const rfc2544_ctx_t *ctx, uint64_t last_sent_ns)
 {
-    return get_timestamp_ns() - last_sent_ns > SEND_WAIT_NS && rfc2544_test_port(ctx) != PORT_READY;
+    return get_timestamp_ns() - last_sent_ns > SEND_WAIT_NS && port_failed(ctx);
 }
 
 bool rfc2544_is_cancelled(const rfc2544_ctx_t *ctx)
@@ -497,8 +503,7 @@ int rfc2544_init(rfc2544_ctx_t **ctx_out, const char *interface)
 
     strncpy(ctx->interface, interface, sizeof(ctx->interface) - 1);
     strncpy(ctx->config.interface, interface, sizeof(ctx->config.interface) - 1);
-    ctx->if_index     = if_nametoindex(interface);
-    ctx->link_changes = -1;
+    ctx->if_index = if_nametoindex(interface);
 
     /* Initialize defaults */
     rfc2544_default_config(&ctx->config);
@@ -562,7 +567,7 @@ int rfc2544_configure(rfc2544_ctx_t *ctx, const rfc2544_config_t *config)
         rfc2544_log(LOG_ERROR, "Cannot configure while test is running");
         return -EBUSY;
     }
-    ctx->link_changes = -1; /* Opening the packet path may restart the link */
+    ctx->links.count = 0; /* Opening the packet path may restart the link */
 
     /* Rebuild the platform only when an input to it changes. The kernel
      * releases an AF_XDP socket's queue in deferred work, so binding the same
@@ -822,7 +827,7 @@ int rfc2544_prepare_platform(rfc2544_ctx_t *ctx)
     }
     if (ctx->platform && ctx->workers && ctx->num_workers > 0) {
         /* Every trial begins here. After a lost link the test has no result, however it goes on. */
-        return ctx->link_changes >= 0 && rfc2544_test_port(ctx) != PORT_READY ? -ENETDOWN : 0;
+        return ctx->links.count > 0 && port_failed(ctx) ? -ENETDOWN : 0;
     }
 
     const platform_ops_t *platform = select_platform(ctx);

@@ -1922,6 +1922,24 @@ jobs:
             exit 1
           fi
 
+      # The reset test cannot be judged on a runner that is too slow to find a rate, and
+      # says so. The full runs on main go on until it was measured once: a failure ends
+      # that, and so does never getting a measurement.
+      - name: Measure the reset test
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          for _ in $(seq 12); do
+            sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -v -count=1 \
+              -run '^TestTheResetTestTimesALostLink$/^during_the_reset$' \
+              ./internal/services/orchestrator/dataplane | tee reset-test.log
+            grep -q -e '--- PASS: TestTheResetTestTimesALostLink/during_the_reset' reset-test.log
+            grep -q 'inconclusive:' reset-test.log || exit 0
+          done
+          echo "::error::The runner was too slow every time, so the reset test was not measured."
+          exit 1
+
   # Phone width (owner 2026-09-15: everything works at 390x844). The fleet's one
   # definition of "works" lives in MustardSeedNetworks/.github; this job points
   # it at stem's own daemon, since every route is behind a session and a static

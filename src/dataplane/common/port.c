@@ -7,20 +7,17 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <dirent.h>
 #include <net/if.h>
 #include <unistd.h>
 
 #include "rfc2544_internal.h"
 
-#define PORT_FILE "/sys/class/net/%s/%s"
-/* A VLAN on a bridge over a bond of cards is three deep. */
-#define PORTS_BELOW 4
+#define PORT_DIRECTORY "/sys/class/net/%s/"
 
 static bool read_number(const char *port, const char *name, const char *format, void *value)
 {
     char path[256];
-    snprintf(path, sizeof(path), PORT_FILE, port, name);
+    snprintf(path, sizeof(path), PORT_DIRECTORY "%s", port, name);
     FILE *file = fopen(path, "r");
     if (!file) {
         return false;
@@ -30,48 +27,66 @@ static bool read_number(const char *port, const char *name, const char *format, 
     return found;
 }
 
-/* Only cards count: the virtual ports of a bridge come and go with containers and virtual
- * machines, and have no part in the way to the device. */
-static int64_t changes_below(const char *port, int depth)
-{
-    static const char LOWER[] = "lower_";
-
-    char path[256];
-    snprintf(path, sizeof(path), PORT_FILE, port, "");
-    DIR *directory = depth > 0 ? opendir(path) : NULL;
-    if (!directory) {
-        return 0;
-    }
-    int64_t              total = 0;
-    const struct dirent *entry;
-    while ((entry = readdir(directory)) != NULL) {
-        if (strncmp(entry->d_name, LOWER, sizeof(LOWER) - 1) != 0) {
-            continue;
-        }
-        const char *below   = entry->d_name + sizeof(LOWER) - 1;
-        int64_t     changes = 0;
-        snprintf(path, sizeof(path), PORT_FILE, below, "device");
-        if (access(path, F_OK) == 0 &&
-            read_number(below, "carrier_changes", "%" SCNd64, &changes)) {
-            total += changes;
-        }
-        total += changes_below(below, depth - 1);
-    }
-    closedir(directory);
-    return total;
-}
-
-int64_t rfc2544_link_changes(const char *port)
+static void add_link(const char *port, link_counts_t *counts)
 {
     int64_t changes;
-    if (!read_number(port, "carrier_changes", "%" SCNd64, &changes)) {
-        return -1;
+    if (counts->count < WATCHED_LINKS &&
+        read_number(port, "carrier_changes", "%" SCNd64, &changes)) {
+        snprintf(counts->link[counts->count].name, IF_NAMESIZE, "%s", port);
+        counts->link[counts->count++].changes = changes;
     }
-    return changes + changes_below(port, PORTS_BELOW);
 }
 
-port_state_t rfc2544_port_state(unsigned if_index, const char *port, int64_t link_changes)
+/* Only cards count: the virtual ports of a bridge come and go with containers and virtual
+ * machines, and have no part in the way to the device. */
+void rfc2544_count_links(const char *port, link_counts_t *counts)
 {
+    memset(counts, 0, sizeof(*counts));
+    add_link(port, counts);
+
+    struct if_nameindex *all = if_nameindex();
+    if (!all) {
+        return;
+    }
+    /* The port, and what is found below it: a VLAN on a bridge over a bond, say. The oldest
+     * ports come first, so those of containers are the ones that may not fit. */
+    char     found[WATCHED_LINKS][IF_NAMESIZE];
+    uint32_t ports = 1;
+    snprintf(found[0], IF_NAMESIZE, "%s", port);
+    for (uint32_t i = 0; i < ports; i++) {
+        for (const struct if_nameindex *below = all; below->if_name; below++) {
+            char path[256];
+            snprintf(path, sizeof(path), PORT_DIRECTORY "lower_%s", found[i], below->if_name);
+            if (access(path, F_OK) != 0) {
+                continue;
+            }
+            snprintf(path, sizeof(path), PORT_DIRECTORY "device", below->if_name);
+            if (access(path, F_OK) == 0) {
+                add_link(below->if_name, counts);
+            }
+            if (ports < WATCHED_LINKS) {
+                snprintf(found[ports++], IF_NAMESIZE, "%s", below->if_name);
+            }
+        }
+    }
+    if_freenameindex(all);
+}
+
+/* Whether the link has changed since then, or its card is no longer there. */
+static bool link_changed(const link_counts_t *now, const char *name, int64_t then)
+{
+    for (uint32_t i = 0; i < now->count; i++) {
+        if (strcmp(now->link[i].name, name) == 0) {
+            return now->link[i].changes != then;
+        }
+    }
+    return true;
+}
+
+port_state_t rfc2544_port_state(unsigned if_index, const char *port, const link_counts_t *then,
+                                char changed[IF_NAMESIZE])
+{
+    changed[0] = '\0';
     char name[IF_NAMESIZE];
     if (if_index != 0 && !if_indextoname(if_index, name) && errno == ENXIO) {
         return PORT_GONE;
@@ -80,8 +95,14 @@ port_state_t rfc2544_port_state(unsigned if_index, const char *port, int64_t lin
     if (read_number(port, "flags", "%x", &flags) && !(flags & IFF_UP)) {
         return PORT_OFF;
     }
-    if (link_changes >= 0 && rfc2544_link_changes(port) != link_changes) {
-        return PORT_LINK_LOST;
+    link_counts_t now;
+    rfc2544_count_links(port, &now);
+    /* From the lowest up: the link of a VLAN or a bridge only follows its card's. */
+    for (uint32_t i = then->count; i-- > 0;) {
+        if (link_changed(&now, then->link[i].name, then->link[i].changes)) {
+            memcpy(changed, then->link[i].name, IF_NAMESIZE);
+            return PORT_LINK_LOST;
+        }
     }
     return PORT_READY;
 }
