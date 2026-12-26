@@ -154,6 +154,7 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
 		src/dataplane/common/latency.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_pattern tests/c/test_pattern.c $(C_PATTERN_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_broadcast_session tests/c/test_broadcast_session.c \
@@ -195,6 +196,8 @@ ifeq ($(UNAME),Linux)
 	$(CC) $(CFLAGS) -o bin/test_y1564_services tests/c/test_y1564_services.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_duplicates tests/c/test_duplicates.c \
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_integrity tests/c/test_integrity.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_vlan_marks tests/c/test_vlan_marks.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
@@ -264,6 +267,7 @@ else ifeq ($(UNAME),Darwin)
 	$(CC) $(CFLAGS) -o bin/test_latency_percentiles tests/c/test_latency_percentiles.c \
 		src/dataplane/common/latency.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_imix_schedule tests/c/test_imix_schedule.c $(C_IMIX_SRCS) $(C_LDFLAGS)
+	$(CC) $(CFLAGS) -o bin/test_pattern tests/c/test_pattern.c $(C_PATTERN_SRCS) $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_netally_reflector tests/c/test_netally_reflector.c \
 		src/reflector/netally.c src/reflector/packet.c src/reflector/util.c $(C_LDFLAGS)
 	$(CC) $(CFLAGS) -o bin/test_broadcast_session tests/c/test_broadcast_session.c \
@@ -273,6 +277,7 @@ else ifeq ($(UNAME),Darwin)
 	./bin/test_packet_parse
 	./bin/test_latency_percentiles
 	./bin/test_imix_schedule
+	./bin/test_pattern
 	./bin/test_netally_reflector
 	./bin/test_broadcast_session
 	@echo "Note: Protocol tests require Linux networking APIs"
@@ -309,6 +314,8 @@ c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UB
 		tests/c/test_latency_percentiles.c src/dataplane/common/latency.c -pthread -lm
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_imix_schedule_asan \
 		tests/c/test_imix_schedule.c $(C_IMIX_SRCS) -pthread -lm
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_pattern_asan \
+		tests/c/test_pattern.c $(C_PATTERN_SRCS) -pthread -lm
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_netally_reflector_asan \
 		tests/c/test_netally_reflector.c src/reflector/netally.c src/reflector/packet.c \
 		src/reflector/util.c -pthread -lm
@@ -337,6 +344,8 @@ ifeq ($(UNAME),Linux)
 		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_duplicates_asan \
 		tests/c/test_duplicates.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_integrity_asan \
+		tests/c/test_integrity.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_vlan_marks_asan \
 		tests/c/test_vlan_marks.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_dscp_asan \
@@ -409,6 +418,7 @@ endif
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_packet_parse_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_latency_percentiles_asan
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_imix_schedule_asan
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_pattern_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_netally_reflector_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_broadcast_session_asan
 ifeq ($(UNAME),Linux)
@@ -421,6 +431,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_above_cir_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_services_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_duplicates_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_integrity_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_vlan_marks_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_dscp_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_outage_asan

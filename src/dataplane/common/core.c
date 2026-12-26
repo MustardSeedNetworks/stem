@@ -28,6 +28,8 @@
 #include "rfc2544.h"
 #include "rfc2544_internal.h"
 #include "stem_errno.h"
+#include "stem_integrity.h"
+#include "stem_pattern.h"
 
 #if PLATFORM_LINUX
 #include <linux/ethtool.h>
@@ -1017,7 +1019,8 @@ typedef struct {
     poll_gaps_t         gaps;
     /* For a broadcast test, whose answers only its reflector can make. */
     const stem_broadcast_key_t *answered_with;
-    uint64_t                    forged; /* Answers it did not make */
+    uint64_t                    forged;  /* Answers it did not make */
+    integrity_tally_t          *content; /* NULL when what the frames carry is not compared */
 } trial_rx_t;
 
 /* Where a frame's payload begins: Ethernet, IPv4 without options, UDP. */
@@ -1032,6 +1035,32 @@ static bool is_answer(const uint8_t *data, const stem_broadcast_key_t *key)
     return stem_has_tag(payload + BROADCAST_TAG_OFFSET, tags.answer);
 }
 
+/* Counts a frame of a data integrity trial, once however often it comes back. */
+static void receive_content(trial_rx_t *rx, const uint8_t *data, uint32_t len)
+{
+    integrity_frame_t frame;
+    if (!integrity_read(rx->content, data, len, &frame) || frame.sent_ns < rx->measured_from_ns) {
+        return;
+    }
+    if (!frame.readable) {
+        rx->content->unreadable++;
+        return;
+    }
+    if (!frame.numbered) {
+        rx->content->unnumbered++;
+    } else if (frames_seen_first(rx->seen, frame.seq)) {
+        rx->packets_recv++;
+        if (frame.seq - rx->content->newest < UINT32_MAX / 2) {
+            rx->content->newest = frame.seq;
+        }
+    } else {
+        rx->duplicates++;
+        return;
+    }
+    rx->content->changed += frame.wrong_bits > 0 ? 1 : 0;
+    rx->content->bits_wrong += frame.wrong_bits;
+}
+
 static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
                                    trial_rx_t *rx)
 {
@@ -1042,9 +1071,13 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
     for (int i = 0; i < recv_count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
-        const uint8_t *data  = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
-        bool           valid = rx->signature ? custom_is_valid_response(data, len, rx->signature)
-                                             : rfc2544_is_valid_response(data, len);
+        const uint8_t *data = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
+        if (rx->content) {
+            receive_content(rx, data, len);
+            continue;
+        }
+        bool valid = rx->signature ? custom_is_valid_response(data, len, rx->signature)
+                                   : rfc2544_is_valid_response(data, len);
         if (!valid) {
             continue;
         }
@@ -1081,19 +1114,21 @@ static void trial_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
  * were any (D-STEM-116). */
 static uint64_t take_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
-    return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx) : 0;
+    return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx)
+                                            : KERNEL_DROPS_UNKNOWN;
 }
 
 static uint64_t report_kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
-    uint64_t dropped = take_kernel_drops(ctx, wctx);
+    const uint64_t counted = take_kernel_drops(ctx, wctx);
+    const uint64_t dropped = kernel_drops_or_none(counted);
     if (dropped > 0) {
         rfc2544_log(LOG_WARN,
                     "The test master's receive socket dropped %lu frames; the trial counts them "
                     "as loss",
                     dropped);
     }
-    return dropped;
+    return counted;
 }
 
 /* Collects the replies still in flight when a trial stops sending, for up to
@@ -1175,8 +1210,10 @@ int run_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct, uint32_t
     return run_trial_mix(ctx, &fixed, rate_pct, duration_sec, warmup_sec, result);
 }
 
-int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
-                  uint32_t duration_sec, uint32_t warmup_sec, trial_result_t *result)
+/* run_trial_mix; with `content`, the frames carry the pattern and it is compared */
+static int run_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
+                   uint32_t duration_sec, uint32_t warmup_sec, integrity_tally_t *content,
+                   trial_result_t *result)
 {
     if (!ctx || !result || imix_validate(mix, RFC2544_MIN_FRAME_SIZE) < 0) {
         return -EINVAL;
@@ -1260,6 +1297,7 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
         .measured_from_ns = UINT64_MAX,
         .seen             = seen,
         .latency          = latency,
+        .content          = content,
     };
 
     /* Start trial */
@@ -1297,8 +1335,12 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
             const size_t   offset = (uint8_t *)templates.payloads[entry] - templates.buffers[entry];
             uint8_t       *slot   = slots + (size_t)i * slot_size;
             tx_sizes[i]           = mix->entries[entry].frame_size;
-            memcpy(slot, templates.buffers[entry], tx_sizes[i] - RFC2544_FCS_SIZE);
+            memcpy(slot, templates.buffers[entry],
+                   content ? offset + sizeof(rfc2544_payload_t) : tx_sizes[i] - RFC2544_FCS_SIZE);
             rfc2544_stamp_packet((rfc2544_payload_t *)(slot + offset), seq_num + i, tx_ts);
+            if (content) {
+                integrity_fill(slot + offset, content->payload_len, seq_num + i);
+            }
             tx_pkts[i] = (packet_t){
                 .data      = slot,
                 .len       = tx_sizes[i] - RFC2544_FCS_SIZE,
@@ -1325,6 +1367,9 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
             packets_sent += (uint64_t)sent;
             bytes_sent += burst_bytes;
             seq_num += (uint32_t)sent;
+            if (content) {
+                content->sent = packets_sent;
+            }
             pacing_record_tx(pacer, (uint32_t)sent, (uint32_t)burst_bytes);
         }
 
@@ -1339,10 +1384,12 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    result->host_frames      = report_kernel_drops(ctx, wctx) + pacing_host_frames(pacer);
+    result->socket_drops = report_kernel_drops(ctx, wctx);
+    result->host_frames  = kernel_drops_or_none(result->socket_drops) + pacing_host_frames(pacer);
     result->offered_rate_pct = pacing_rate_pct(pacer);
     result->host_delay       = stream_host_delay(&rx.gaps, pacer);
     result->frames_not_sent  = pacing_frames_given_up(pacer);
+    result->duplicates       = rx.duplicates;
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1382,6 +1429,64 @@ int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
     pacing_destroy(pacer);
     free_mix_templates(&templates);
 
+    return 0;
+}
+
+int run_trial_mix(rfc2544_ctx_t *ctx, const imix_config_t *mix, double rate_pct,
+                  uint32_t duration_sec, uint32_t warmup_sec, trial_result_t *result)
+{
+    return run_mix(ctx, mix, rate_pct, duration_sec, warmup_sec, NULL, result);
+}
+
+/* A card may bring its counters up to date only every two seconds. */
+#define CARD_COUNTS_AFTER_SEC 2
+
+int run_integrity_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
+                        uint32_t duration_sec, uint32_t warmup_sec, integrity_result_t *result)
+{
+    if (!ctx || !result || frame_size < INTEGRITY_MIN_FRAME_SIZE) {
+        return -EINVAL;
+    }
+    memset(result, 0, sizeof(*result));
+    pattern_prepare();
+    /* First, because a card may start its counters again when a program is attached. */
+    int ret = rfc2544_prepare_platform(ctx);
+    if (ret < 0) {
+        return ret;
+    }
+    const own_drops_t before = port_drops(SYSFS_NET, ctx->config.interface);
+
+    const imix_config_t fixed   = {.entry_count = 1, .entries = {{frame_size, 1}}};
+    const uint32_t      headers = FRAME_PAYLOAD_OFFSET + (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0);
+    integrity_tally_t   content = {
+          .local_port  = ctx->source_port,
+          .remote_port = ctx->remote_port,
+          .payload_len = frame_size - RFC2544_FCS_SIZE - headers,
+    };
+    trial_result_t trial;
+    ret = run_mix(ctx, &fixed, rate_pct, duration_sec, warmup_sec, &content, &trial);
+    if (ret < 0) {
+        return ret;
+    }
+
+    result->sent           = trial.packets_sent;
+    const uint64_t arrived = trial.packets_recv + content.unnumbered + content.unreadable;
+    result->arrived        = arrived < result->sent ? arrived : result->sent;
+    result->duplicates     = trial.duplicates;
+    result->unreadable     = content.unreadable;
+    result->changed        = content.changed + content.unreadable;
+    result->bits_wrong     = content.bits_wrong;
+    result->bits_compared  = (trial.packets_recv + content.unnumbered) * content.payload_len * 8;
+    result->elapsed_sec    = trial.elapsed_sec;
+    result->missing        = result->sent - result->arrived;
+    if (result->missing > 0) {
+        nanosleep(&(struct timespec){.tv_sec = CARD_COUNTS_AFTER_SEC}, NULL);
+    }
+    own_drops_t own = drops_between(before, port_drops(SYSFS_NET, ctx->config.interface));
+    own.known       = own.known && trial.socket_drops != KERNEL_DROPS_UNKNOWN;
+    own.frames += kernel_drops_or_none(trial.socket_drops);
+    result->dropped_here = own.frames;
+    result->loss         = judge_loss(result->missing, own, &result->lost);
     return 0;
 }
 
@@ -1590,10 +1695,12 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
      * rates are over. */
     const double elapsed = trial_timer_elapsed(timer);
     drain_stragglers(ctx, wctx, rx_pkts, &rx, packets_sent);
-    result->host_frames      = report_kernel_drops(ctx, wctx) + pacing_host_frames(pacer);
+    result->socket_drops = report_kernel_drops(ctx, wctx);
+    result->host_frames  = kernel_drops_or_none(result->socket_drops) + pacing_host_frames(pacer);
     result->offered_rate_pct = pacing_rate_pct(pacer);
     result->host_delay       = stream_host_delay(&rx.gaps, pacer);
     result->frames_not_sent  = pacing_frames_given_up(pacer);
+    result->duplicates       = rx.duplicates;
 
     /* Calculate results */
     result->packets_sent = packets_sent;
@@ -1644,7 +1751,7 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 /* The master's own kernel drops since the last call; 0 where it cannot say. */
 static uint64_t kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
-    return ctx->platform->take_kernel_drops ? ctx->platform->take_kernel_drops(wctx) : 0;
+    return kernel_drops_or_none(take_kernel_drops(ctx, wctx));
 }
 
 /* The frames, buffers and pacer of one numbered stream. */

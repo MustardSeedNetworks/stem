@@ -571,7 +571,8 @@ static int y1564_run_streams(rfc2544_ctx_t *ctx, y1564_stream_t *streams, uint32
         y1564_receive_measured(ctx, wctx, rx_pkts, streams, count, warmup_last_tx_ns);
     }
     /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
-    uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
+    const uint64_t kernel_drops =
+        platform->take_kernel_drops ? kernel_drops_or_none(platform->take_kernel_drops(wctx)) : 0;
     if (kernel_drops > 0) {
         y1564_log(LOG_WARN,
                   "The test master's receive socket dropped %lu frames; the step counts them as "

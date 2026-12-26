@@ -582,11 +582,13 @@ static uint64_t xdp_take_kernel_drops(worker_ctx_t *wctx)
 {
     platform_ctx_t *pctx  = wctx->pctx;
     uint64_t        total = 0;
+    bool            known = true;
     for (int q = 0; q < pctx->num_queues; q++) {
         queue_socket_t       *qs  = &pctx->queues[q];
         struct xdp_statistics st  = {0};
         socklen_t             len = sizeof(st);
         if (getsockopt(qs->fd, SOL_XDP, XDP_STATISTICS, &st, &len) != 0) {
+            known = false;
             continue;
         }
         const struct xdp_statistics *old = &qs->reported;
@@ -610,7 +612,7 @@ static uint64_t xdp_take_kernel_drops(worker_ctx_t *wctx)
         qs->reported = st;
     }
     pctx->frame_alloc.low = pctx->frame_alloc.count;
-    return total;
+    return known ? total : KERNEL_DROPS_UNKNOWN;
 }
 
 static int xdp_send_batch(worker_ctx_t *wctx, packet_t *pkts, int count)

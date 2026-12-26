@@ -257,6 +257,7 @@ typedef struct {
 typedef struct {
     uint64_t packets_sent;
     uint64_t packets_recv;
+    uint64_t duplicates; /* Copies of frames in packets_recv */
     uint64_t bytes_sent;
     double   loss_pct;
     double   elapsed_sec;
@@ -267,9 +268,18 @@ typedef struct {
     latency_stats_t latency;
     /* What this computer may have added to the figures itself (host_explains). */
     uint64_t     host_frames;     /* Sent ahead of the rate, or dropped by its own socket */
+    uint64_t     socket_drops;    /* Those of them that its socket counted, or not known */
     uint64_t     frames_not_sent; /* Due, and neither sent nor lost */
     host_delay_t host_delay;
 } trial_result_t;
+
+/* What a platform's take_kernel_drops returns when it cannot read the count */
+#define KERNEL_DROPS_UNKNOWN UINT64_MAX
+
+static inline uint64_t kernel_drops_or_none(uint64_t drops)
+{
+    return drops == KERNEL_DROPS_UNKNOWN ? 0 : drops;
+}
 
 /**
  * Run a single trial at the specified rate
