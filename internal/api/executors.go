@@ -59,6 +59,9 @@ func (s *Server) startReflector(run ReflectorConfig, release func()) error {
 	s.reflectorMu.Lock()
 	defer s.reflectorMu.Unlock()
 
+	if s.twoWay.held() == "restart" {
+		return errFarEndGoesOn
+	}
 	if err := s.validateReflectorProfile(run.Profile); err != nil {
 		return err
 	}

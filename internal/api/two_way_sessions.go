@@ -55,6 +55,50 @@ type twoWaySessions struct {
 	haltDue bool
 }
 
+// newTwoWaySessions is nil where this build cannot send: the reflector then refuses every
+// two-way test.
+func (s *Server) newTwoWaySessions() *twoWaySessions {
+	if available, _ := s.dataplaneAvailable(); !available {
+		return nil
+	}
+	return &twoWaySessions{
+		open: func(cfg *dataplane.FarEndConfig) (farEnd, error) { return dataplane.OpenFarEnd(cfg) },
+		link: func(session *refsession.Session) (string, linkspeed.Speed) {
+			iface := interfaceWith(session.Local())
+			speed, err := s.linkSpeed(iface)
+			if err != nil {
+				return iface, linkspeed.Speed{}
+			}
+			return iface, speed
+		},
+		reflectorPort: s.runningReflectorPort,
+	}
+}
+
+// runningReflectorPort is the UDP port that the running reflector answers on, or 0.
+func (s *Server) runningReflectorPort() uint16 {
+	s.statsMu.RLock()
+	defer s.statsMu.RUnlock()
+	if s.reflectorExec == nil || !s.reflectorExec.IsRunning() {
+		return 0
+	}
+	return *reflectorStartConfig(s.reflectorRun).Port
+}
+
+// held is what an earlier trial that did not end holds up, for the Reflector page.
+func (w *twoWaySessions) held() string {
+	switch {
+	case w == nil:
+		return ""
+	case w.ready(refsession.TestBroadcast) != nil:
+		return "restart"
+	case w.ready(refsession.TestTwoWay) != nil:
+		return "ending"
+	default:
+		return ""
+	}
+}
+
 // ready refuses a session while an earlier trial goes on: a two-way one in any case, and any
 // other as long as frames of that trial could still come.
 func (w *twoWaySessions) ready(test refsession.Test) *refsession.RefusedError {

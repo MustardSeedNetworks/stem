@@ -97,6 +97,15 @@ function PairingCard(): ReactElement {
             <p data-testid="reflector-pairing-restored">{t('pairing.restored')}</p>
           </Alert>
         ) : null}
+        {pairing?.twoWay ? (
+          <Alert tone="warning">
+            <p data-testid="reflector-pairing-two-way">
+              {pairing.twoWay === 'restart'
+                ? t('pairing.twoWayRestart')
+                : t('pairing.twoWayEnding')}
+            </p>
+          </Alert>
+        ) : null}
         {code ? <NewCode code={code} onCopied={() => setCode(null)} /> : null}
         {paired ? <PairingDetails pairing={pairing} /> : null}
         <div className="flex flex-wrap gap-2">
@@ -162,7 +171,9 @@ function PairingDetails({ pairing }: { pairing: Pairing }): ReactElement {
         <p className="break-all font-mono text-xs">{pairing.fingerprint}</p>
       </div>
       <div className="stack text-sm" data-testid="reflector-pairing-firewall">
-        <p className="text-text-muted">{t('pairing.firewall', { port: pairing.port })}</p>
+        <p className="text-text-muted">
+          {t('pairing.firewall', { port: pairing.port, twoWayPort: pairing.twoWayPort })}
+        </p>
         {pairing.firewall.map(({ tool, command }) => (
           <div key={tool} className="flex items-center gap-2">
             <span className="w-20 shrink-0">{tool}</span>

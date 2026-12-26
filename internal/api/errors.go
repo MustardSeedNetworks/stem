@@ -47,6 +47,9 @@ var (
 	errUpdateInstalling = apierr.New(apierr.Conflict,
 		"An update is being installed, so no run can start.",
 		"Wait for the update to finish and the service to restart, then start the run again.")
+	errFarEndGoesOn = apierr.New(apierr.Conflict,
+		"An earlier two-way test did not end, and this computer may still be sending its frames.",
+		"Restart Stem on the Settings page, under Daemon, then start the reflector again.")
 	errNoDataplane = apierr.New(apierr.Precondition,
 		"This build of stem cannot transmit test traffic.",
 		"Install the Linux native build (stem-linux-native) on a Linux host to run tests.")

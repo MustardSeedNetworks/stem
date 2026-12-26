@@ -21,6 +21,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
@@ -554,8 +555,10 @@ func TestACheckOfAReflectorThatIsStopped(t *testing.T) {
 }
 
 // The daemon's reflector has no far end for a two-way test yet.
-func TestTheReflectorRefusesATwoWayTest(t *testing.T) {
+func TestAReflectorThatCannotSendRefusesATwoWayTest(t *testing.T) {
 	s, bearer := pairingServer(t)
+	s.dataplaneAvailability = func() (bool, string) { return false, "no dataplane" }
+	s.initPairing()
 	code, err := pairing.Decode(makeCode(t, s, bearer).Code)
 	if err != nil {
 		t.Fatal(err)
@@ -567,6 +570,56 @@ func TestTheReflectorRefusesATwoWayTest(t *testing.T) {
 	})
 	if !errors.Is(err, refsession.ErrSendsNothing) || s.refSessions.Status().Session != nil {
 		t.Errorf("err = %v, want ErrSendsNothing and no session", err)
+	}
+}
+
+// The server's own far end, up to the frames: its limits hold before any trial.
+func TestTheReflectorServesATwoWayTestThatItsLinkCarries(t *testing.T) {
+	s, bearer := pairingServer(t)
+	s.dataplaneAvailability = func() (bool, string) { return true, "" }
+	s.readLink = func(string) linkspeed.Link { return linkspeed.Link{Mbps: 1000} }
+	s.initPairing()
+	code, err := pairing.Decode(makeCode(t, s, bearer).Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code.Address = s.sessionAddr
+	open := func(mbps float64) (*refsession.Client, error) {
+		return refsession.Open(t.Context(), code, refsession.Request{
+			Test: refsession.TestTwoWay, Duration: time.Minute, RateMbps: mbps,
+			TwoWay: &refsession.TwoWay{UpMbps: 100, FrameSize: 1518, Seconds: 5},
+		})
+	}
+	refused, isRefusal := errors.AsType[*refsession.RefusedError](func() error { _, e := open(1000); return e }())
+	if !isRefusal || refused.Reason != refsession.ReasonLink {
+		t.Errorf("1000 Mbps of frames over a 1000 Mbps link: %v, want %q", refused, refsession.ReasonLink)
+	}
+	client, err := open(100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = client.Close()
+}
+
+// While frames of a trial that did not end may still come, only a restart helps.
+func TestTheReflectorDoesNotStartWhileAStreamGoesOn(t *testing.T) {
+	s, bearer := pairingServer(t)
+	s.twoWay = &twoWaySessions{stuck: 1}
+	status := func() string {
+		return answered[ReflectorPairing](t, send(t, s, http.MethodGet, pairingPath, bearer, "", nil)).TwoWay
+	}
+	if got := status(); got != "ending" {
+		t.Errorf("after a trial that was cut off: %q, want ending", got)
+	}
+	if err := s.startReflector(ReflectorConfig{Profile: "none"}, func() {}); errors.Is(err, errFarEndGoesOn) {
+		t.Error("a trial that sends nothing any more keeps the reflector from starting")
+	}
+	s.twoWay.unstoppable = 1
+	if got := status(); got != "restart" {
+		t.Errorf("after a trial that may still send: %q, want restart", got)
+	}
+	if err := s.startReflector(ReflectorConfig{Profile: "none"}, func() {}); !errors.Is(err, errFarEndGoesOn) {
+		t.Errorf("start: %v, want %v", err, errFarEndGoesOn)
 	}
 }
 

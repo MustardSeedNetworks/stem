@@ -151,6 +151,10 @@
     "message": "El reflector emparejado se detuvo durante la prueba.",
     "hint": "Inícielo en su página Reflector y repita la prueba."
   },
+  "session_link": {
+    "message": "Durante la prueba, el enlace del reflector pasó a ser demasiado lento para ella o dejó de conocerse su velocidad.",
+    "hint": "Compruebe el cable del reflector y la velocidad de su enlace y repita la prueba."
+  },
   "session_exceeded": {
     "message": "El reflector terminó la prueba porque esta superó la tasa o el tiempo acordados.",
     "hint": "Repita la prueba. Si vuelve a ocurrir, ejecute `stem support-bundle` e informe del fallo."

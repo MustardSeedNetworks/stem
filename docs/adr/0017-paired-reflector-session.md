@@ -244,7 +244,8 @@ the reflector sends on command, not in answer to a frame. It is held to this:
   before it has. A trial that has not stopped after 5 seconds loses its socket: the check runs
   beside it and does not wait for it. The error is logged and the reflector is stopped. Other
   two-way tests are refused until the trial has really ended. If its socket could not be taken
-  away, every session is refused until then.
+  away, every session is refused until then, and the reflector does not start. The Reflector
+  page says which of the two it is, and that restarting Stem ends it.
 
 Each frame carries its number, its trial and its phase under the mark of the session's key,
 and each direction has its own half of the mark. A frame that a loop or a reflector sends
