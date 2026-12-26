@@ -140,7 +140,13 @@ func TestEachEndOfATwoWayTrialCountsTheOthersFrames(t *testing.T) {
 	sent, heard := far.Progress()
 	closeFarEnd(t, far)
 	if sentNow, heardNow := far.Progress(); sentNow != sent || heardNow != heard {
-		t.Errorf("after Close it sent %d bytes and heard %d frames, before it %d and %d", sentNow, heardNow, sent, heard)
+		t.Errorf(
+			"after Close it sent %d bytes and heard %d frames, before it %d and %d",
+			sentNow,
+			heardNow,
+			sent,
+			heard,
+		)
 	}
 }
 
