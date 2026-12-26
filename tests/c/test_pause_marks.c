@@ -94,8 +94,9 @@ static double burst_by_hand(void)
     const double clocks = 0.0002 * fmin(f / (1 - f), 999) * (longest > 0 ? -1 : 1);
     double       figure = 0;
     for (unsigned b = 0; b < burst_count; b++) {
-        double   left = 0, least = 0;
-        unsigned from = 0;
+        double   left  = 0;
+        double   least = 0;
+        unsigned from  = 0;
         for (unsigned n = 0; bursts[b].lost == 0 && n < bursts[b].sent; n++) {
             const double pause = (double)bursts[b].idle_ns[n] / (double)frame_line_ns;
             left += pause * (clocks - f / (1 - f));
