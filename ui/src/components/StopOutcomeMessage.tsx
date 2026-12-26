@@ -7,7 +7,7 @@
  * (#1080). Both stop controls render this, so the two surfaces cannot drift.
  *
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 import { Square } from 'lucide-react';
 import type { ReactElement } from 'react';

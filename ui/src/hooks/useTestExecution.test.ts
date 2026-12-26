@@ -6,7 +6,7 @@
  *              what to buy (#1070). A refused *stop* must be an outcome the
  *              UI models rather than a swallowed log line (#1080).
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { describe, expect, it } from 'vitest';

@@ -126,6 +126,7 @@ archives:
     name_template: "stem-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [tar.gz]
     files:
+      - src: LICENSE
       - src: deploy/systemd/stem.service
         dst: systemd/stem.service
       - src: deploy/systemd/stem-update.service
@@ -144,6 +145,7 @@ archives:
     name_template: "stem-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [tar.gz]
     files:
+      - src: LICENSE
       # launchd plists, and the scripts that install them: the archive is
       # the only macOS artifact a release publishes.
       - src: deploy/launchd/*
@@ -159,10 +161,10 @@ archives:
     ids: [stem-windows]
     name_template: "stem-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [zip]
-    # stem.exe alone: the installer is the MSI the release's windows-msi job
-    # builds from it, and the zip is the portable copy.
+    # The installer is the MSI the release's windows-msi job builds from this
+    # stem.exe, and the zip is the portable copy.
     files:
-      - none*
+      - src: LICENSE
 
 # Linux .deb + .rpm via nfpm (built into goreleaser). This block replaces
 # the prior .nfpm.yaml sidecar at the goreleaser cutover.
@@ -181,7 +183,7 @@ nfpms:
       .
       Stem is a high-performance network testing tool supporting RFC 2544,
       ITU-T Y.1564, packet reflection, and web UI and CLI workflows.
-    license: Proprietary
+    license: BUSL-1.1
     section: net
     priority: optional
     formats:
@@ -256,6 +258,10 @@ nfpms:
       # removing the package removes it.
       - src: ./deploy/nfpm/stem.desktop
         dst: /usr/share/applications/stem.desktop
+        file_info:
+          mode: 0o644
+      - src: ./LICENSE
+        dst: /usr/share/doc/stem/LICENSE
         file_info:
           mode: 0o644
       - src: ./ui/public/favicon.svg

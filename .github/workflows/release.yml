@@ -354,6 +354,20 @@ jobs:
           checks: release-go
           args: dist
 
+      - name: Find the license in every package
+        shell: bash
+        run: |
+          for package in dist/*.{tar.gz,zip,deb,rpm}; do
+            case "$package" in
+              *.deb) files=$(dpkg-deb -c "$package") ;;
+              *) files=$(bsdtar -tf "$package") ;;
+            esac
+            if ! grep -qE '(^|/)LICENSE$' <<<"$files"; then
+              echo "::error::$package has no LICENSE"
+              exit 1
+            fi
+          done
+
       - name: Capture artifact hashes for SLSA provenance
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
         id: hashes
@@ -580,6 +594,7 @@ jobs:
           pkgutil --expand-full "dist/${PKG}" "${expanded}"
           daemon="$(find "${expanded}" -type f -path '*/usr/local/stem/stem')"
           test "$(echo "${daemon}" | wc -l)" -eq 1
+          cmp LICENSE "$(dirname "${daemon}")/LICENSE"
           codesign --verify --strict "${daemon}"
           codesign -dvv "${daemon}" 2>&1 | grep -F "Authority=Developer ID Application"
           codesign -dv "${daemon}" 2>&1 | grep -F "flags=0x10000(runtime)"

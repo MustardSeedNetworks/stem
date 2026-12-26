@@ -6,7 +6,7 @@
  *              the signed-out screens (SignInGate). The orchestration logic
  *              lives in useTestExecution; the UI lives in AppShell / SignInGate.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { Button } from '@mustardseednetworks/ui-shared/Button';

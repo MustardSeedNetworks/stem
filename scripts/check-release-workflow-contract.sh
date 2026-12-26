@@ -273,6 +273,14 @@ if grep -Fq 'install.ps1' "$goreleaser_config"; then
   echo "release workflow contract: the Windows zip must not ship install.ps1; the MSI installs Stem ($goreleaser_config)" >&2
   exit 1
 fi
+if ! awk '/^[a-z]/ { inside = ($0 == "archives:") }
+          inside && /^  - id:/ { archives++ }
+          inside && /^      - src: LICENSE$/ { licenses++ }
+          END { exit !(archives > 0 && archives == licenses) }' "$goreleaser_config"; then
+  echo "release workflow contract: every archive must carry LICENSE ($goreleaser_config)" >&2
+  exit 1
+fi
+require "Find the license in every package"
 require "uses: MustardSeedNetworks/.github/.github/actions/release-page@"
 if grep -Fq -- '--draft=false' "$workflow" || [ "$(grep -Fc 'actions/publish-tested-release@' "$workflow")" -ne 1 ]; then
   echo "release workflow contract: the release must be published in one place, by publish-tested-release" >&2
