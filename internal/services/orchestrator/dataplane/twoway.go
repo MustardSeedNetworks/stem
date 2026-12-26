@@ -16,6 +16,8 @@ var (
 	ErrNothingArrived = errors.New("none of the test master's frames arrived")
 	// ErrTwoTags is frames that arrive with two VLAN tags, which Stem cannot send.
 	ErrTwoTags = errors.New("the test master's frames arrive with two VLAN tags")
+	// ErrStillRuns is a trial that did not end when it was told to. It sends nothing any more.
+	ErrStillRuns = errors.New("the two-way trial did not end and was cut off")
 )
 
 // FarEndConfig is where the reflector's half of a two-way trial sends and listens.

@@ -3,6 +3,7 @@
  */
 
 #include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -177,7 +178,7 @@ int twoway_open_far_end(rfc2544_ctx_t *ctx, const twoway_far_end_t *far_end)
     ctx->source_port         = far_end->port;
     ctx->line_rate           = far_end->line_rate_bps;
     ctx->config.force_packet = true;
-    strncpy(ctx->config.interface, ctx->interface, sizeof(ctx->config.interface) - 1);
+    snprintf(ctx->config.interface, sizeof(ctx->config.interface), "%s", ctx->interface);
     const int ret = rfc2544_prepare_platform(ctx);
     if (ret == 0) {
         rfc2544_watch_link(ctx);

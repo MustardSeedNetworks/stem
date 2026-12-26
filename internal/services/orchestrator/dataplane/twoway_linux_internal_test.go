@@ -5,15 +5,17 @@
 package dataplane
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"net"
 	"net/netip"
-	"os"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -23,23 +25,34 @@ const (
 
 func twoWayKey() [16]byte { return [16]byte([]byte("the session key.")) }
 
-func openTestFarEnd(t *testing.T) *FarEnd {
-	t.Helper()
-	far, err := OpenFarEnd(&FarEndConfig{
+func testFarEndConfig() *FarEndConfig {
+	return &FarEndConfig{
 		Interface: vethReflector, Local: netip.MustParseAddr(reflectorIP), Master: netip.MustParseAddr(masterIP),
 		Key: twoWayKey(), Port: twoWayPort, LineRateBps: twoWayLineRate,
-	})
+	}
+}
+
+func openTestFarEnd(t *testing.T) *FarEnd {
+	t.Helper()
+	far, err := OpenFarEnd(testFarEndConfig())
 	if err != nil {
 		t.Fatalf("open the far end: %v", err)
 	}
 	return far
 }
 
+func closeFarEnd(t *testing.T, far *FarEnd) {
+	t.Helper()
+	if err := far.Close(); err != nil {
+		t.Errorf("close the far end: %v", err)
+	}
+}
+
 func twoWayMaster(t *testing.T) *Context {
 	t.Helper()
 	master := newLinkMaster(t)
 	cfg := PeerConfig(vethMaster, reflectorIP, twoWayPort)
-	cfg.LineRate = twoWayLineRate
+	cfg.LineRate, cfg.PacketSocket = twoWayLineRate, true // XDP takes the frames before a capture.
 	if err := master.Configure(&cfg); err != nil {
 		t.Fatalf("configure test master: %v", err)
 	}
@@ -66,25 +79,32 @@ func runFarEnd(ctx context.Context, far *FarEnd, trial *TwoWayTrial) <-chan twoW
 	return done
 }
 
-// arrivedBytes is what vethMaster's own counter says came from the far end.
-func arrivedBytes(t *testing.T) uint64 {
+// arrived takes out of wire what came since the last look, and counts the far end's frames.
+// Other frames are none of the test's: a system sends some on every port.
+func arrived(t *testing.T, wire int) int {
 	t.Helper()
-	text, err := os.ReadFile("/sys/class/net/" + vethMaster + "/statistics/rx_bytes")
-	if err != nil {
-		t.Fatal(err)
+	const fromPort, untilPorts = 34, 38
+	source, frame, count := mac(t, reflectorMAC), make([]byte, 2048), 0
+	for {
+		n, _, err := unix.Recvfrom(wire, frame, unix.MSG_DONTWAIT)
+		if errors.Is(err, unix.EAGAIN) {
+			return count
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n >= untilPorts && bytes.Equal(frame[6:12], source) &&
+			binary.BigEndian.Uint16(frame[fromPort:]) == twoWayPort {
+			count++
+		}
 	}
-	count, err := strconv.ParseUint(strings.TrimSpace(string(text)), 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return count
 }
 
 func TestEachEndOfATwoWayTrialCountsTheOthersFrames(t *testing.T) {
 	requireRoot(t)
 	addVethPair(t, 1)
 	far, master := openTestFarEnd(t), twoWayMaster(t)
-	defer far.Close()
+	defer closeFarEnd(t, far)
 	done := runFarEnd(t.Context(), far, twoWayTrial(7, 10))
 	up, err := master.RunTwoWayTrial(twoWayKey(), twoWayTrial(7, 2))
 	down := <-done
@@ -120,14 +140,15 @@ func TestAFarEndSendsNothingToNobody(t *testing.T) {
 	requireRoot(t)
 	addVethPair(t, 1)
 	far := openTestFarEnd(t)
-	defer far.Close()
-	began, before := time.Now(), arrivedBytes(t)
+	defer closeFarEnd(t, far)
+	wire, _ := openPacketSocket(t, vethMaster)
+	began := time.Now()
 	_, err := far.Run(t.Context(), twoWayTrial(1, 10))
 	if took := time.Since(began); !errors.Is(err, ErrNothingArrived) || took > 1500*time.Millisecond {
 		t.Errorf("got %v after %v, want that nothing arrived within the warm-up", err, took)
 	}
-	if after := arrivedBytes(t); after != before {
-		t.Errorf("SECURITY: the far end sent %d bytes without a frame of the test master's", after-before)
+	if count := arrived(t, wire); count > 0 {
+		t.Errorf("SECURITY: the far end sent %d frames without one of the test master's", count)
 	}
 }
 
@@ -138,26 +159,22 @@ func TestAFarEndNeedsItsPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := FarEndConfig{
-		Interface: vethReflector, Local: netip.MustParseAddr(reflectorIP), Master: netip.MustParseAddr(masterIP),
-		Port: twoWayPort, LineRateBps: twoWayLineRate,
-	}
-	if far, openErr := OpenFarEnd(&cfg); !errors.Is(openErr, ErrPortTaken) {
+	if far, openErr := OpenFarEnd(testFarEndConfig()); !errors.Is(openErr, ErrPortTaken) {
 		t.Errorf("got %v, %v, want %v", far, openErr, ErrPortTaken)
 	}
 	if err = other.Close(); err != nil {
 		t.Fatal(err)
 	}
-	openTestFarEnd(t).Close()
-	openTestFarEnd(t).Close() // The first gave the port back.
+	closeFarEnd(t, openTestFarEnd(t))
+	closeFarEnd(t, openTestFarEnd(t)) // The first gave the port back.
 }
 
 // waitUntilItSends returns once the far end's frames arrive at the test master's port.
-func waitUntilItSends(t *testing.T) {
+func waitUntilItSends(t *testing.T, wire int) {
 	t.Helper()
-	before := arrivedBytes(t)
+	count := 0
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
-		if arrivedBytes(t) > before+100_000 {
+		if count += arrived(t, wire); count > 200 {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -165,53 +182,74 @@ func waitUntilItSends(t *testing.T) {
 	t.Fatal("the far end never sent")
 }
 
+// sendsNothingNow fails if a frame of the far end arrives within a second.
+func sendsNothingNow(t *testing.T, wire int) {
+	t.Helper()
+	time.Sleep(100 * time.Millisecond) // What the card still holds
+	arrived(t, wire)
+	time.Sleep(time.Second)
+	if count := arrived(t, wire); count > 0 {
+		t.Errorf("SECURITY: %d frames were sent after the end", count)
+	}
+}
+
 func TestTheEndOfItsContextStopsAFarEnd(t *testing.T) {
-	requireRoot(t)
-	addVethPair(t, 1)
-	far, master := openTestFarEnd(t), twoWayMaster(t)
-	defer far.Close()
-	ctx, end := context.WithCancel(t.Context())
-	defer end()
-	done := runFarEnd(ctx, far, twoWayTrial(3, 10))
-	go func() { _, _ = master.RunTwoWayTrial(twoWayKey(), twoWayTrial(3, 2)) }()
-	defer master.Cancel()
-	waitUntilItSends(t)
+	far, done, wire, end := sendingFarEnd(t)
+	defer closeFarEnd(t, far)
 	end()
 	began := time.Now()
 	if result := <-done; !errors.Is(result.err, ErrCancelled) || time.Since(began) > 500*time.Millisecond {
 		t.Errorf("got %v after %v, want %v at once", result.err, time.Since(began), ErrCancelled)
 	}
+	sendsNothingNow(t, wire)
 }
 
-// One that goes on after its session is the case that CutOff is for: this one's context
-// never ends.
-func TestCutOffStopsAFarEndThatDoesNotStopItself(t *testing.T) {
+// sendingFarEnd is a far end in the middle of a trial of eight seconds, what arrives at the
+// test master's port, and what ends the trial's context.
+func sendingFarEnd(t *testing.T) (*FarEnd, <-chan twoWayResult, int, func()) {
+	t.Helper()
 	requireRoot(t)
 	addVethPair(t, 1)
 	far, master := openTestFarEnd(t), twoWayMaster(t)
-	defer far.Close()
+	wire, _ := openPacketSocket(t, vethMaster)
 	trial := twoWayTrial(4, 10)
-	trial.Measured = 5 * time.Second
-	done := runFarEnd(context.WithoutCancel(t.Context()), far, trial)
+	trial.Measured = 4 * time.Second
+	ctx, end := context.WithCancel(context.WithoutCancel(t.Context()))
+	done := runFarEnd(ctx, far, trial)
 	upwards := *trial
 	upwards.RatePct = 2
-	go func() { _, _ = master.RunTwoWayTrial(twoWayKey(), &upwards) }()
-	defer master.Cancel()
-	waitUntilItSends(t)
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		_, _ = master.RunTwoWayTrial(twoWayKey(), &upwards)
+	}()
+	t.Cleanup(func() {
+		end()
+		master.Cancel()
+		<-stopped
+	})
+	waitUntilItSends(t, wire)
+	return far, done, wire, end
+}
+
+// stillRuns fails if the far end came to an end of its own, which would show nothing.
+func stillRuns(t *testing.T, done <-chan twoWayResult) {
+	t.Helper()
+	select {
+	case result := <-done:
+		t.Fatalf("the far end had ended by itself: %v", result.err)
+	default:
+	}
+}
+
+func TestCutOffStopsAFarEndThatDoesNotStopItself(t *testing.T) {
+	far, done, wire, _ := sendingFarEnd(t)
+	defer closeFarEnd(t, far)
 	if err := far.CutOff(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond) // What the card still holds
-	before := arrivedBytes(t)
-	time.Sleep(time.Second)
-	if after := arrivedBytes(t); after != before {
-		t.Errorf("SECURITY: %d bytes were sent after the cut", after-before)
-	}
-	select {
-	case result := <-done:
-		t.Fatalf("the far end had ended by itself (%v), so this shows nothing", result.err)
-	default:
-	}
+	sendsNothingNow(t, wire)
+	stillRuns(t, done)
 	result := <-done
 	if result.err != nil {
 		t.Fatal(result.err)
@@ -219,5 +257,55 @@ func TestCutOffStopsAFarEndThatDoesNotStopItself(t *testing.T) {
 	// Its socket is gone, and with it the count of what that dropped.
 	if result.outcome.Dropped != nil {
 		t.Errorf("%d frames dropped by a socket that cannot be asked, want not known", *result.outcome.Dropped)
+	}
+}
+
+// Close is what a teardown calls first. It must neither wait for a trial that does not end nor
+// keep others from cutting it off.
+func TestCloseStopsAFarEndThatDoesNotStopItself(t *testing.T) {
+	far, done, wire, _ := sendingFarEnd(t)
+	far.cancel, far.stopsWithin = func() {}, 500*time.Millisecond
+	closed := make(chan error, 1)
+	began := time.Now()
+	go func() { closed <- far.Close() }()
+	time.Sleep(100 * time.Millisecond)
+	if sent, _ := far.Progress(); sent == 0 || time.Since(began) > 400*time.Millisecond {
+		t.Errorf("%d bytes sent, known after %v: Close holds up the others", sent, time.Since(began))
+	}
+	if err := <-closed; !errors.Is(err, ErrStillRuns) || time.Since(began) > time.Second {
+		t.Errorf("Close = %v after %v, want %v after half a second", err, time.Since(began), ErrStillRuns)
+	}
+	sendsNothingNow(t, wire)
+	stillRuns(t, done)
+	if _, err := OpenFarEnd(testFarEndConfig()); !errors.Is(err, ErrPortTaken) {
+		t.Errorf("another far end opened beside it: %v, want %v", err, ErrPortTaken)
+	}
+	<-done
+	// All that it held is let go now.
+	for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		next, err := OpenFarEnd(testFarEndConfig())
+		if err == nil {
+			closeFarEnd(t, next)
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("after its end: %v", err)
+		}
+	}
+}
+
+func TestAFarEndRunsOneTrial(t *testing.T) {
+	requireRoot(t)
+	addVethPair(t, 1)
+	far := openTestFarEnd(t)
+	if _, err := far.Run(t.Context(), twoWayTrial(1, 10)); !errors.Is(err, ErrNothingArrived) {
+		t.Fatal(err)
+	}
+	if _, err := far.Run(t.Context(), twoWayTrial(2, 10)); !errors.Is(err, ErrCancelled) {
+		t.Errorf("a second trial: %v, want %v", err, ErrCancelled)
+	}
+	closeFarEnd(t, far)
+	if _, err := far.Run(t.Context(), twoWayTrial(3, 10)); !errors.Is(err, ErrCancelled) {
+		t.Errorf("a trial after Close: %v, want %v", err, ErrCancelled)
 	}
 }

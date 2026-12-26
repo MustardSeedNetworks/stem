@@ -79,7 +79,9 @@ int twoway_run_trial(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_out
 
 /* What a trial has done so far, all its phases together. Any thread may ask while it runs. */
 typedef struct {
-    uint64_t bytes_sent;   /* Of whole frames, with their checksum */
+    /* Of whole frames as the trial names them, with their checksum: a VLAN tag is not in the
+     * session's rates either. On the cable it takes 4 bytes more. */
+    uint64_t bytes_sent;
     uint64_t frames_heard; /* The other end's of this trial, repeated ones too */
 } twoway_progress_t;
 

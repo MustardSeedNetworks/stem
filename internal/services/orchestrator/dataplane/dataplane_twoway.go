@@ -21,6 +21,8 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"sync"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -33,10 +35,26 @@ type FarEnd struct {
 	// nowhere takes the socket's place in CutOff. It is opened before anything is sent: a
 	// process out of descriptors could not open it then.
 	nowhere *os.File
+
+	// cancel asks Run to end, and Close takes its socket if it has not within stopsWithin.
+	cancel      func()
+	stopsWithin time.Duration
+
+	mu     sync.Mutex
+	closed bool
+	// returned is closed once Run has returned, and nil before it was called.
+	returned chan struct{}
 }
+
+// farEndStopsWithin is far more than a trial needs to see that it is cancelled.
+const farEndStopsWithin = 5 * time.Second
 
 // OpenFarEnd keeps the test master's frames from here on. It sends nothing before FarEnd.Run.
 func OpenFarEnd(cfg *FarEndConfig) (*FarEnd, error) {
+	local, master := cfg.Local.Unmap(), cfg.Master.Unmap()
+	if !local.Is4() || !master.Is4() {
+		return nil, fmt.Errorf("a two-way test needs IPv4 at both ends, not %s and %s", local, master)
+	}
 	port, err := listenUnread(context.Background(), int(cfg.Port))
 	if errors.Is(err, unix.EADDRINUSE) {
 		return nil, ErrPortTaken
@@ -52,19 +70,13 @@ func OpenFarEnd(cfg *FarEndConfig) (*FarEnd, error) {
 	if err != nil {
 		return nil, errors.Join(err, port.Close(), nowhere.Close())
 	}
-	f := &FarEnd{ctx: c, port: port, nowhere: nowhere}
+	f := &FarEnd{ctx: c, port: port, nowhere: nowhere, cancel: c.Cancel, stopsWithin: farEndStopsWithin}
 	far := C.twoway_far_end_t{port: C.uint16_t(cfg.Port), line_rate_bps: C.uint64_t(cfg.LineRateBps)}
-	local, master := cfg.Local.Unmap(), cfg.Master.Unmap()
-	if !local.Is4() || !master.Is4() {
-		f.Close()
-		return nil, fmt.Errorf("a two-way test needs IPv4 at both ends, not %s and %s", local, master)
-	}
 	copyC(far.local_ip[:], local.AsSlice())
 	copyC(far.master_ip[:], master.AsSlice())
 	copyC(far.key[:], cfg.Key[:])
 	if ret := C.twoway_open_far_end(c.ctx, &far); ret < 0 {
-		f.Close()
-		return nil, fmt.Errorf("open the packet path: %w", unix.Errno(-ret))
+		return nil, errors.Join(fmt.Errorf("open the packet path: %w", unix.Errno(-ret)), f.Close())
 	}
 	return f, nil
 }
@@ -76,9 +88,17 @@ func copyC(to []C.uint8_t, from []byte) {
 }
 
 // Run waits for the test master's warm-up and then sends to where its frames came from.
-// It returns early once ctx is over.
+// It returns early once ctx is over. A far end runs one trial.
 func (f *FarEnd) Run(ctx context.Context, trial *TwoWayTrial) (*TwoWayOutcome, error) {
-	stop := context.AfterFunc(ctx, f.ctx.Cancel)
+	f.mu.Lock()
+	if f.closed || f.returned != nil {
+		f.mu.Unlock()
+		return nil, fmt.Errorf("a far end that is closed or has run its trial: %w", ErrCancelled)
+	}
+	f.returned = make(chan struct{})
+	f.mu.Unlock()
+	defer close(f.returned)
+	stop := context.AfterFunc(ctx, f.cancel)
 	defer stop()
 	c := f.ctx
 	c.mu.Lock()
@@ -127,11 +147,37 @@ func (f *FarEnd) CutOff() error {
 	return nil
 }
 
-// Close lets go of the port and the socket. Run must have returned.
-func (f *FarEnd) Close() {
+// Close ends a Run that still goes on and lets go of the port and the socket. If Run does
+// not end, Close takes its socket and returns ErrStillRuns; the rest is let go once Run has
+// returned. Until then nothing here waits for the context's locks, so CutOff always works.
+func (f *FarEnd) Close() error {
+	f.mu.Lock()
+	first, returned := !f.closed, f.returned
+	f.closed = true
+	f.mu.Unlock()
+	if !first {
+		return nil
+	}
+	if returned == nil {
+		return f.release()
+	}
+	f.cancel()
+	select {
+	case <-returned:
+		return f.release()
+	case <-time.After(f.stopsWithin):
+	}
+	err := errors.Join(ErrStillRuns, f.CutOff())
+	go func() {
+		<-returned
+		_ = f.release()
+	}()
+	return err
+}
+
+func (f *FarEnd) release() error {
 	f.ctx.Close()
-	_ = f.port.Close()
-	_ = f.nowhere.Close()
+	return errors.Join(f.port.Close(), f.nowhere.Close())
 }
 
 // RunTwoWayTrial is the test master's half of a trial. Its frames carry the session's key.

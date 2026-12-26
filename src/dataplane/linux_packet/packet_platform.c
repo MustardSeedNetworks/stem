@@ -25,6 +25,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 
+#include <fcntl.h>
 #include <net/if.h>
 #include <unistd.h>
 
@@ -201,7 +202,10 @@ static void packet_cleanup(worker_ctx_t *wctx)
 int packet_cut_off(const worker_ctx_t *wctx, int instead)
 {
     const platform_ctx_t *pctx = wctx->pctx;
-    return dup2(instead, pctx->sock_fd) < 0 ? -errno : 0;
+    if (!pctx) {
+        return -EBADF;
+    }
+    return dup3(instead, pctx->sock_fd, O_CLOEXEC) < 0 ? -errno : 0;
 }
 
 /* Frames the kernel dropped for want of receive buffer since the last call:
