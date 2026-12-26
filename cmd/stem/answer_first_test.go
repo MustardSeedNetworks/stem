@@ -58,7 +58,7 @@ func afterACutUpdate(t *testing.T, dataDir string, mayAnswer bool) (string, stri
 	mark, left := filepath.Join(dataDir, "update-unanswered.json"), filepath.Join(dataDir, "reflector-resume.json")
 	err := errors.Join(
 		os.WriteFile(mark, []byte(`{"version":"0.1.0"}`), 0o600),
-		os.WriteFile(left, []byte("{}"), 0o600),
+		os.WriteFile(left, []byte(`{"format":1}`), 0o600),
 	)
 	if !mayAnswer { // the mark cannot get the name of one that is taken
 		err = errors.Join(err, os.MkdirAll(filepath.Join(dataDir, "update-answered.json", "in the way"), 0o700))
