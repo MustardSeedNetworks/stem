@@ -97,11 +97,14 @@ func pairedWith(t *testing.T, f *broadcastReflector) pairing.Code {
 // pairedOver is pairedWith on a link of linkMbps, or 0 for an unknown one.
 func pairedOver(t *testing.T, f *broadcastReflector, linkMbps float64) pairing.Code {
 	t.Helper()
-	return pairedStreams(t, f, linkMbps, func(context.Context, *refsession.Session, net.Conn) {})
+	return pairedSending(t, f, linkMbps, func(context.Context, *refsession.Session, net.Conn) {}, nil)
 }
 
-// pairedStreams is pairedOver with a reflector that serves streams with stream.
-func pairedStreams(t *testing.T, f *broadcastReflector, linkMbps float64, stream refsession.Handler) pairing.Code {
+// pairedSending is pairedOver with a reflector that serves streams with stream and sends
+// with farEnd.
+func pairedSending(
+	t *testing.T, f *broadcastReflector, linkMbps float64, stream refsession.Handler, farEnd refsession.FarEnd,
+) pairing.Code {
 	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -120,6 +123,7 @@ func pairedStreams(t *testing.T, f *broadcastReflector, linkMbps float64, stream
 		State:    func() refsession.State { return refsession.State{Running: true, LinkMbps: linkMbps} },
 		Prepare:  sessions.prepare,
 		Stream:   stream,
+		FarEnd:   farEnd,
 		Store:    store,
 		Listen:   func(context.Context) (net.Listener, error) { return ln, nil },
 		Failed:   func(err error) { t.Errorf("the session port stopped: %v", err) },

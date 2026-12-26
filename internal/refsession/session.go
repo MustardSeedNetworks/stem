@@ -21,7 +21,7 @@ type token [tokenSize]byte
 type Session struct {
 	// ID is random, and names the session in the log.
 	ID uint32
-	// Key marks the session's broadcast frames and their answers.
+	// Key marks the frames of the session's test, each way with a mark of its own.
 	Key     FrameKey
 	Peer    netip.Addr
 	Request Request
@@ -47,6 +47,10 @@ type Session struct {
 	clear time.Time
 	why   Reason
 	ended chan struct{}
+
+	farEnd    FarEnd
+	inTrial   bool
+	lastTrial uint32
 }
 
 // End finishes the session from outside it.
@@ -112,9 +116,9 @@ func (s *Session) run() Reason {
 	}
 	for {
 		_ = s.conn.SetReadDeadline(time.Now().Add(quietLimit))
-		kind, _, err := readMessage(s.conn)
+		kind, body, err := readMessage(s.conn)
 		if err == nil {
-			err = s.answer(kind)
+			err = s.answer(kind, body)
 		}
 		if err != nil {
 			s.end(endReason(err))
@@ -128,7 +132,7 @@ func (s *Session) run() Reason {
 
 var errFinished = errors.New("finished")
 
-func (s *Session) answer(kind messageType) error {
+func (s *Session) answer(kind messageType, body []byte) error {
 	switch kind {
 	case msgAlive:
 		return s.send(msgAlive, struct{}{})
@@ -138,9 +142,11 @@ func (s *Session) answer(kind messageType) error {
 			return err
 		}
 		return s.send(msgToken, issued[:])
+	case msgTrial:
+		return s.beginTrial(body)
 	case msgGoodbye:
 		return errFinished
-	case msgHello, msgWelcome, msgRefused, msgCheck, msgChecked:
+	case msgHello, msgWelcome, msgRefused, msgCheck, msgChecked, msgListening, msgCounted:
 		return errProtocol
 	default:
 		return errProtocol

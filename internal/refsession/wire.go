@@ -22,14 +22,17 @@ import (
 type messageType byte
 
 const (
-	msgHello   messageType = iota + 1 // test master: the secret and what it asks for
-	msgWelcome                        // reflector: the session it granted
-	msgRefused                        // reflector: why there is none
-	msgAlive                          // both ways, to keep the session open
-	msgToken                          // test master asks for, and reflector gives, a stream token
-	msgGoodbye                        // either side ends the session
-	msgCheck                          // test master: the secret, and whether the reflector is ready
-	msgChecked                        // reflector: how it is
+	msgHello     messageType = iota + 1 // test master: the secret and what it asks for
+	msgWelcome                          // reflector: the session it granted
+	msgRefused                          // reflector: why there is none
+	msgAlive                            // both ways, to keep the session open
+	msgToken                            // test master asks for, and reflector gives, a stream token
+	msgGoodbye                          // either side ends the session
+	msgCheck                            // test master: the secret, and whether the reflector is ready
+	msgChecked                          // reflector: how it is
+	msgTrial                            // test master: the next trial of a two-way test
+	msgListening                        // reflector: that trial's frames can come
+	msgCounted                          // reflector: what it sent and received in it
 
 	headerSize  = 3
 	maxBodySize = 1024
@@ -37,7 +40,7 @@ const (
 
 var errProtocol = errors.New("the other side does not speak this version of the Stem session protocol")
 
-func (t messageType) valid() bool { return t >= msgHello && t <= msgChecked }
+func (t messageType) valid() bool { return t >= msgHello && t <= msgCounted }
 
 func writeMessage(w io.Writer, t messageType, body any) error {
 	encoded, err := json.Marshal(body)
@@ -94,6 +97,8 @@ type Request struct {
 	// MAC is where a broadcast test sends from, and the only address its frames
 	// are answered to: one interface's. Empty for any other test.
 	MAC net.HardwareAddr `json:"mac,omitempty"`
+	// TwoWay is the rest of what a two-way test asks for; nil for any other.
+	TwoWay *TwoWay `json:"twoWay,omitempty"`
 }
 
 const macSize = 6
@@ -105,6 +110,7 @@ type Test string
 const (
 	TestTCP       Test = "tcp"
 	TestBroadcast Test = "broadcast"
+	TestTwoWay    Test = "twoWay"
 )
 
 type hello struct {
@@ -144,6 +150,9 @@ type State struct {
 	// value that it came with. False is also a reflector that does not say.
 	KeepsTags bool `json:"keepsTags,omitempty"`
 	KeepsDSCP bool `json:"keepsDscp,omitempty"`
+
+	// SendsToo is whether it can send a stream of its own, for a two-way test.
+	SendsToo bool `json:"sendsToo,omitempty"`
 }
 
 type welcome struct {
@@ -152,9 +161,9 @@ type welcome struct {
 	Ends      time.Time `json:"ends"`
 }
 
-// FrameKey marks the broadcast frames of one session (stem_broadcast.h): only its
-// test master can make one the reflector answers, and only its reflector an answer
-// the test master counts. It is never logged.
+// FrameKey marks the frames of one session's broadcast or two-way test (stem_broadcast.h):
+// only its test master can make one that the reflector answers or counts, and only its
+// reflector one that the test master counts. It is never logged.
 type FrameKey [16]byte
 
 // String hides the key.

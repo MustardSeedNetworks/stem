@@ -89,7 +89,10 @@ type Client struct {
 	address string
 	writing sync.Mutex
 	tokens  chan token
-	done    chan struct{}
+	trials  chan trialAnswer
+	// twoWay is what a two-way session asked for; nil in any other.
+	twoWay *TwoWay
+	done   chan struct{}
 
 	mu  sync.Mutex
 	why Reason
@@ -105,6 +108,15 @@ func Open(ctx context.Context, code pairing.Code, request Request) (*Client, err
 
 // OpenFrom is [Open] with every connection of the session made by dialer.
 func OpenFrom(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Request) (*Client, error) {
+	if request.Test == TestTwoWay {
+		state, err := CheckFrom(ctx, dialer, code)
+		if err != nil {
+			return nil, err
+		}
+		if !state.SendsToo {
+			return nil, ErrSendsNothing
+		}
+	}
 	return untilAnswered(ctx, func(ctx context.Context) (*Client, error) { return open(ctx, dialer, code, request) })
 }
 
@@ -157,7 +169,11 @@ func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Re
 		return nil, err
 	}
 	c := &Client{
-		conn: conn, dialer: dialer, address: code.Address, tokens: make(chan token), done: make(chan struct{}),
+		conn: conn, dialer: dialer, address: code.Address,
+		tokens: make(chan token), trials: make(chan trialAnswer, trialAnswers), done: make(chan struct{}),
+	}
+	if request.TwoWay != nil {
+		c.twoWay = new(*request.TwoWay)
 	}
 	if err = c.greet(code.Secret, request); err != nil {
 		_ = conn.Close()
@@ -220,7 +236,7 @@ func (c *Client) greet(secret pairing.Secret, request Request) error {
 	return c.conn.SetDeadline(time.Time{})
 }
 
-// Key marks the session's broadcast frames.
+// Key marks the frames of the session's test.
 func (c *Client) Key() FrameKey { return c.key }
 
 // Done is closed when the session is over.
@@ -324,10 +340,12 @@ func (c *Client) token(ctx context.Context) (token, error) {
 	}
 }
 
-func (c *Client) send(t messageType) error {
+func (c *Client) send(t messageType) error { return c.sendBody(t, struct{}{}) }
+
+func (c *Client) sendBody(t messageType, body any) error {
 	c.writing.Lock()
 	defer c.writing.Unlock()
-	return writeMessage(c.conn, t, struct{}{})
+	return writeMessage(c.conn, t, body)
 }
 
 func (c *Client) end(why Reason) {
@@ -364,12 +382,17 @@ func (c *Client) listen() {
 			case <-c.done:
 				return
 			}
+		case msgListening, msgCounted:
+			if !c.takeTrialAnswer(kind, body) {
+				c.end(ReasonRequest)
+				return
+			}
 		case msgGoodbye:
 			var r refusal
 			_ = decodeBody(body, &r)
 			c.end(r.Reason)
 			return
-		case msgHello, msgWelcome, msgRefused, msgCheck, msgChecked:
+		case msgHello, msgWelcome, msgRefused, msgCheck, msgChecked, msgTrial:
 			c.end(ReasonRequest)
 			return
 		default:

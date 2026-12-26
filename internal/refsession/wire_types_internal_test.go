@@ -19,6 +19,9 @@ func TestEachMessageHasItsOwnNumber(t *testing.T) {
 		{"goodbye", msgGoodbye, 6},
 		{"check", msgCheck, 7},
 		{"checked", msgChecked, 8},
+		{"trial", msgTrial, 9},
+		{"listening", msgListening, 10},
+		{"counted", msgCounted, 11},
 	}
 	owner := map[messageType]string{}
 	for _, m := range numbers {

@@ -214,6 +214,43 @@ a pause saves up one second's worth and no more. The time limit is also in the w
 the XDP program's own configuration, so answers end by themselves. If the daemon cannot turn
 them off when the session ends, it stops the reflector.
 
+### Two-way test
+
+A two-way test loads both directions at once, at different rates (D-STEM-179). The test
+master sends up, and the reflector sends a stream of its own down. That is a new power:
+the reflector sends on command, not in answer to a frame. It is held to this:
+
+- **Only in a session**, so only for the paired test master. The request names the most
+  that each side sends, the frame size and the length of a trial. The operator's rate limit
+  holds for each direction. What is above it is refused, not trimmed.
+- **The IP address is always the session's.** No message has a field for an address. The
+  reflector sends nothing until a frame of the trial's warm-up arrives from that address
+  with the session's mark. It takes the hardware address, the VLAN tag and the UDP port for
+  its own frames from this one, so that a router that translates addresses lets them back.
+  The mark covers the frame's number, trial and phase, not these three: somebody on the path
+  could change them. So the hardware address has to be one interface's, the VLAN and the port
+  have to exist, and a frame of another trial or a later phase starts nothing.
+- **One trial at a time.** Each has a number that the session has not used before, and
+  rates no higher than the request named. Anything else ends the session.
+- **Watched.** The reflector counts the bytes it sends, and the daemon ends the session when
+  they pass its agreed rate, as it does in a TCP test.
+- **Until the session ends.** Its end tells the sending to stop, and no other session starts
+  before it has.
+
+Each frame carries its number, its trial and its phase under the mark of the session's key,
+and each direction has its own half of the mark. A frame that a loop or a reflector sends
+back therefore counts for nobody. Each end counts what arrives and the two compare counts,
+so their clocks need not agree.
+
+The frames use UDP port 3843 of the reflector, open only during a trial. The port it
+reflects on drops what it does not answer. A firewall has to let UDP 3843 in; the error
+says so when nothing arrives there.
+
+A reflector that cannot send refuses the request, and says in a check whether it can. The
+test master asks first, and tells its user to update a reflector that cannot. It takes counts
+only of a whole trial: without a frame sent or due, or over another time than the trial's,
+they are no result.
+
 ### What is recorded
 
 Turning pairing on, replacing the code and turning it off go to the audit log with
@@ -236,6 +273,8 @@ with reason `credentials`.
 | The reflector floods the network | rate, duration and stream limits enforced on the reflector |
 | Someone at the reflector's own network sees the secret | it is sent only inside TLS |
 | Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the connection that has come the least far makes room |
+| The reflector is made to send to somebody else | the IP address is the session's own, after a marked frame came from there; no message names an address; the hardware address has to be one interface's |
+| The reflector sends too much, or goes on sending | one trial at a time, at agreed rates; the bytes sent are watched; the session's end tells it to stop |
 | The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
 
 An attacker on the same segment can still repeat a broadcast frame they saw. The

@@ -21,29 +21,38 @@ func TestAReflectorThatSendsTooMuchEndsTheSession(t *testing.T) {
 		"ten times the rate": {10 * atRate, refsession.ReasonExceeded},
 		"half the rate":      {atRate / 2, ""},
 	} {
-		t.Run(name, func(t *testing.T) {
-			code := pairedStreams(t, &broadcastReflector{stopped: true}, 1000,
-				func(ctx context.Context, s *refsession.Session, _ net.Conn) {
-					began, sent := time.Now(), uint64(0)
-					for ctx.Err() == nil {
-						due := uint64(time.Since(began).Milliseconds()) * tc.everyMs
-						s.Sent.Add(due - sent)
-						sent = due
-						time.Sleep(time.Millisecond)
-					}
-				})
-			client, err := refsession.Open(t.Context(), code, refsession.Request{
-				Test: refsession.TestTCP, Duration: time.Minute, RateMbps: 8, Streams: 1,
-			})
+		sends := func(ctx context.Context, s *refsession.Session) {
+			began, sent := time.Now(), uint64(0)
+			for ctx.Err() == nil {
+				due := uint64(time.Since(began).Milliseconds()) * tc.everyMs
+				s.Sent.Add(due - sent)
+				sent = due
+				time.Sleep(time.Millisecond)
+			}
+		}
+		opened := func(t *testing.T, request refsession.Request) *refsession.Client {
+			t.Helper()
+			code := pairedSending(
+				t,
+				&broadcastReflector{stopped: true},
+				1000,
+				func(ctx context.Context, s *refsession.Session, _ net.Conn) { sends(ctx, s) },
+				func(ctx context.Context, s *refsession.Session, _ refsession.Trial, listening func()) refsession.TrialCounts {
+					listening()
+					sends(ctx, s)
+					return refsession.TrialCounts{}
+				},
+			)
+			request.Duration, request.RateMbps = time.Minute, 8
+			client, err := refsession.Open(t.Context(), code, request)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer func() { _ = client.Close() }()
-			stream, err := client.OpenStream(t.Context(), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = stream.Close() }()
+			t.Cleanup(func() { _ = client.Close() })
+			return client
+		}
+		endsFor := func(t *testing.T, client *refsession.Client) {
+			t.Helper()
 			select {
 			case <-client.Done():
 			case <-time.After(1500 * time.Millisecond):
@@ -51,6 +60,24 @@ func TestAReflectorThatSendsTooMuchEndsTheSession(t *testing.T) {
 			if client.Why() != tc.want {
 				t.Errorf("the session ended for %q, want %q", client.Why(), tc.want)
 			}
+		}
+		t.Run("two ways, "+name, func(t *testing.T) {
+			client := opened(t, refsession.Request{
+				Test: refsession.TestTwoWay, TwoWay: &refsession.TwoWay{UpMbps: 8, FrameSize: 1518, Seconds: 5},
+			})
+			if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 8, DownMbps: 8}); err != nil {
+				t.Fatal(err)
+			}
+			endsFor(t, client)
+		})
+		t.Run("TCP, "+name, func(t *testing.T) {
+			client := opened(t, refsession.Request{Test: refsession.TestTCP, Streams: 1})
+			stream, err := client.OpenStream(t.Context(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = stream.Close() }()
+			endsFor(t, client)
 		})
 	}
 }
