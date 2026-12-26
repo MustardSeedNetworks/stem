@@ -25,6 +25,7 @@ static const uint8_t own_ip[4]      = {192, 0, 2, 1};
 static const uint8_t peer_ip[4]     = {192, 0, 2, 2};
 static const uint8_t stranger_ip[4] = {203, 0, 113, 9};
 static const uint8_t peer_mac[6]    = {2, 0, 0, 0, 0, 9};
+static const uint8_t signature[7]   = {'T', 'W', 'O', 'W', 'A', 'Y', ' '};
 static const uint8_t key[16]        = "the session key";
 static const uint8_t wrong_key[16]  = "another key";
 
@@ -131,7 +132,7 @@ static void build(uint8_t *f, const uint8_t *from, twoway_direction_t direction,
     memcpy(f + 30, own_ip, 4);
     put_big_endian(f + 34, PEER_PORT, 2);
     put_big_endian(f + 36, OWN_PORT, 2);
-    memcpy(f + PAYLOAD, "TWOWAY ", 7);
+    memcpy(f + PAYLOAD, signature, sizeof(signature));
     put_big_endian(f + PAYLOAD + 7, number, 4);
     put_big_endian(f + PAYLOAD + 11, (uint64_t)trial << 8 | phase, 8);
     put_mark(f + PAYLOAD, direction, with);
@@ -204,8 +205,9 @@ static void check_own(const uint8_t *f, uint32_t len)
     const uint8_t  phase = (uint8_t)rest;
     if (len != PACKET_LEN || memcmp(f, peer_mac, 6) != 0 || memcmp(f + 26, own_ip, 4) != 0 ||
         memcmp(f + 30, peer_ip, 4) != 0 || big_endian(f + 34, 2) != OWN_PORT ||
-        big_endian(f + 36, 2) != PEER_PORT || memcmp(f + PAYLOAD, "TWOWAY ", 7) != 0 ||
-        rest >> 8 != TRIAL || phase > 2 || memcmp(marked, f, sizeof(marked)) != 0 ||
+        big_endian(f + 36, 2) != PEER_PORT ||
+        memcmp(f + PAYLOAD, signature, sizeof(signature)) != 0 || rest >> 8 != TRIAL || phase > 2 ||
+        memcmp(marked, f, sizeof(marked)) != 0 ||
         (phase == 1 && big_endian(f + PAYLOAD + 7, 4) != own_measured)) {
         own_badly_built++;
     }
