@@ -619,6 +619,10 @@ stem test -i eth0 --peer 192.0.2.10 -t y1564 --cir 100
 
 ### Systemd Service
 
+Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
+the new version, and one you stopped, disabled or masked stays so. The update units you
+disabled stay disabled too. After you remove Stem, the next install starts them all again.
+
 The `.deb` and `.rpm` install their own hardened unit at
 `/usr/lib/systemd/system/stem.service`; a file at the path below overrides it,
 so do not create one on a package install unless you mean to override. This
@@ -673,7 +677,7 @@ Check the download against the release's `checksums.txt` and `.cosign.bundle` fi
 `/usr/local/bin/stem` to the binary, so the `stem` commands on this page work;
 a file you put there yourself stays. Installing a newer `.pkg`
 over an existing install stops the daemon, replaces the binary and plists,
-and starts it again; `auth/`, `certs/`, `data/` and `cli/` are never touched.
+and starts one that ran; `auth/`, `certs/`, `data/` and `cli/` are never touched.
 The installer's "Trust Stem's certificate" choice is ticked by default ("Lets
 your browser open Stem without a security warning"); it runs
 `stem install-ca` once the service has written its certificate, and a failure
@@ -682,6 +686,10 @@ there never fails the install. Remove Stem with
 that trust, and `--purge` deletes your data. On Linux the `.deb` and `.rpm` point the
 operator at Trust this certificate in the web UI and change no trust store;
 removing the package runs `stem install-ca --uninstall` in case it was used.
+
+Installing a newer `.pkg` leaves the service as you set it: a running one runs the
+new version, and one you stopped or disabled stays so. The update jobs you disabled
+stay disabled too. After you remove Stem, the next install starts them all again.
 
 `sudo apt remove stem` and `sudo dnf remove stem` keep the data in
 `/var/lib/stem`, the settings in `/etc/stem` and the logs in `/var/log/stem`,
@@ -717,7 +725,7 @@ the unpacked directory:
 | Script | Does |
 | ------ | ---- |
 | `sudo ./install.sh` | Copies the binary to `/usr/local/stem`, installs `/Library/LaunchDaemons/com.stem.plist` and `com.stem.update.plist`, and starts the daemon. Refuses if Stem is already installed. |
-| `sudo ./upgrade.sh` | Stops the daemon, saves the old binary as `stem.bak`, installs the new binary and plists, and restarts. It restores `stem.bak` if the new binary does not start. It never touches `auth/`, `certs/` or `data/`. |
+| `sudo ./upgrade.sh` | Stops the daemon, saves the old binary as `stem.bak`, and installs the new binary and plists. It starts the daemon again if it ran before. It restores `stem.bak` if the new binary does not start. It never touches `auth/`, `certs/` or `data/`. |
 | `sudo ./uninstall.sh [--purge]` | Removes the daemon and binary and keeps configuration and data; `--purge` deletes `/usr/local/stem` entirely. |
 
 `com.stem.plist` runs `/usr/local/stem/stem web` as root and starts it at
@@ -1000,6 +1008,9 @@ Day-to-day work happens in the web UI: choosing and approving interfaces, runnin
 certificate, automatic updates and restarting the service. This table lists every command in this guide and in the
 README that needs root (or Administrator on Windows), with the web UI action that replaces it or the reason it stays a
 command.
+
+Stopping or disabling the approval helper on Linux does not last, because Stem's service starts it again. To keep it
+off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.socket`.
 
 | Command | Web UI action, or why it stays a command |
 | --- | --- |

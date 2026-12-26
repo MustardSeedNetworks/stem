@@ -21,8 +21,17 @@ log() {
 
 # The first start writes the certificate before it binds the port; an upgrade
 # finds the existing one at once.
-if "$STEM" install-ca --wait 60s; then
+PRODUCT=stem
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "$(dirname "$0")/launchd-jobs.sh"
+wait=60s
+# A stopped service writes no certificate. One from before is still trusted.
+service_on || wait=0s
+
+if "$STEM" install-ca --wait "$wait"; then
     log "Stem's certificate is trusted"
+elif ! service_on; then
+    log "Stem's certificate is not trusted yet. After you start the service, run: sudo stem install-ca"
 else
     log "Warning: could not trust Stem's certificate; $MANUAL"
 fi

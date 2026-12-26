@@ -7,7 +7,6 @@ set -euo pipefail
 
 INSTALL_DIR="/usr/local/stem"
 DAEMON_PLIST="/Library/LaunchDaemons/com.stem.plist"
-UPDATE_PLIST="/Library/LaunchDaemons/com.stem.update.plist"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BINARY="${1:-$SCRIPT_DIR/stem}"
 
@@ -19,6 +18,12 @@ die() { echo "error: $*" >&2; exit 1; }
 [[ -f "$BINARY" ]] || die "stem binary not found at $BINARY"
 [[ -f "$SCRIPT_DIR/launchd/com.stem.plist" ]] || die "launchd/com.stem.plist is missing from the archive"
 [[ ! -e "$INSTALL_DIR/stem" ]] || die "stem is already installed in $INSTALL_DIR; run ./upgrade.sh"
+
+PRODUCT=stem
+log() { echo "$1"; }
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "$SCRIPT_DIR/launchd/launchd-jobs.sh"
+note_jobs
 
 mkdir -p "$INSTALL_DIR/logs"
 install -m 755 "$BINARY" "$INSTALL_DIR/stem"
@@ -43,9 +48,11 @@ done
 # The service creates its setup-code directory afresh, locked down as it
 # requires, even after an earlier manual run left one behind.
 "$INSTALL_DIR/stem" setup reset >/dev/null || true
-launchctl bootstrap system "$DAEMON_PLIST"
-# launchd loads com.stem.update-boot itself, at the next restart.
-launchctl bootstrap system "$UPDATE_PLIST"
+start_jobs || exit 1
+if [[ "$SERVICE_WANTED" != yes ]]; then
+    echo "Stem is installed."
+    exit 0
+fi
 
 sleep 3
 pgrep -f "$INSTALL_DIR/stem web" >/dev/null \

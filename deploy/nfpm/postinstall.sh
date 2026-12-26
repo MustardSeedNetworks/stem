@@ -95,28 +95,34 @@ fi
 running=no
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
-    systemctl enable stem.service >/dev/null 2>&1 || true
+    SERVICE=stem
+    # shellcheck source=deploy/nfpm/service-units.sh
+    . /usr/share/stem/service-units.sh
+    # Missing on dpkg only, if it finishes an upgrade after a restart.
+    [ -z "${2:-}" ] || note_again stem.service stem-update.timer stem-update.path stem-update-boot.timer stem-interface-approve.socket
+    keep_unit stem.service enable || true
+    state=$(service_state)
     # The root helper that records interface approvals for the stem account
     # (ADR-0013): socket-activated, so nothing runs until one is asked for.
-    systemctl enable --now stem-interface-approve.socket >/dev/null 2>&1 || true
+    keep_unit stem-interface-approve.socket enable --now || true
     # The daily update run and the Install trigger exit before any network
-    # call until an operator turns updates on, so both are always enabled:
+    # call until an operator turns updates on, so a first install enables both:
     # Settings > Updates then needs no root.
-    systemctl enable --now stem-update.timer >/dev/null 2>&1 || true
+    keep_unit stem-update.timer enable --now || true
     # The service starts this one. enable only adds links; reenable makes them match
     # the [Install] section of the unit installed now.
-    systemctl reenable stem-update.path >/dev/null 2>&1 || true
+    keep_unit stem-update.path reenable || true
     # Finishes an update that a power failure cut off, after the next boot. Not
     # started now: it would run at once, in the middle of this installation.
-    systemctl enable stem-update-boot.timer >/dev/null 2>&1 || true
-    if systemctl is-active --quiet stem.service 2>/dev/null; then
+    keep_unit stem-update-boot.timer enable || true
+    if [ "$state" = start ] && systemctl is-active --quiet stem.service 2>/dev/null; then
         systemctl stop stem.service || true
     fi
     # The service creates its setup-code directory afresh, under its own
     # account, when it starts: this repairs one an earlier manual run left
     # with the wrong owner.
-    "$BINARY" setup reset >/dev/null || true
-    systemctl start stem.service || true
+    [ "$state" = masked ] || "$BINARY" setup reset >/dev/null || true
+    [ "$state" != start ] || systemctl start stem.service || true
 
     # `systemctl start` returns as soon as a Type=simple process forks, so an
     # immediate is-active reads `active` for the moment before an unconfigured
@@ -125,7 +131,8 @@ if command -v systemctl >/dev/null 2>&1; then
     # crash-looping install went unnoticed for 34,763 restarts.
     # Integer sleeps only: this runs under whatever /bin/sh the distro ships.
     i=0
-    while [ "$i" -lt 5 ]; do
+    [ "$state" = start ] || running="$state"
+    while [ "$state" = start ] && [ "$i" -lt 5 ]; do
         if systemctl is-active --quiet stem.service 2>/dev/null; then
             running=yes
         else
@@ -145,6 +152,8 @@ if [ "$running" = yes ]; then
     echo "  Stem is installed and running"
 elif [ "$running" = unknown ]; then
     echo "  Stem is installed (no systemd on this host)"
+elif [ "$running" != no ]; then
+    echo "  Stem is installed"
 else
     echo "  Stem is installed but NOT RUNNING"
 fi
@@ -163,6 +172,9 @@ Settings are in /etc/stem/environment. Fix what the log names, then restart
 the stem service.
 
 EOF
+elif [ "$running" = stopped ] || [ "$running" = masked ]; then
+    say_state "$running"
+    echo ""
 else
     # The first-run link carries the one-time setup code, which only root and
     # the stem account can read, so the operator never has to. Once the account
@@ -206,5 +218,7 @@ Commands:
   CLI help:   stem --help
 
 EOF
+
+rm -f /run/stem.before-install
 
 exit 0

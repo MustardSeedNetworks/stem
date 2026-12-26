@@ -57,8 +57,7 @@ fi
 # An is-active grep alone proves nothing: the pre-fix script already called it,
 # to choose between `restart` and `start`. What matters is an is-active AFTER
 # the last start attempt -- that is the one whose answer can gate the banner.
-last_start="$(grep -n '^[[:space:]]*systemctl \(re\)\?start stem.service' "${POSTINSTALL}" |
-	tail -1 | cut -d: -f1)"
+last_start="$(awk '/^[^#]*systemctl (re)?start stem\.service/ {n = NR} END {print n}' "${POSTINSTALL}")"
 if [ -z "${last_start}" ]; then
 	fail "${POSTINSTALL} never starts stem.service"
 elif ! awk -v n="${last_start}" 'NR > n && /is-active/ {found=1} END {exit !found}' "${POSTINSTALL}"; then

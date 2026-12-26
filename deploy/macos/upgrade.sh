@@ -11,7 +11,6 @@ set -euo pipefail
 
 INSTALL_DIR="/usr/local/stem"
 DAEMON_PLIST="/Library/LaunchDaemons/com.stem.plist"
-UPDATE_PLIST="/Library/LaunchDaemons/com.stem.update.plist"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BINARY="${1:-$SCRIPT_DIR/stem}"
 
@@ -26,10 +25,13 @@ running() { pgrep -f "$INSTALL_DIR/stem web" >/dev/null; }
 
 echo "Upgrading $("$INSTALL_DIR/stem" version 2>/dev/null || echo unknown) to $("$BINARY" version 2>/dev/null || echo unknown)"
 
-launchctl bootout system/com.stem 2>/dev/null || true
-launchctl bootout system/com.stem.update 2>/dev/null || true
-launchctl bootout system/com.stem.update-boot 2>/dev/null || true
-for _ in 1 2 3 4 5; do running || break; sleep 1; done
+PRODUCT=stem
+log() { echo "$1"; }
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "$SCRIPT_DIR/launchd/launchd-jobs.sh"
+! updating || die "an update is running; try again when it has ended"
+note_jobs
+[[ "$(noted_service)" == idle ]] || stop_service
 running && pkill -f "$INSTALL_DIR/stem web" || true
 
 cp -p "$INSTALL_DIR/stem" "$INSTALL_DIR/stem.bak"
@@ -49,16 +51,20 @@ for name in com.stem com.stem.update com.stem.update-boot; do
         && install -m 644 -o root -g wheel "$SCRIPT_DIR/launchd/$name.plist" "/Library/LaunchDaemons/$name.plist"
 done
 
-launchctl bootstrap system "$DAEMON_PLIST"
-# launchd loads com.stem.update-boot itself, at the next restart.
-[[ -f "$UPDATE_PLIST" ]] && launchctl bootstrap system "$UPDATE_PLIST"
+started=yes
+start_jobs || started=no
+if [[ "$SERVICE_WANTED" != yes ]]; then
+    echo "Stem is upgraded."
+    exit 0
+fi
 
 sleep 3
-if ! running; then
+if [[ "$started" == no ]] || ! running; then
     echo "error: the new binary did not start; restoring the previous one" >&2
-    launchctl bootout system/com.stem 2>/dev/null || true
+    stop_service
     install -m 755 -o root -g wheel "$INSTALL_DIR/stem.bak" "$INSTALL_DIR/stem"
-    launchctl bootstrap system "$DAEMON_PLIST"
+    start_service running || true
+    rm -f "$NOTE"
     exit 1
 fi
 
