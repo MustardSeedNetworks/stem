@@ -80,9 +80,6 @@ static void note_frame(uint64_t idle_ns, bool lost)
     }
 }
 
-/* What docs/TEST_METHODS.md says, from what the line saw: of the bursts that came back whole,
- * the longest part, less pause x f / (1 - f) for each pause in it and what the clocks leave
- * in doubt. */
 static bool lost_twice(unsigned length)
 {
     unsigned times = 0;
@@ -92,6 +89,9 @@ static bool lost_twice(unsigned length)
     return times > 1;
 }
 
+/* What docs/TEST_METHODS.md says, from what the line saw: of the bursts that came back whole,
+ * the longest part, less pause x f / (1 - f) for each pause in it and what the clocks leave
+ * in doubt. */
 static double burst_by_hand(void)
 {
     double   f       = 0.999;

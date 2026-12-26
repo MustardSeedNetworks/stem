@@ -140,7 +140,7 @@ test type has no section, or when a section's verdict does not match the code
   disturbance of one burst does not set f. Bursts in which this computer itself dropped
   frames do not count for f. If no burst counts for f, f is 99.9 %. Each trial uses the
   f known at that point. The clocks of this computer and of the network card may differ
-  by up to 0.02 %. If no burst counts for f, that share of the time is not counted as a
+  by up to 0.02 %. If no burst counts for f, that 0.02 % of the time is not counted as a
   pause. If one does, 0.02 % × f ÷ (1 − f) is taken off the figure, at most 20 %.
 - **Verdict:** none. RFC 2544 sets no limit. If pauses take more than 2 % off a burst,
   it is sent again, up to three times. If they still do, the result is a lower bound. If
@@ -156,14 +156,14 @@ test type has no section, or when a section's verdict does not match the code
   computer paused, the figure can read too high for a device whose forwarding rate
   changes during a burst or lies between 99.9 % and 100 % of line rate, or if frames
   were lost outside the device's buffers. If the first two of the bursts for f both lost
-  frames that way, the first trial can read too high: by 12 % in a simulation with a
-  pause of 0.5 ms every 50 ms. A pause in the network card itself is not noticed. A
-  burst can go out up to 0.04 % slower than the line, measured by the line's own clock:
-  0.02 % for the clocks and 0.02 % that Stem stays below line rate if the network card
-  does not report what it has sent. So when a burst of 2 s came back whole, the device's
-  limit can be shorter than that burst, by up to 0.04 % ÷ (1 − f). A burst that came
-  back whole cannot measure f. That difference is up to 4 % if the device forwards 99 %
-  of line rate, and up to 40 % if it forwards 99.9 %.
+  frames that way, the result of the first trial can be too high: by 12 % in a
+  simulation with a pause of 0.5 ms every 50 ms. A pause in the network card itself is
+  not noticed. A burst can go out up to 0.04 % slower than the line, measured by the
+  line's own clock: 0.02 % for the clocks and 0.02 % that Stem stays below line rate if
+  the network card does not report what it has sent. So when a burst of 2 s came back
+  whole, the device's limit can be shorter than that burst, by up to 0.04 % ÷ (1 − f). A
+  burst that came back whole cannot measure f. That difference is up to 4 % if the
+  device forwards 99 % of line rate, and up to 40 % if it forwards 99.9 %.
 - **Standard:** RFC 2544 section 26.4, which recommends 50 trials; the default
   is 3.
 

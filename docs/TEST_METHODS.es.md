@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 41736e6dd36b25796a849c4e9e70d9f48f44a00d55d81d9a7be0cb29bb1e009f -->
+     English SHA-256: b4cb9ce29146fbf4c339f9cfe7deb89780f4e4e79319f6e5180616aa5cc914e1 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -157,7 +157,7 @@ inglés, `TEST_METHODS.md`, es el original.
   este equipo descartó tramas no cuentan para f. Si ninguna ráfaga cuenta para f, f es
   el 99,9 %. Cada ensayo usa el valor de f conocido en ese momento. Los relojes de este
   equipo y de la tarjeta de red pueden diferir hasta en un 0,02 %. Si ninguna ráfaga
-  cuenta para f, esa proporción del tiempo no se cuenta como pausa. Si alguna cuenta, se
+  cuenta para f, ese 0,02 % del tiempo no se cuenta como pausa. Si alguna cuenta, se
   resta de la cifra 0,02 % × f ÷ (1 − f), con un máximo del 20 %.
 - **Verdict:** ninguno. RFC 2544 no fija ningún límite. Si las pausas restan más del 2 %
   a una ráfaga, esta se envía de nuevo, hasta tres veces. Si aun así restan más, el
@@ -175,16 +175,17 @@ inglés, `TEST_METHODS.md`, es el original.
   con que reenvía. Si este equipo hizo pausas, la cifra puede resultar demasiado alta
   con un dispositivo cuya tasa de reenvío cambia durante una ráfaga o está entre el
   99,9 % y el 100 % de la tasa de línea, o si se perdieron tramas fuera de los búferes
-  del dispositivo. Si las dos primeras ráfagas para f perdieron tramas de esa forma, el
-  primer ensayo puede resultar demasiado alto: un 12 % en una simulación con una pausa
-  de 0,5 ms cada 50 ms. No se detecta una pausa de la propia tarjeta de red. Una ráfaga
-  puede salir hasta un 0,04 % más lenta que la línea, medida con el reloj de la línea:
-  un 0,02 % por los relojes y otro 0,02 % porque Stem envía con ese margen por debajo de
-  la tasa de línea si la tarjeta de red no informa de lo que ha enviado. Por eso, cuando
-  una ráfaga de 2 s volvió completa, el límite del dispositivo puede ser menor que esa
-  ráfaga, hasta en un 0,04 % ÷ (1 − f). Una ráfaga que volvió completa no permite medir
-  f. Esa diferencia es de hasta el 4 % si el dispositivo reenvía al 99 % de la tasa de
-  línea, y de hasta el 40 % si reenvía al 99,9 %.
+  del dispositivo. Si las dos primeras ráfagas que cuentan para f perdieron tramas de
+  esa forma, el resultado del primer ensayo puede ser demasiado alto: un 12 % en una
+  simulación con una pausa de 0,5 ms cada 50 ms. No se detecta una pausa de la propia
+  tarjeta de red. Una ráfaga puede salir hasta un 0,04 % más lenta que la línea, medida
+  con el reloj de la línea: un 0,02 % por los relojes y otro 0,02 % porque Stem envía
+  con ese margen por debajo de la tasa de línea si la tarjeta de red no informa de lo
+  que ha enviado. Por eso, cuando una ráfaga de 2 s volvió completa, el límite del
+  dispositivo puede ser menor que esa ráfaga, hasta en un 0,04 % ÷ (1 − f). Una ráfaga
+  que volvió completa no permite medir f. Esa diferencia es de hasta el 4 % si el
+  dispositivo reenvía al 99 % de la tasa de línea, y de hasta el 40 % si reenvía al
+  99,9 %.
 - **Standard:** RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor
   predeterminado es 3.
 
