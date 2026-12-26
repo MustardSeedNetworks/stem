@@ -121,12 +121,6 @@ static bool exists(const char *sysfs, const char *interface, const char *name)
     return access(path, F_OK) == 0;
 }
 
-static void add_drops(own_drops_t *sum, own_drops_t part)
-{
-    sum->known = sum->known && part.known;
-    sum->frames += part.frames;
-}
-
 static bool read_line(const char *sysfs, const char *interface, const char *name, char *line,
                       int size)
 {
@@ -145,7 +139,9 @@ static bool read_line(const char *sysfs, const char *interface, const char *name
  * veth names its other end the same way, but has no type. */
 static bool stands_on_a_hidden_port(const char *sysfs, const char *interface)
 {
-    char own[32], below[32], type[64];
+    char own[32];
+    char below[32];
+    char type[64];
     return read_line(sysfs, interface, "ifindex", own, sizeof(own)) &&
            read_line(sysfs, interface, "iflink", below, sizeof(below)) && strcmp(own, below) != 0 &&
            read_line(sysfs, interface, "uevent", type, sizeof(type)) &&
@@ -153,54 +149,68 @@ static bool stands_on_a_hidden_port(const char *sysfs, const char *interface)
            strcmp(type, "DEVTYPE=veth\n") != 0;
 }
 
-/* Ports can stand on one another this deep: the kernel's own limit */
-#define MAX_LOWER_DEPTH 8
+/* The port asked about and those below it, each once however many others stand on it */
+#define MAX_PORTS 128
+#define NAME_SIZE 16 /* The kernel's own limit */
 
-static own_drops_t drops_down_to_the_card(const char *sysfs, const char *interface, int depth);
+typedef struct {
+    char   names[MAX_PORTS][NAME_SIZE];
+    size_t count;
+} port_list_t;
 
-/* The ports below a VLAN, a bond or a bridge: what is dropped there never reaches this one. */
-static void add_lower_ports(const char *sysfs, const char *interface, int depth, own_drops_t *sum)
+/* False if there is no room for the port. */
+static bool add_port(port_list_t *list, const char *name)
+{
+    for (size_t i = 0; i < list->count; i++) {
+        if (strcmp(list->names[i], name) == 0) {
+            return true;
+        }
+    }
+    if (list->count == MAX_PORTS || strlen(name) >= NAME_SIZE) {
+        return false;
+    }
+    snprintf(list->names[list->count++], NAME_SIZE, "%s", name);
+    return true;
+}
+
+#define LOWER_PREFIX "lower_"
+
+static int is_lower_port(const struct dirent *entry)
+{
+    return strncmp(entry->d_name, LOWER_PREFIX, strlen(LOWER_PREFIX)) == 0;
+}
+
+/* The ports below a VLAN, a bond or a bridge: what is dropped there never reaches this one.
+ * False if one of them cannot be looked at. */
+static bool add_lower_ports(port_list_t *list, const char *sysfs, const char *interface)
 {
     char path[256];
     snprintf(path, sizeof(path), "%s/%s", sysfs, interface);
-    DIR *port = opendir(path);
-    if (!port) {
-        sum->known = false;
-        return;
+    struct dirent **entries = NULL;
+    const int       count   = scandir(path, &entries, is_lower_port, NULL);
+    bool            added = count > 0 || (count == 0 && !stands_on_a_hidden_port(sysfs, interface));
+    for (int i = 0; i < count; i++) {
+        added = add_port(list, entries[i]->d_name + strlen(LOWER_PREFIX)) && added;
+        free(entries[i]);
     }
-    static const char prefix[] = "lower_";
-    bool              listed   = false;
-    for (const struct dirent *entry = readdir(port); entry; entry = readdir(port)) {
-        if (strncmp(entry->d_name, prefix, sizeof(prefix) - 1) == 0) {
-            listed = true;
-            add_drops(sum,
-                      drops_down_to_the_card(sysfs, entry->d_name + sizeof(prefix) - 1, depth + 1));
-        }
-    }
-    closedir(port);
-    if (!listed && stands_on_a_hidden_port(sysfs, interface)) {
-        sum->known = false;
-    }
-}
-
-static own_drops_t drops_down_to_the_card(const char *sysfs, const char *interface, int depth)
-{
-    if (depth > MAX_LOWER_DEPTH) {
-        return (own_drops_t){.known = false};
-    }
-    /* Without a card of its own, the kernel itself counts what it drops at a port. */
-    own_drops_t drops = {.known =
-                             !exists(sysfs, interface, "device") || driver_counts_drops(interface)};
-    for (size_t i = 0; i < sizeof(counters) / sizeof(counters[0]); i++) {
-        own_drops_t counted = {0};
-        counted.known       = read_counter(sysfs, interface, counters[i], &counted.frames);
-        add_drops(&drops, counted);
-    }
-    add_lower_ports(sysfs, interface, depth, &drops);
-    return drops;
+    free(entries);
+    return added;
 }
 
 own_drops_t port_drops(const char *sysfs, const char *interface)
 {
-    return drops_down_to_the_card(sysfs, interface, 0);
+    port_list_t list  = {.count = 0};
+    own_drops_t drops = {.known = add_port(&list, interface)};
+    for (size_t n = 0; n < list.count; n++) {
+        const char *port = list.names[n];
+        /* Without a card of its own, the kernel itself counts what it drops at a port. */
+        drops.known = (!exists(sysfs, port, "device") || driver_counts_drops(port)) && drops.known;
+        for (size_t i = 0; i < sizeof(counters) / sizeof(counters[0]); i++) {
+            uint64_t value = 0;
+            drops.known    = read_counter(sysfs, port, counters[i], &value) && drops.known;
+            drops.frames += value;
+        }
+        drops.known = add_lower_ports(&list, sysfs, port) && drops.known;
+    }
+    return drops;
 }

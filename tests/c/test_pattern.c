@@ -34,7 +34,9 @@ TEST(each_bit_follows_from_the_18th_and_23rd_before_it)
 /* A shift register that repeats sooner would not pass every state once. */
 TEST(the_pattern_has_its_full_length)
 {
-    uint32_t ones = 0, zeros_in_a_row = 0, longest = 0;
+    uint32_t ones           = 0;
+    uint32_t zeros_in_a_row = 0;
+    uint32_t longest        = 0;
     for (uint32_t n = 0; n < PATTERN_BITS; n++) {
         ones += bit(n);
         zeros_in_a_row = bit(n) ? 0 : zeros_in_a_row + 1;

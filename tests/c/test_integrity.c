@@ -10,6 +10,9 @@
 
 #include <arpa/inet.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+
+#include <unistd.h>
 
 #include "fake_clock.h"
 #include "fake_platform.h"
@@ -363,6 +366,8 @@ static void any_bit_of_a_number(void)
 }
 
 /* The same rules on a long trial, one frame at a time */
+static const uint8_t signature[] = {'R', 'F', 'C', '2', '5', '4'};
+
 static bool reads(uint64_t sent, uint32_t newest, uint32_t first, uint32_t second,
                   integrity_frame_t *out)
 {
@@ -379,7 +384,7 @@ static bool reads(uint64_t sent, uint32_t newest, uint32_t first, uint32_t secon
     const uint32_t          numbers[] = {htonl(first), htonl(second)};
     frame[23]                         = 17;
     memcpy(frame + 34, ports, sizeof(ports));
-    memcpy(frame + PAYLOAD, "RFC254", NUMBER);
+    memcpy(frame + PAYLOAD, signature, NUMBER);
     memcpy(frame + PAYLOAD + NUMBER, &numbers[0], 4);
     integrity_fill(frame + PAYLOAD, FRAME - PAYLOAD, first);
     memcpy(frame + PAYLOAD + STAMP + NUMBER, &numbers[1], 4);
@@ -507,7 +512,9 @@ static void lost_frames(void)
 
 static void drops_during_a_trial(void)
 {
-    const own_drops_t before = {true, 40}, after = {true, 47}, unknown = {false, 50};
+    const own_drops_t before  = {true, 40};
+    const own_drops_t after   = {true, 47};
+    const own_drops_t unknown = {false, 50};
     expect("a trial", "known", drops_between(before, after).known, true);
     expect("a trial", "dropped", drops_between(before, after).frames, 7);
     expect("no count before", "known", drops_between(unknown, after).known, false);
@@ -630,12 +637,38 @@ static void counters_of_a_port(void)
     write_counter(statistics, "iflink", "7\n");
     expect_drops("eth0", true, 3);
 
-    make("virtual1", "lower_vlan10"); /* A circle, which the kernel does not allow */
-    expect_drops("vlan10", false, 0);
+    /* Each port counts once, also where two others stand on it or the ports form a circle. */
+    add_port("bridge1", "0\n");
+    make("bridge1", "lower_vlan10");
+    make("bridge1", "lower_vlan11");
+    add_port("vlan11", "0\n");
+    make("vlan11", "lower_virtual1");
+    expect_drops("bridge1", true, 3 + 3 + 3 + 23);
+    make("virtual1", "lower_vlan10");
+    expect_drops("vlan10", true, 3 + 23);
 
-    char command[64];
-    snprintf(command, sizeof(command), "rm -r %s", sysfs);
-    if (system(command) != 0) {
+    /* 128 ports are looked at, no more. */
+    add_port("bridge2", "0\n");
+    for (int n = 0; n < 128; n++) {
+        char name[32];
+        char lower[64];
+        snprintf(name, sizeof(name), "many%d", n);
+        snprintf(lower, sizeof(lower), "lower_%s", name);
+        add_port(name, "0\n");
+        if (n == 127) {
+            expect_drops("bridge2", true, 128 * 3);
+        }
+        make("bridge2", lower);
+    }
+    expect_drops("bridge2", false, 0);
+
+    const pid_t child = fork();
+    if (child == 0) {
+        execlp("rm", "rm", "-r", sysfs, (char *)NULL);
+        _exit(127);
+    }
+    int status = -1;
+    if (child < 0 || waitpid(child, &status, 0) != child || status != 0) {
         abort();
     }
 }
