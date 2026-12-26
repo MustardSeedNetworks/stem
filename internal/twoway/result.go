@@ -31,8 +31,8 @@ type Course struct {
 	// their limits together. Held is nil when there is none.
 	Asked Rate  `json:"asked"`
 	Held  *Rate `json:"held,omitempty"`
-	// AtAsked is whether the network carried this direction at the rate entered.
-	AtAsked modtypes.Verdict `json:"atAsked"`
+	// Loss is how the loss at the rate entered stands to MaxLossPct.
+	Loss modtypes.Mark `json:"loss"`
 	// Nothing is that no rate kept the loss within its limit.
 	Nothing bool `json:"nothing,omitempty"`
 }
@@ -59,7 +59,7 @@ func (o *Outcome) Result(test Test) *Result {
 	course := func(way Direction) Course {
 		c := Course{
 			MaxLossPct: test.Asked[way].LossPct, Nothing: o.Nothing[way],
-			Asked: *o.Asked.Ways[way].rate(test.FrameSize), AtAsked: o.AtAsked[way],
+			Asked: *o.Asked.Ways[way].rate(test.FrameSize), Loss: o.Asked.Ways[way].mark(o.AtAsked[way]),
 		}
 		if o.Held != nil {
 			c.Held = o.Held.Ways[way].rate(test.FrameSize)
@@ -84,6 +84,23 @@ func (w *Way) rate(frameSize int) *Rate {
 	}
 }
 
+// LimitMarks are the marks of the two losses.
+func (r *Result) LimitMarks() []*modtypes.Mark { return []*modtypes.Mark{&r.Up.Loss, &r.Down.Loss} }
+
+func (w *Way) mark(verdict modtypes.Verdict) modtypes.Mark {
+	switch {
+	case verdict == modtypes.VerdictPass:
+		return modtypes.Mark{State: modtypes.Met}
+	case verdict == modtypes.VerdictFail:
+		return modtypes.Mark{State: modtypes.NotMet}
+	case w.Dropped == nil, !w.Overlapped:
+		return modtypes.Unjudged(modtypes.Unmeasured)
+	case w.fellShort():
+		return modtypes.Unjudged(modtypes.SentTooLittle)
+	}
+	return modtypes.Unjudged(modtypes.ComputerBehind)
+}
+
 // at is the rate that a loss was measured at: the one sent, when the sender fell short.
 func (r *Rate) at() float64 {
 	const percent = 100
@@ -99,19 +116,19 @@ func (r *Rate) at() float64 {
 func (r *Result) Judge() modtypes.Judgement {
 	courses := [2]*Course{Up: &r.Up, Down: &r.Down}
 	for d, c := range courses {
-		if c.Nothing {
+		if c.Loss.State == modtypes.NotMet && c.Nothing {
 			return modtypes.Fail(Direction(d).way().TwoWay(i18n.TwoWayNothing))
 		}
 	}
 	for d, c := range courses {
-		if c.AtAsked == modtypes.VerdictFail {
+		if c.Loss.State == modtypes.NotMet {
 			return modtypes.Fail(Direction(d).way().Lost(c.Asked.LossPct, c.MaxLossPct, c.Asked.at()))
 		}
 	}
 	switch {
 	case r.NotFound != nil:
 		return modtypes.Inconclusive(*r.NotFound)
-	case r.Up.AtAsked != modtypes.VerdictPass || r.Down.AtAsked != modtypes.VerdictPass:
+	case r.Up.Loss.State != modtypes.Met || r.Down.Loss.State != modtypes.Met:
 		return modtypes.NotMeasured(i18n.NoVerdict.Why())
 	}
 	return modtypes.Pass()

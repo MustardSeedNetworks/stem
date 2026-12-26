@@ -32,6 +32,7 @@ const (
 	TestPathCheckRTT        = "pathcheck_rtt"
 	TestTSNLatency          = "tsn_latency"
 	TestTCPThroughput       = "rfc6349_throughput"
+	TestTwoWay              = "two_way_throughput"
 )
 
 func testTypes() []string {
@@ -65,15 +66,17 @@ func testDescriptions() map[string]string {
 }
 
 // Parameters that carry the paired session a test runs in (ADR-0017): the key
-// that marks the frames of a broadcast test (refsession.FrameKey), or its connections, for a TCP test.
+// that marks the frames of a broadcast or two-way test (refsession.FrameKey), its connections for
+// a TCP test, or its far end for a two-way one (twoway.Reflector).
 const (
 	ParamPairedSession = "paired_session"
 	ParamPairedStreams = "paired_streams"
+	ParamPairedFarEnd  = "paired_far_end"
 )
 
 // NeedsPairing reports whether a test runs in a session with a paired reflector.
 func NeedsPairing(testType string) bool {
-	return testType == TestRFC2889Broadcast || testType == TestTCPThroughput
+	return testType == TestRFC2889Broadcast || testType == TestTCPThroughput || testType == TestTwoWay
 }
 
 // ErrNotPaired means a test that needs a paired session was run without one.

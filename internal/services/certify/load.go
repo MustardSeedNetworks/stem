@@ -9,14 +9,17 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
-// Load is the rate that a TCP test or a path check is asked to reach. Neither has
-// one when it is left at 0, which means what the link carries.
+// Load is the rate that a TCP test, a two-way test or a path check is asked to reach. The TCP
+// test and the path check have none when it is left at 0, which means what the link carries.
 func Load(testType string, cfg *modtypes.TestConfig) (modtypes.Load, bool) {
 	if testType == TestTCPThroughput {
 		return modtypes.Load{
 			Field: "bottleneckMbps", Name: "The path's rate", Mbps: BuildTCPConfig(cfg).BottleneckMbps, WireShare: 1,
 			Hint: "Enter the rate of the slowest link on the path, or 0 for this one's.",
 		}, BuildTCPConfig(cfg).BottleneckMbps > 0
+	}
+	if testType == TestTwoWay {
+		return twoWayLoad(cfg), true
 	}
 	path := buildPathCheckConfig(cfg)
 	return modtypes.Load{

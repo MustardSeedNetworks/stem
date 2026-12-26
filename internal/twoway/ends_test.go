@@ -83,6 +83,7 @@ func TestATrialThatOneEndCannotRunHasNoCounts(t *testing.T) {
 	}{
 		"the reflector does not start": {ends{startErr: broken, here: heard}, broken, 1},
 		"this computer cannot send":    {ends{sendErr: broken, here: heard}, broken, 2},
+		"this computer sends nothing":  {ends{here: dataplane.TwoWayOutcome{Heard: true}}, dataplane.ErrNoTrialsRun, 2},
 		"no counts come":               {ends{count: broken, here: heard}, broken, 3},
 		"nothing comes back":           {ends{here: dataplane.TwoWayOutcome{Sent: 100}}, twoway.ErrNothingCameBack, 3},
 	} {

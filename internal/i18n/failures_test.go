@@ -33,6 +33,9 @@ func everyFailure() []i18n.Failure {
 		i18n.NotReachedAt("192.0.2.10:3842").OnVLAN(100),
 		i18n.NoInterfaceOnVLAN("eth0", 100),
 		i18n.OverRate(100),
+		i18n.PortHeldAtReflector(3843),
+		i18n.NothingReached(3843),
+		i18n.NothingBackFrom(3843),
 		i18n.UnderRate(0.001),
 		i18n.OverLink(2500),
 		i18n.OverSharedLink(1000),
@@ -56,7 +59,8 @@ func everyFailure() []i18n.Failure {
 		i18n.LinkDropped, i18n.PortGone, i18n.PortOff, i18n.LinkLost,
 		i18n.ProgramRemoved, i18n.DeviceChanged, i18n.NoIPv4, i18n.Refused, i18n.RefusedCode,
 		i18n.RefusedBusy, i18n.RefusedEnding, i18n.RefusedIdle, i18n.RefusedLinkUnknown, i18n.SessionLost,
-		i18n.SessionRevoked, i18n.SessionStopped, i18n.SessionExceeded, i18n.SessionLink, i18n.AnswersNetAlly, i18n.AnswersOthers,
+		i18n.SessionRevoked, i18n.SessionStopped, i18n.SessionExceeded, i18n.SessionLink,
+		i18n.SendsNothing, i18n.TwoTags, i18n.TrialOverLink, i18n.FarEndFailed, i18n.AnswersNetAlly, i18n.AnswersOthers,
 	} {
 		failures = append(failures, plain.Failure())
 	}

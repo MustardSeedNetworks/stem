@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 const (
@@ -51,7 +52,7 @@ type Executor struct {
 	watchPort func() func() error
 
 	mu        sync.Mutex
-	cancel    context.CancelFunc // of the TCP test in progress
+	cancel    context.CancelFunc // of the TCP or two-way test in progress
 	cancelled bool
 }
 
@@ -156,6 +157,8 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 
 	case TestTSNLatency:
 		data, runErr = e.dp.RunTSNLatencyTest(buildTSNConfig(cfg))
+	case TestTwoWay:
+		data, runErr = e.runTwoWay(cfg)
 	default:
 		return nil, modtypes.ErrTestNotImplemented
 	}
@@ -176,20 +179,26 @@ func (e *Executor) executeTCP(cfg *modtypes.TestConfig) (*modtypes.Result, error
 	if !paired {
 		return modtypes.NewErrorResult(TestTCPThroughput, ModuleName, ErrNotPaired), ErrNotPaired
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := e.untilCancelled()
 	defer cancel()
-	e.mu.Lock()
-	e.cancel = cancel
-	if e.cancelled { // Before it started, while its session was opening.
-		cancel()
-	}
-	e.mu.Unlock()
 	portError := e.watchPort()
 	data, err := e.tcp(ctx, streams, BuildTCPConfig(cfg))
 	if err = errors.Join(err, portError()); err != nil {
 		return nil, fmt.Errorf("certify %s failed: %w", TestTCPThroughput, err)
 	}
 	return modtypes.NewResult(TestTCPThroughput, ModuleName, tcpCriteria(data.Limits), data), nil
+}
+
+// untilCancelled is a context that ends with [Executor.Cancel].
+func (e *Executor) untilCancelled() (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.Background())
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.cancel = cancel
+	if e.cancelled { // Before it started, while its session was opening.
+		cancel()
+	}
+	return ctx, cancel
 }
 
 // BuildTCPConfig is what cfg asks of the TCP test.
@@ -213,6 +222,12 @@ func criteria(testType string, cfg *modtypes.TestConfig) modtypes.Criteria {
 	switch testType {
 	case TestRFC2889Forwarding, TestRFC2889Broadcast:
 		return modtypes.Criteria{"maxLossPct": buildRFC2889Config(cfg).AcceptableLossPct}
+	case TestTwoWay:
+		asked := BuildTwoWayTest(cfg).Asked
+		return modtypes.Criteria{
+			"upMbps": asked[twoway.Up].Mbps, "upMaxLossPct": asked[twoway.Up].LossPct,
+			"downMbps": asked[twoway.Down].Mbps, "downMaxLossPct": asked[twoway.Down].LossPct,
+		}
 	case TestPathCheckRTT:
 		path := buildPathCheckConfig(cfg)
 		return modtypes.Criteria{"minRttMs": path.MinRTTMs, "maxRttMs": path.MaxRTTMs}

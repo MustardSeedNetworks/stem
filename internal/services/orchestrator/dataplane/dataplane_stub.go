@@ -788,6 +788,11 @@ func (c *Context) RunProbeTest(_ *ProbeConfig) (*ProbeResult, error) {
 // FarEnd is the reflector's half of a two-way trial (stub).
 type FarEnd struct{}
 
+// RunTwoWayTrial runs no trial (stub).
+func (c *Context) RunTwoWayTrial([16]byte, *TwoWayTrial) (*TwoWayOutcome, error) {
+	return nil, ErrNotSupported
+}
+
 // OpenFarEnd opens nothing in this build (stub).
 func OpenFarEnd(*FarEndConfig) (*FarEnd, error) { return nil, ErrNotSupported }
 

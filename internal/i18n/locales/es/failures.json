@@ -159,6 +159,34 @@
     "message": "El reflector terminó la prueba porque esta superó la tasa o el tiempo acordados.",
     "hint": "Repita la prueba. Si vuelve a ocurrir, ejecute `stem support-bundle` e informe del fallo."
   },
+  "two_way_sends_nothing": {
+    "message": "Este reflector no puede enviar un flujo propio, que la prueba en los dos sentidos necesita.",
+    "hint": "Actualice Stem en el reflector o haga la prueba con un reflector en Linux."
+  },
+  "two_way_port_held": {
+    "message": "Otro programa del reflector ocupa el puerto UDP {{port}}, que la prueba en los dos sentidos necesita.",
+    "hint": "Detenga ese programa o haga la prueba con otro reflector."
+  },
+  "two_way_not_reached": {
+    "message": "Ninguna trama de la prueba llegó al puerto UDP {{port}} del reflector, aunque los dos equipos se comunican.",
+    "hint": "Compruebe que todos los cortafuegos de la ruta dejan pasar el puerto UDP {{port}} hacia el reflector. No es una pérdida del 100 %: no se midió nada."
+  },
+  "two_way_none_back": {
+    "message": "El reflector envió su flujo y ninguna de sus tramas llegó a este equipo.",
+    "hint": "Compruebe que todos los cortafuegos de la ruta dejan pasar UDP desde el puerto {{port}} del reflector hacia este equipo. No es una pérdida del 100 %: no se midió nada."
+  },
+  "two_way_two_tags": {
+    "message": "Las tramas de la prueba llegan al reflector con dos etiquetas VLAN y Stem no envía más de una.",
+    "hint": "Haga la prueba sin VLAN o conecte el reflector a un puerto en el que quede como máximo una etiqueta."
+  },
+  "two_way_over_link": {
+    "message": "El enlace del reflector no admite la tasa que se le pide, tal como está ahora o con la etiqueta VLAN con la que llegan las tramas.",
+    "hint": "Compruebe la velocidad del enlace del reflector o indique una tasa menor desde el reflector."
+  },
+  "two_way_far_end_failed": {
+    "message": "El reflector no pudo ejecutar su mitad de la prueba.",
+    "hint": "Consulte el registro del reflector y repita la prueba."
+  },
   "answers_netally": {
     "message": "El reflector usa el perfil NetAlly, que no responde a las pruebas de Stem.",
     "hint": "En la página Reflector del reflector, deténgalo, elija el perfil MSN e inícielo. Después, repita la prueba."
