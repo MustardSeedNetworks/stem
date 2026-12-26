@@ -410,6 +410,8 @@ static void counters_of_a_port(void)
     expect("a virtual port", "dropped", port_drops(root, "p0").frames, 1234);
     write_counter(dir, "rx_dropped", "\n");
     expect("an empty counter", "known", port_drops(root, "p0").known, false);
+    write_counter(dir, "rx_dropped", "12x\n");
+    expect("a counter that is no number", "known", port_drops(root, "p0").known, false);
     write_counter(dir, "rx_dropped", "0\n");
     /* The kernel shows 0 for what a driver doesn't count, and no driver answers for this one. */
     snprintf(dir, sizeof(dir), "%s/p0/device", root);

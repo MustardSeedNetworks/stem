@@ -2,7 +2,7 @@
  * port_drops.c - the frames that a port of this computer dropped itself (stem_integrity.h)
  */
 
-#include <inttypes.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,9 +35,13 @@ static bool read_counter(const char *sysfs, const char *interface, const char *n
     if (!f) {
         return false;
     }
-    const bool read = fscanf(f, "%" SCNu64, value) == 1;
+    char       text[32] = "";
+    const bool read     = fgets(text, sizeof(text), f) != NULL;
     fclose(f);
-    return read;
+    char *end;
+    errno  = 0;
+    *value = strtoull(text, &end, 10);
+    return read && errno == 0 && end != text && (*end == '\n' || *end == '\0');
 }
 
 bool is_receive_drop_counter(const char *name)
