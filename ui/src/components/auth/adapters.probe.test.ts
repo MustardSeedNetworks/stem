@@ -71,7 +71,7 @@ describe('AuthGateAdapter.probe', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
-  it('says the session expired when a session the app thought live is gone', async () => {
+  it('asks for a sign-in without a message when a session the app thought live is gone', async () => {
     useAuthStore.setState({ isAuthenticated: true });
     mockEndpoints({
       '/api/v1/setup/status': setupDone,
@@ -81,7 +81,7 @@ describe('AuthGateAdapter.probe', () => {
 
     await expect(probe()).resolves.toBe('signed-out');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().loginNotice).toBe(i18n.t('security:login.sessionExpired'));
+    expect(useAuthStore.getState().loginNotice).toBeNull();
   });
 
   it('rejects when the setup status cannot be read', async () => {

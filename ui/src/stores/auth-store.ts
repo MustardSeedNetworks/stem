@@ -144,7 +144,7 @@ interface AuthActions {
   logout: () => Promise<void>;
   clearLogoutError: () => void;
   /** Tear down the session locally (called by authFetch on a dead session). */
-  expireSession: (message?: string) => void;
+  expireSession: (message?: string | null) => void;
   setLoginNotice: (message: string | null) => void;
   setSetupError: (error: ApiError | null) => void;
   /** The daemon accepted a restart: show the restart screen until it is back. */
@@ -246,7 +246,7 @@ export const useAuthStore = create<AuthStore>()(
 
       clearLogoutError: () => set({ logoutError: null }, false, 'clearLogoutError'),
 
-      expireSession: (message = i18n.t('security:login.sessionExpired')): void => {
+      expireSession: (message: string | null = i18n.t('security:login.sessionExpired')): void => {
         tearDownSession(set, message);
       },
 
