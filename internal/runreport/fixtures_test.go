@@ -3,6 +3,7 @@
 package runreport_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -12,12 +13,14 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	dp "github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 func tcpCriteria() modtypes.Criteria {
@@ -48,6 +51,46 @@ func tcpResult(change func(*tcptest.Result)) *tcptest.Result {
 		change(r)
 	}
 	return r
+}
+
+func twoWayConfig() api.TestConfig {
+	return api.TestConfig{TwoWay: &api.TwoWayTestConfig{
+		UpMbps: 100, DownMbps: 20, MaxLossUpPct: 0.1, FrameSize: 1518, Duration: 60,
+	}}
+}
+
+func twoWayCriteria() modtypes.Criteria {
+	return modtypes.Criteria{"upMbps": 100, "upMaxLossPct": 0.1, "downMbps": 20, "downMaxLossPct": 0}
+}
+
+// twoWayResult is what Stem finds on a path that carries up and 20 Mbps down, when both ends
+// count as alter says.
+func twoWayResult(up float64, alter func(*twoway.Trial)) *twoway.Result {
+	test := twoway.Test{
+		Asked:     [2]twoway.Asked{{Mbps: 100, LossPct: 0.1}, {Mbps: 20}},
+		FrameSize: 1518, Seconds: 60,
+	}
+	frames := func(mbps float64) uint64 { return uint64(mbps * 1e6 / 8 / 1518 * 60) }
+	run := func(_ context.Context, asked refsession.Trial) (*twoway.Trial, error) {
+		way := func(mbps, carries float64) refsession.TrialCounts {
+			return refsession.TrialCounts{
+				Sent: frames(mbps), Received: frames(min(mbps, carries)), Seconds: 60,
+				Dropped: new(uint64), Overlapped: true,
+			}
+		}
+		toReflector, fromReflector := way(asked.UpMbps, up), way(asked.DownMbps, 20)
+		toReflector.Received, fromReflector.Received = fromReflector.Received, toReflector.Received
+		trial := twoway.Of(asked, toReflector, fromReflector)
+		if alter != nil {
+			alter(trial)
+		}
+		return trial, nil
+	}
+	out, err := twoway.Run(context.Background(), test, run)
+	if err != nil {
+		panic(err) // run gives none
+	}
+	return out.Result(test)
 }
 
 // unmeasuredSender is a direction as a reflector outside Linux sent it.
@@ -561,6 +604,34 @@ func fixtures() map[string][]measured {
 			data: tcpResult(func(r *tcptest.Result) {
 				r.Limits, r.Upstream.Marks, r.Downstream.Marks = tcptest.Limits{}, tcptest.Marks{}, tcptest.Marks{}
 				r.Downstream.GoodputMbps, r.Downstream.TransferTimeRatio, r.Downstream.Note = 94.9, 0.993, "above"
+			}),
+		}},
+		"two_way_throughput": {
+			{
+				testType: "two_way_throughput",
+				config:   twoWayConfig(),
+				criteria: twoWayCriteria(),
+				data:     twoWayResult(100, nil),
+			},
+		},
+		"two_way_throughput_fail": {{
+			testType: "two_way_throughput", config: twoWayConfig(), criteria: twoWayCriteria(),
+			data: twoWayResult(63.7, nil),
+		}},
+		"two_way_throughput_slow_computer": {{
+			testType: "two_way_throughput", config: twoWayConfig(), criteria: twoWayCriteria(),
+			data: twoWayResult(100, func(trial *twoway.Trial) {
+				w := &trial.Ways[twoway.Up]
+				w.NotSent, w.Sent = w.Sent/2, w.Sent-w.Sent/2
+				w.Received = w.Sent
+			}),
+		}},
+		"two_way_throughput_no_lower_rates": {{
+			testType: "two_way_throughput", config: twoWayConfig(), criteria: twoWayCriteria(),
+			data: twoWayResult(63.7, func(trial *twoway.Trial) {
+				if trial.Ways[twoway.Up].Mbps < 100 {
+					trial.Ways[twoway.Down].Dropped = nil
+				}
 			}),
 		}},
 		"pathcheck_throughput": {{

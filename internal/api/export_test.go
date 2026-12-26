@@ -24,6 +24,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 // InterfacesForTest is testInterfaces for the external test package.
@@ -67,6 +68,16 @@ func PairPeerForTest(t testing.TB, s *Server, address string) {
 	}
 	s.checkReflector = func(context.Context, string, pairing.Code) (refsession.State, error) {
 		return refsession.State{Running: true, LinkMbps: 1e5}, nil
+	}
+}
+
+// FarEndForTest has every session with a reflector send as farEnd says.
+func (s *Server) FarEndForTest(farEnd func() twoway.Reflector) {
+	s.reflectorSession = func(context.Context, runDevice, string, *modtypes.TestConfig) (pairedSession, error) {
+		return struct {
+			grantedSession
+			twoway.Reflector
+		}{Reflector: farEnd()}, nil
 	}
 }
 

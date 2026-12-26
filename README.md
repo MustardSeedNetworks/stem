@@ -34,9 +34,10 @@ web UI and CLI but cannot run a test or reflect.
 
 ### Test modules
 
-All tests but one send UDP frames to a reflector and measure what comes back. The
-TCP throughput test opens TCP connections to a paired reflector and measures each
-direction. Every delay is a round trip.
+Most tests send UDP frames to a reflector and measure what comes back. Two need a
+paired reflector and measure each direction by itself: the TCP throughput test opens
+TCP connections, and the two-way test has both ends send at once, each at its own
+rate. Every delay is a round trip.
 
 Each module is a page under **Tests** in the web UI, where its tests are
 picked, configured and run. The module id is what the CLI and API use.
@@ -47,7 +48,7 @@ picked, configured and run. The module id is what the CLI and API use.
 | **Service activation (Y.1564)** | `servicetest` | ITU-T Y.1564, MEF 48.1 metrics | config + performance test at the CIR, EIR and traffic policing tests, full service test |
 | **Traffic generator** | `trafficgen` | custom | one stream at a set frame size, rate and duration |
 | **UDP probe** | `measure` | none | round-trip delay and loss |
-| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 (forwarding, broadcast), RFC 6349 (TCP throughput); the other tests follow no standard | Two-port switch forwarding, broadcast forwarding, TCP throughput, UDP path checks, round-trip latency against TSN limits |
+| **Compliance (RFC 2889 / TSN)** | `certify` | RFC 2889 (forwarding, broadcast), RFC 6349 (TCP throughput); the other tests follow no standard | Two-port switch forwarding, broadcast forwarding, TCP throughput, two-way throughput, UDP path checks, round-trip latency against TSN limits |
 
 ### Interfaces
 

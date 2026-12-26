@@ -218,6 +218,7 @@ type TestConfig struct {
 	RFC2889    *RFC2889TestConfig    `json:"rfc2889,omitempty"`
 	PathCheck  *PathCheckTestConfig  `json:"pathCheck,omitempty"`
 	RFC6349    *RFC6349TestConfig    `json:"rfc6349,omitempty"`
+	TwoWay     *TwoWayTestConfig     `json:"twoWay,omitempty"`
 	Y1564      *Y1564TestConfig      `json:"y1564,omitempty"`
 	Probe      *ProbeTestConfig      `json:"probe,omitempty"`
 	TSN        *TSNTestConfig        `json:"tsn,omitempty"`
@@ -272,6 +273,19 @@ type RFC6349TestConfig struct {
 	MaxTransferTimeRatio float64 `json:"maxTransferTimeRatio"`
 	MinEfficiencyPct     float64 `json:"minEfficiencyPct"`
 	MaxBufferDelayPct    float64 `json:"maxBufferDelayPct"`
+}
+
+// TwoWayTestConfig is the two-way test's settings. Up is from this computer to the reflector.
+// The rates are of whole frames, in Mbps. Left out, one is 100, or less on a link that carries less.
+type TwoWayTestConfig struct {
+	MarkSettings
+
+	UpMbps         float64 `json:"upMbps,omitzero"`
+	DownMbps       float64 `json:"downMbps,omitzero"`
+	MaxLossUpPct   float64 `json:"maxLossUpPct"`
+	MaxLossDownPct float64 `json:"maxLossDownPct"`
+	FrameSize      uint32  `json:"frameSize"`
+	Duration       uint32  `json:"duration,omitzero"` // seconds, each trial
 }
 
 // PathCheckTestConfig matches frontend PathCheckConfig.

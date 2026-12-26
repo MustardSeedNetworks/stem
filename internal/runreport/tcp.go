@@ -39,7 +39,7 @@ func showTCP(p *page, rows []row) error {
 		return p.unit(p.apart(d.GoodputMbps, d.AchievableMbps, rateDecimals, down), "mbps")
 	}
 	pct := func(value float64, round rounding) string {
-		return p.unit(p.figure(value, rateDecimals, round), "percent")
+		return p.unit(p.figure(value, rateDecimals, round), unitPercent)
 	}
 	p.section.figure = p.say("figure.tcp", "up", goodput(m.Upstream), "down", goodput(m.Downstream))
 	p.table(p.say("table.measured"), []report.Row{
@@ -89,14 +89,14 @@ func (p *page) tcpLimits(m *tcptest.Result) {
 	}
 	efficiency := &limit{
 		name:     "efficiency",
-		unit:     "percent",
+		unit:     unitPercent,
 		decimals: rateDecimals,
 		allowed:  p.criteria["minEfficiencyPct"],
 		atLeast:  true,
 	}
 	delay := &limit{
 		name:     "bufferDelay",
-		unit:     "percent",
+		unit:     unitPercent,
 		decimals: rateDecimals,
 		allowed:  p.criteria["maxBufferDelayPct"],
 	}

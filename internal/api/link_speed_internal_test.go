@@ -49,6 +49,15 @@ func ratedTests() []asking {
 	}}, asking{"rfc6349_throughput", "bottleneckMbps", 1, func(rate float64) string {
 		return fmt.Sprintf(`{"rfc6349":{"bottleneckMbps":%.9f}}`, rate)
 	}}, asking{"custom_stream", "ratePct", 0, nil})
+	// Each direction is held to the link by itself: the other one is small.
+	for field, config := range map[string]string{
+		"upMbps":   `{"twoWay":{"upMbps":%.9f,"downMbps":1,"frameSize":512}}`,
+		"downMbps": `{"twoWay":{"upMbps":1,"downMbps":%.9f,"frameSize":512}}`,
+	} {
+		tests = append(tests, asking{"two_way_throughput", field, frame(512), func(rate float64) string {
+			return fmt.Sprintf(config, rate)
+		}})
+	}
 	for _, testType := range []string{"pathcheck_rtt", "pathcheck_throughput"} {
 		tests = append(tests, asking{testType, "targetRateMbps", 1460.0 / 1538, func(rate float64) string {
 			return fmt.Sprintf(`{"pathCheck":{"targetRateMbps":%.9f,"maxRTTMs":100,"mss":1460}}`, rate)

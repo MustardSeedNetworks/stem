@@ -88,6 +88,9 @@ func (RFC2889TestConfig) JSONSchemaExtend(schema *jsonschema.Schema) { withLimit
 func (RFC6349TestConfig) JSONSchemaExtend(schema *jsonschema.Schema) { withLimits(schema, "rfc6349") }
 
 // JSONSchemaExtend adds the ranges of the settings.
+func (TwoWayTestConfig) JSONSchemaExtend(schema *jsonschema.Schema) { withLimits(schema, "twoWay") }
+
+// JSONSchemaExtend adds the ranges of the settings.
 func (PathCheckTestConfig) JSONSchemaExtend(schema *jsonschema.Schema) {
 	withLimits(schema, "pathCheck")
 }

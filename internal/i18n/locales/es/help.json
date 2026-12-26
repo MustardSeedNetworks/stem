@@ -33,6 +33,9 @@
     "rfc6349_throughput": {
       "whenToUse": "Averiguar qué pueden lograr realmente las transferencias y las aplicaciones en una ruta."
     },
+    "two_way_throughput": {
+      "whenToUse": "• Líneas con tasas de subida y de bajada distintas\n• Averiguar si un sentido frena al otro"
+    },
     "pathcheck_throughput": {
       "whenToUse": "Comprobar que una ruta transporta la tasa contratada."
     },

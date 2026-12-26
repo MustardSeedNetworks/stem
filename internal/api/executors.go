@@ -172,11 +172,7 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 	if cfg == nil {
 		return modCfg
 	}
-	marks := cfg.marks(testType)
-	modCfg.VLAN = modtypes.VLAN{ID: marks.VLANID, Priority: marks.VLANPriority, Source: marks.VLANSource}
-	if marks.DSCP != nil {
-		modCfg.DSCP = modtypes.DSCP{Chosen: true, Value: *marks.DSCP}
-	}
+	setMarks(modCfg, cfg.marks(testType))
 
 	// Route config based on test type prefix.
 	switch {
@@ -186,6 +182,8 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 		populateRFC2889Params(modCfg, cfg.RFC2889)
 	case testType == certify.TestTCPThroughput && cfg.RFC6349 != nil:
 		populateTCPParams(modCfg, cfg.RFC6349)
+	case testType == certify.TestTwoWay && cfg.TwoWay != nil:
+		populateTwoWayParams(modCfg, cfg.TwoWay)
 	case isPathCheckTest(testType) && cfg.PathCheck != nil:
 		populatePathCheckParams(modCfg, cfg.PathCheck)
 	case IsServiceActivationTest(testType) && cfg.Y1564 != nil:
@@ -199,6 +197,13 @@ func convertToModuleConfig(iface, testType string, cfg *TestConfig) *modtypes.Te
 	}
 
 	return modCfg
+}
+
+func setMarks(modCfg *modtypes.TestConfig, marks MarkSettings) {
+	modCfg.VLAN = modtypes.VLAN{ID: marks.VLANID, Priority: marks.VLANPriority, Source: marks.VLANSource}
+	if marks.DSCP != nil {
+		modCfg.DSCP = modtypes.DSCP{Chosen: true, Value: *marks.DSCP}
+	}
 }
 
 // Test type classification helpers. Each test type reads exactly one block of
@@ -276,6 +281,14 @@ func populateTCPParams(modCfg *modtypes.TestConfig, c *RFC6349TestConfig) {
 	modCfg.Params["max_transfer_time_ratio"] = c.MaxTransferTimeRatio
 	modCfg.Params["min_efficiency_pct"] = c.MinEfficiencyPct
 	modCfg.Params["max_buffer_delay_pct"] = c.MaxBufferDelayPct
+}
+
+// populateTwoWayParams populates the params map with the two-way config.
+func populateTwoWayParams(modCfg *modtypes.TestConfig, c *TwoWayTestConfig) {
+	modCfg.FrameSize, modCfg.Duration = c.FrameSize, int(c.Duration)
+	setGiven(modCfg.Params, "up_mbps", c.UpMbps)
+	setGiven(modCfg.Params, "down_mbps", c.DownMbps)
+	modCfg.Params["up_max_loss_pct"], modCfg.Params["down_max_loss_pct"] = c.MaxLossUpPct, c.MaxLossDownPct
 }
 
 // populatePathCheckParams populates the params map with path check config.

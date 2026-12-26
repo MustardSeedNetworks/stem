@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: b4cb9ce29146fbf4c339f9cfe7deb89780f4e4e79319f6e5180616aa5cc914e1 -->
+     English SHA-256: 32dce9f418295c3e582f7ccd85939e2a87b211622bae35f46777d0923dfbf1da -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -11,13 +11,15 @@ inglés, `TEST_METHODS.md`, es el original.
 ## Lo que todas las pruebas tienen en común
 
 - **Setup.** Un Stem que hace la prueba y un Stem reflector, con un puerto cada
-  uno. El reflector devuelve cada trama a quien la envió.
+  uno. El reflector devuelve cada trama a quien la envió. En `two_way_throughput` envía
+  en cambio tramas propias.
 - **Traffic.** UDP sobre IPv4, salvo `rfc6349_throughput`, que usa TCP. Ninguna prueba
   envía Ethernet OAM.
 - **Round trips.** Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en
   la ida o en la vuelta. `rfc6349_throughput` mide cada sentido por separado, pero sus
-  retardos también son de ida y vuelta.
-- **Pairing.** `rfc2889_broadcast` y `rfc6349_throughput` necesitan que el dispositivo
+  retardos también son de ida y vuelta. `two_way_throughput` cuenta la pérdida de cada
+  sentido por separado y no da ningún retardo.
+- **Pairing.** `rfc2889_broadcast`, `rfc6349_throughput` y `two_way_throughput` necesitan que el dispositivo
   de la dirección del par esté guardado y emparejado con su reflector. Las demás no,
   pero si ese dispositivo está emparejado, su reflector también debe identificarse con
   su certificado antes de cada una. Esa identificación sale por la interfaz de prueba,
@@ -345,6 +347,37 @@ no cumplió un límite nunca se repite.
 - **Standard:** las métricas de MEF 48.1, sección 10.1.3.
 
 ## Ruta y otras comprobaciones
+
+### `two_way_throughput`
+
+- **Sends:** tramas UDP en los dos sentidos a la vez, cada uno con su propia tasa: este
+  equipo hacia un reflector emparejado, y el reflector un flujo propio de vuelta. Ninguno
+  devuelve las tramas del otro.
+- **Measures:** en cada sentido, las tramas enviadas y recibidas, las que estaban previstas
+  y no se enviaron, y las que descartó el propio equipo receptor.
+- **Search:** el primer ensayo usa las dos tasas indicadas. Si un sentido pierde más de lo
+  que usted permite, se reduce su tasa mientras el otro mantiene su carga, primero el
+  sentido hacia el reflector. Las tasas halladas solo cuentan si los dos sentidos las
+  mantuvieron juntos en un mismo ensayo, y quedan a menos de un 0,1 % de la tasa indicada
+  por debajo de lo que admite la ruta, o a menos de 10 tramas por ensayo con tasas bajas.
+  Cuando un sentido admite al menos un 1 % más al reducir el otro, los dos comparten algo
+  en la ruta o en un equipo. El resultado dice entonces que sus tasas son uno de varios
+  pares.
+- **Formula:** pérdida = (tramas enviadas - tramas recibidas) ÷ tramas enviadas, cada
+  sentido por separado. Los dos extremos envían durante 2 s antes y después de la parte
+  medida, así que toda ella tiene la carga del otro sentido.
+- **Verdict:** se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted
+  permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido
+  pierde claramente más con ellas. La pérdida que pudo causar uno de los dos equipos no se
+  atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no
+  puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara. Un
+  ensayo así se repite hasta tres veces.
+- **Time:** la búsqueda tiene tantos ensayos como caben en la hora que puede durar una sesión
+  con el reflector, 60 como máximo. Si no bastan, el resultado lo dice.
+- **Not:** el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la
+  ruta se pierden las tramas.
+- **Standard:** método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos
+  sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.
 
 ### `rfc6349_throughput`
 

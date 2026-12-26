@@ -63,7 +63,7 @@ TSN round-trip latency: Not a test of gate schedules, time synchronization or tr
 
 UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
-Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too.
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too. Two-way throughput counts the loss of each way by itself and gives no delay.
 
 ## Signature
 Signed by: The computer that holds the run record

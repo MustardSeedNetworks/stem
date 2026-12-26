@@ -33,6 +33,9 @@
     "rfc6349_throughput": {
       "whenToUse": "Finding out what file transfers and applications can really achieve on a path"
     },
+    "two_way_throughput": {
+      "whenToUse": "• Lines with different upload and download rates\n• Finding out whether one direction slows the other down"
+    },
     "pathcheck_throughput": {
       "whenToUse": "Checking that a path carries its contracted rate"
     },

@@ -46,6 +46,7 @@ const (
 const (
 	TypeString         = "string"
 	TypeInteger        = "integer"
+	TypeFloat          = "float"
 	TypeIntegerSeconds = "integer (seconds)"
 	TypeBoolean        = "boolean"
 	TypeDuration       = "duration"

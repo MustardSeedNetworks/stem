@@ -13,6 +13,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/benchmark"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
@@ -22,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 	"github.com/MustardSeedNetworks/stem/internal/services/trafficgen"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 // scriptedDataplane answers every test type's runner with the one measurement
@@ -32,6 +34,9 @@ type scriptedDataplane struct {
 	// given is everything the executor handed the dataplane, in order.
 	given []any
 	marks modtypes.MarksSeen
+	// trial is the two-way trial in progress, and there what its far end counts.
+	trial refsession.Trial
+	there refsession.TrialCounts
 
 	// started and cancelled make a runner wait to be stopped, when set.
 	started, cancelled  chan struct{}
@@ -178,8 +183,40 @@ func (d *scriptedDataplane) RunTSNLatencyTest(cfg *dp.TSNConfig) (*dp.TSNLatency
 	return scripted[*dp.TSNLatencyResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunTwoWayTrial([16]byte, *dp.TwoWayTrial) (*dp.TwoWayOutcome, error) {
-	return scripted[*dp.TwoWayOutcome](d)
+// twoWayPath is what happens to the frames of a two-way test, the same in both directions.
+type twoWayPath struct {
+	sent    float64 // share of the frames due
+	arrived float64 // share of those sent
+}
+
+func (p twoWayPath) counts(sentMbps, heardMbps float64, frameSize, seconds int) refsession.TrialCounts {
+	due := func(mbps float64) uint64 { return uint64(mbps * 1e6 / 8 / float64(frameSize) * float64(seconds)) }
+	sent := uint64(float64(due(sentMbps)) * p.sent)
+	return refsession.TrialCounts{
+		Sent: sent, NotSent: due(sentMbps) - sent, Seconds: float64(seconds), Dropped: new(uint64), Overlapped: true,
+		Received: uint64(float64(due(heardMbps)) * p.sent * p.arrived),
+	}
+}
+
+func (d *scriptedDataplane) RunTwoWayTrial(_ [16]byte, trial *dp.TwoWayTrial) (*dp.TwoWayOutcome, error) {
+	path, err := scripted[twoWayPath](d, *trial)
+	d.there = path.counts(d.trial.DownMbps, d.trial.UpMbps, int(trial.FrameSize), int(trial.Measured.Seconds()))
+	here := path.counts(d.trial.UpMbps, d.trial.DownMbps, int(trial.FrameSize), int(trial.Measured.Seconds()))
+	return &dp.TwoWayOutcome{
+		Sent: here.Sent, NotSent: here.NotSent, Seconds: here.Seconds, Received: here.Received, Dropped: here.Dropped,
+		Overlapped: true, Heard: here.Received > 0,
+	}, err
+}
+
+// StartTrial and TrialCounts are the far end of a two-way test.
+func (d *scriptedDataplane) StartTrial(_ context.Context, trial refsession.Trial) error {
+	d.trial = trial
+	d.given = append(d.given, trial)
+	return nil
+}
+
+func (d *scriptedDataplane) TrialCounts(context.Context, uint32) (refsession.TrialCounts, error) {
+	return d.there, nil
 }
 
 func (d *scriptedDataplane) RunCustomStreamTest(cfg *dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
@@ -454,6 +491,13 @@ func verdictCases() map[string]verdictCase {
 			ungraded: tcpResult(94, tcptest.Limits{}),
 			unsure:   shortTCP,
 		},
+		"two_way_throughput": {
+			passed:  twoWayPath{sent: 1, arrived: 1},
+			missed:  twoWayPath{sent: 1, arrived: 0.5},
+			silent:  twoWayPath{},
+			unheard: twoWayPath{sent: 1},
+			unsure:  twoWayPath{sent: 0.5, arrived: 1},
+		},
 		"rfc2889_broadcast": {
 			passed:  broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10}),
 			missed:  broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5}),
@@ -595,6 +639,7 @@ func checkStoredRuns(t *testing.T, testType string, c verdictCase) {
 		return dataplane.executor(module)
 	})
 	api.PairPeerForTest(t, s, "192.0.2.1")
+	s.FarEndForTest(func() twoway.Reflector { return dataplane })
 	plan := `{"testType":"` + testType + `"}`
 
 	for _, want := range []storedOutcome{
