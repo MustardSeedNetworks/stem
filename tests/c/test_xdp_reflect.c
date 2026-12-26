@@ -257,8 +257,9 @@ TEST(frames_not_answered)
     put16(ipv6.b + 12, 0x86dd);
     frame_t arp = probeot();
     put16(arp.b + 12, 0x0806);
-    frame_t tcp = probeot();
-    tcp.b[23]   = IPPROTO_TCP;
+    frame_t tcp     = probeot();
+    tcp.b[23]       = IPPROTO_TCP;
+    frame_t two_way = make_frame(64, TWOWAY_SIGNATURE, 0);
 
     const struct {
         const char *name;
@@ -278,6 +279,7 @@ TEST(frames_not_answered)
         {"IPv6", &ipv6, PASS},
         {"ARP", &arp, PASS},
         {"TCP", &tcp, PASS},
+        {"two-way test, where each end sends its own", &two_way, DROP},
     };
     reflector_config_t c = base_config();
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
