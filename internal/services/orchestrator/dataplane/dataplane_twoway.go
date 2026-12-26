@@ -25,6 +25,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
 // FarEnd is the reflector's half of one two-way trial. It holds the test's UDP port and a
@@ -39,6 +41,9 @@ type FarEnd struct {
 	// cancel asks Run to end, and Close takes its socket if it has not within stopsWithin.
 	cancel      func()
 	stopsWithin time.Duration
+
+	// closeOnce gives every caller of Close the same answer, once there is one.
+	closeOnce func() error
 
 	mu     sync.Mutex
 	closed bool
@@ -71,6 +76,7 @@ func OpenFarEnd(cfg *FarEndConfig) (*FarEnd, error) {
 		return nil, errors.Join(err, port.Close(), nowhere.Close())
 	}
 	f := &FarEnd{ctx: c, port: port, nowhere: nowhere, cancel: c.Cancel, stopsWithin: farEndStopsWithin}
+	f.closeOnce = sync.OnceValue(f.close)
 	far := C.twoway_far_end_t{port: C.uint16_t(cfg.Port), line_rate_bps: C.uint64_t(cfg.LineRateBps)}
 	copyC(far.local_ip[:], local.AsSlice())
 	copyC(far.master_ip[:], master.AsSlice())
@@ -149,15 +155,16 @@ func (f *FarEnd) CutOff() error {
 
 // Close ends a Run that still goes on and lets go of the port and the socket. If Run does
 // not end, Close takes its socket and returns ErrStillRuns; the rest is let go once Run has
-// returned. Until then nothing here waits for the context's locks, so CutOff always works.
-func (f *FarEnd) Close() error {
+// returned. Until then nothing here waits for the context's locks, so CutOff always works;
+// after that, CutOff and Cancel find no context under the same lock and do nothing. A second
+// Close waits for the first and returns the same.
+func (f *FarEnd) Close() error { return f.closeOnce() }
+
+func (f *FarEnd) close() error {
 	f.mu.Lock()
-	first, returned := !f.closed, f.returned
+	returned := f.returned
 	f.closed = true
 	f.mu.Unlock()
-	if !first {
-		return nil
-	}
 	if returned == nil {
 		return f.release()
 	}
@@ -170,7 +177,10 @@ func (f *FarEnd) Close() error {
 	err := errors.Join(ErrStillRuns, f.CutOff())
 	go func() {
 		<-returned
-		_ = f.release()
+		if late := f.release(); late != nil {
+			logging.Warn("What a two-way trial held could not be let go", "event", "reflector.session.failed",
+				"error", late)
+		}
 	}()
 	return err
 }

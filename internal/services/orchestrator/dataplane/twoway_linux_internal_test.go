@@ -194,7 +194,7 @@ func sendsNothingNow(t *testing.T, wire int) {
 }
 
 func TestTheEndOfItsContextStopsAFarEnd(t *testing.T) {
-	far, done, wire, end := sendingFarEnd(t)
+	far, done, wire, end := startSending(t, openTestFarEnd)
 	defer closeFarEnd(t, far)
 	end()
 	began := time.Now()
@@ -204,13 +204,13 @@ func TestTheEndOfItsContextStopsAFarEnd(t *testing.T) {
 	sendsNothingNow(t, wire)
 }
 
-// sendingFarEnd is a far end in the middle of a trial of eight seconds, what arrives at the
+// startSending is a far end in the middle of a trial of eight seconds, what arrives at the
 // test master's port, and what ends the trial's context.
-func sendingFarEnd(t *testing.T) (*FarEnd, <-chan twoWayResult, int, func()) {
+func startSending(t *testing.T, open func(*testing.T) *FarEnd) (*FarEnd, <-chan twoWayResult, int, func()) {
 	t.Helper()
 	requireRoot(t)
 	addVethPair(t, 1)
-	far, master := openTestFarEnd(t), twoWayMaster(t)
+	far, master := open(t), twoWayMaster(t)
 	wire, _ := openPacketSocket(t, vethMaster)
 	trial := twoWayTrial(4, 10)
 	trial.Measured = 4 * time.Second
@@ -243,7 +243,7 @@ func stillRuns(t *testing.T, done <-chan twoWayResult) {
 }
 
 func TestCutOffStopsAFarEndThatDoesNotStopItself(t *testing.T) {
-	far, done, wire, _ := sendingFarEnd(t)
+	far, done, wire, _ := startSending(t, openTestFarEnd)
 	defer closeFarEnd(t, far)
 	if err := far.CutOff(); err != nil {
 		t.Fatal(err)
@@ -263,17 +263,25 @@ func TestCutOffStopsAFarEndThatDoesNotStopItself(t *testing.T) {
 // Close is what a teardown calls first. It must neither wait for a trial that does not end nor
 // keep others from cutting it off.
 func TestCloseStopsAFarEndThatDoesNotStopItself(t *testing.T) {
-	far, done, wire, _ := sendingFarEnd(t)
-	far.cancel, far.stopsWithin = func() {}, 500*time.Millisecond
-	closed := make(chan error, 1)
+	// It ends when its time is over, whatever it is told.
+	far, done, wire, _ := startSending(t, func(t *testing.T) *FarEnd {
+		far := openTestFarEnd(t)
+		far.cancel, far.stopsWithin = func() {}, 500*time.Millisecond
+		return far
+	})
+	closed := make(chan error, 2)
 	began := time.Now()
-	go func() { closed <- far.Close() }()
+	for range cap(closed) {
+		go func() { closed <- far.Close() }()
+	}
 	time.Sleep(100 * time.Millisecond)
 	if sent, _ := far.Progress(); sent == 0 || time.Since(began) > 400*time.Millisecond {
 		t.Errorf("%d bytes sent, known after %v: Close holds up the others", sent, time.Since(began))
 	}
-	if err := <-closed; !errors.Is(err, ErrStillRuns) || time.Since(began) > time.Second {
-		t.Errorf("Close = %v after %v, want %v after half a second", err, time.Since(began), ErrStillRuns)
+	for range cap(closed) {
+		if err := <-closed; !errors.Is(err, ErrStillRuns) || time.Since(began) > time.Second {
+			t.Errorf("Close = %v after %v, want %v after half a second", err, time.Since(began), ErrStillRuns)
+		}
 	}
 	sendsNothingNow(t, wire)
 	stillRuns(t, done)
@@ -281,16 +289,26 @@ func TestCloseStopsAFarEndThatDoesNotStopItself(t *testing.T) {
 		t.Errorf("another far end opened beside it: %v, want %v", err, ErrPortTaken)
 	}
 	<-done
-	// All that it held is let go now.
-	for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		next, err := OpenFarEnd(testFarEndConfig())
-		if err == nil {
-			closeFarEnd(t, next)
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("after its end: %v", err)
-		}
+	// All that it held is let go now, and the next one gets the same descriptors.
+	next, err := OpenFarEnd(testFarEndConfig())
+	for deadline := time.Now().Add(2 * time.Second); err != nil && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+		next, err = OpenFarEnd(testFarEndConfig())
+	}
+	if err != nil {
+		t.Fatalf("after its end: %v", err)
+	}
+	defer closeFarEnd(t, next)
+	if err = far.CutOff(); err != nil {
+		t.Errorf("CutOff after the end: %v", err)
+	}
+	far.ctx.Cancel()
+	ran := runFarEnd(t.Context(), next, twoWayTrial(1, 10))
+	if _, err = twoWayMaster(t).RunTwoWayTrial(twoWayKey(), twoWayTrial(1, 2)); err != nil {
+		t.Fatal(err)
+	}
+	if result := <-ran; result.err != nil || result.outcome.Sent == 0 || result.outcome.Received == 0 {
+		t.Errorf("a late CutOff or Cancel reached the next far end: %+v, %v", result.outcome, result.err)
 	}
 }
 
