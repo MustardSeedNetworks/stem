@@ -23,7 +23,7 @@ import (
 func inEnglishOnly() []string {
 	return []string{
 		"mapAuthError", // an Authorization header that no browser sends
-		"refuse",       // makes the refusals that have one
+		"refuseFor",    // makes the refusals that have one
 	}
 }
 
@@ -31,7 +31,7 @@ func inEnglishOnly() []string {
 // number here only goes down.
 func notWordedYet() map[string]int {
 	return map[string]int{
-		"errors.go":             5,
+		"errors.go":             4,
 		"handlers_backup.go":    3,
 		"handlers_license.go":   5,
 		"handlers_modules.go":   2,

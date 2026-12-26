@@ -17,7 +17,7 @@ type Failure struct {
 	Values map[string]any `json:"values,omitempty"`
 }
 
-// Code names a failure. Every code has a message and a hint in each failures.json.
+// Code names a failure, with a message and a hint in each failures.json, or a [Refusal].
 type Code string
 
 // The failures whose texts name values. Each has a function that makes it.
@@ -273,7 +273,12 @@ func (f Failure) Text(in language.Tag) (Text, error) {
 	}
 	text, ok := texts[f.Code]
 	if !ok {
-		return Text{}, &noTextError{code: string(f.Code), in: in}
+		if texts, err = readTexts[Code, Text](refusalTexts, "refusals", in); err != nil {
+			return Text{}, err
+		}
+		if text, ok = texts[f.Code]; !ok {
+			return Text{}, &noTextError{code: string(f.Code), in: in}
+		}
 	}
 	return Text{Message: fill(text.Message, f.Values, in), Hint: fill(text.Hint, f.Values, in)}, nil
 }

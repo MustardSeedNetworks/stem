@@ -474,7 +474,11 @@ func causeOf(err error) i18n.Cause {
 		return i18n.Cause{Reason: failed(known.failure).Message, Failure: &known.failure}
 	}
 	if refused, ok := errors.AsType[*apierr.Error](err); ok {
-		return i18n.Cause{Reason: refused.Message}
+		cause := i18n.Cause{Reason: refused.Message}
+		if refused.Text != nil {
+			cause.Failure = &i18n.Failure{Code: i18n.Code(refused.Text.Code), Values: refused.Text.Values}
+		}
+		return cause
 	}
 	logging.Error("a campaign's device could not be tested", "event", "campaign.device_failed", "error", err)
 	unknown := failed(i18n.TestFailed.Failure())

@@ -2,15 +2,12 @@
 
 package i18n
 
-import (
-	"embed"
-
-	"golang.org/x/text/language"
-)
+import "embed"
 
 // Refusal names a reason why the API refuses a request. Every one has a message and a hint
 // in each refusals.json. The API sends the code and its values beside the English text, and
-// the page words it in its own language.
+// the page words it in its own language. No code is one of a [Failure] too, so that whoever
+// words a failure can word a refusal.
 type Refusal string
 
 // The refusals a person can meet.
@@ -145,18 +142,5 @@ const (
 //go:embed locales/*/refusals.json
 var refusalTexts embed.FS
 
-// Text is the refusal in English, with values in it.
-func (r Refusal) Text(values map[string]any) (Text, error) {
-	texts, err := readTexts[Refusal, Text](refusalTexts, "refusals", language.AmericanEnglish)
-	if err != nil {
-		return Text{}, err
-	}
-	text, ok := texts[r]
-	if !ok {
-		return Text{}, &noTextError{code: string(r), in: language.AmericanEnglish}
-	}
-	return Text{
-		Message: fill(text.Message, values, language.AmericanEnglish),
-		Hint:    fill(text.Hint, values, language.AmericanEnglish),
-	}, nil
-}
+// With is the refusal with the values that its text names.
+func (r Refusal) With(values map[string]any) Failure { return Failure{Code(r), values} }

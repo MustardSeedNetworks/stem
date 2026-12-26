@@ -17,3 +17,15 @@ describe('a stored reason', () => {
     }
   });
 });
+
+describe('a refusal in the result of a campaign', () => {
+  afterEach(() => i18n.changeLanguage('en'));
+
+  it('is worded in the language of the page', async () => {
+    await i18n.changeLanguage('es');
+    const refusal = { code: 'address_own', values: { address: '192.0.2.10' } };
+    expect(failureText(refusal, { message: 'In English.' }).message).toBe(
+      '192.0.2.10 es la dirección propia de este Stem.',
+    );
+  });
+});

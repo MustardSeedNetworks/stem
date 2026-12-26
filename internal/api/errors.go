@@ -118,8 +118,7 @@ func mapStartError(err error) error {
 		return errNoDataplane().WithCause(err)
 	}
 	if known, ok := errors.AsType[*failureError](err); ok {
-		text := failed(known.failure)
-		return apierr.Wrap(err, apierr.Precondition, text.Message, text.Hint)
+		return refuseFor(apierr.Precondition, known.failure).WithCause(err)
 	}
 	if e := classify.Cause(err); e != nil {
 		return e
