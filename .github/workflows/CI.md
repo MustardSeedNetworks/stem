@@ -26,11 +26,24 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
   itself. One that changes product code or a `*.spec.ts` file does not, so run the
   specs you changed before you push: `./scripts/run-e2e.sh <spec>`, or
   `./scripts/run-e2e-dataplane.sh` for the ones that need a reflector.
-- To run the full suite on a PR, add the `full-ci` label before pushing (the
-  label is read from the event, so an already-running workflow does not pick it
-  up), or dispatch the workflow on the branch:
-  `gh workflow run ci.yml --ref <branch>`. A dispatch checks the parent commit,
-  so it is the thing to use for a change that touches CI itself.
+- For any other PR, run the browser and race tests your change touches yourself.
+  Add the `full-ci` label only after the queue has ejected the PR once. The label
+  is read from the event, so close and reopen the PR after adding it.
+- `gh workflow run ci.yml --ref <branch> -f full=true` runs every job on a branch.
+  Without `full` a dispatch checks only what the last commit changed.
+
+## The nightly full suite
+
+The first merge after 08:00 UTC starts `ci.yml` on main with every job, whatever
+changed (`nightly-start.yml`). GitHub starts scheduled runs hours late, so the
+schedule there is only the backup for a night without a merge. A failure opens
+the issue "Nightly full suite failed on main", and no release goes out on its own
+while it is open. The first merge or scheduled start after 14:00 UTC opens it for
+a night without a run. The next nightly run that passes closes it; a run started
+by hand does not.
+
+- Every fully tested commit carries a `Full Suite` status, from the nightly run or
+  from the merge queue. `release.yml` refuses a tag whose commit has no passing one.
 
 ## GitHub Actions Workflows
 
@@ -80,6 +93,7 @@ stays local so it can keep `only-new-issues` on pull requests only.
 
 | Workflow | Purpose |
 | --- | --- |
+| `nightly-start.yml` | Starts the nightly full suite, and reports a night without one |
 | `ci-smoke.yml` | Push to main: one-step success signal so release-please still runs |
 | `codeql.yml` | CodeQL security analysis (Go, JS/TS) |
 | `docs-link-check.yml` | Weekly external link check (split out of `ci.yml`) |
