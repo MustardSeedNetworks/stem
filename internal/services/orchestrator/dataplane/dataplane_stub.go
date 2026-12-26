@@ -626,6 +626,9 @@ func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
 // MarksSeen has nothing to compare (stub).
 func (c *Context) MarksSeen() modtypes.MarksSeen { return modtypes.MarksSeen{} }
 
+// ServiceMarksSeen is empty: no frame was sent (stub).
+func (c *Context) ServiceMarksSeen(uint32) modtypes.MarksSeen { return modtypes.MarksSeen{} }
+
 // Configure applies configuration to the context (stub).
 func (c *Context) Configure(_ *Config) error {
 	return ErrNotSupported
@@ -698,7 +701,7 @@ func (c *Context) RunY1564ConfigTest(_ *Y1564Service) (*Y1564ConfigResult, error
 }
 
 // RunY1564PerfTest executes Y.1564 performance test (stub).
-func (c *Context) RunY1564PerfTest(_ *Y1564Service, _ uint32) (*Y1564PerfResult, error) {
+func (c *Context) RunY1564PerfTest(_ []*Y1564Service, _ uint32) ([]*Y1564PerfResult, error) {
 	return nil, ErrNotSupported
 }
 

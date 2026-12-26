@@ -58,8 +58,8 @@ func (d *verdictDataplane) RunY1564ConfigTest(*dataplane.Y1564Service) (*datapla
 	return d.y1564Config, nil
 }
 
-func (d *verdictDataplane) RunY1564PerfTest(*dataplane.Y1564Service, uint32) (*dataplane.Y1564PerfResult, error) {
-	return d.y1564Perf, nil
+func (d *verdictDataplane) RunY1564PerfTest([]*dataplane.Y1564Service, uint32) ([]*dataplane.Y1564PerfResult, error) {
+	return []*dataplane.Y1564PerfResult{d.y1564Perf}, nil
 }
 
 func (d *verdictDataplane) RunMEFConfigTest(*dataplane.MEFConfig) (*dataplane.MEFConfigResult, error) {

@@ -77,20 +77,6 @@ uint64_t rfc2544_get_line_rate_ctx(rfc2544_ctx_t *ctx)
     return 0;
 }
 
-void rfc2544_get_macs(rfc2544_ctx_t *ctx, uint8_t *src, uint8_t *dst)
-{
-    (void)ctx;
-    (void)src;
-    (void)dst;
-}
-
-void rfc2544_get_ips(rfc2544_ctx_t *ctx, uint32_t *src, uint32_t *dst)
-{
-    (void)ctx;
-    (void)src;
-    (void)dst;
-}
-
 void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t *remote_port)
 {
     (void)ctx;
@@ -151,20 +137,40 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
     return 0;
 }
 
-/* VLAN tag stubs */
-const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const void *pkt, uint32_t *len,
-                              uint32_t *tag)
+/* Stubs of a frame's way */
+void *way_of_service(rfc2544_ctx_t *ctx, uint32_t service_id)
 {
     (void)ctx;
-    (void)pkt;
-    (void)len;
-    (void)tag;
+    (void)service_id;
     return NULL;
 }
 
-void note_marks(rfc2544_ctx_t *ctx, uint32_t came_back)
+const uint8_t *without_tags(const void *pkt, uint32_t *len, void *tags)
 {
-    (void)ctx;
+    (void)pkt;
+    (void)len;
+    (void)tags;
+    return NULL;
+}
+
+bool came_this_way(const void *way, const uint8_t *frame, uint32_t len)
+{
+    (void)way;
+    (void)frame;
+    (void)len;
+    return false;
+}
+
+const uint8_t *untagged_frame(const void *way, const void *pkt, uint32_t *len, void *tags)
+{
+    (void)way;
+    return without_tags(pkt, len, tags);
+}
+
+void note_marks(void *way, const uint8_t *frame, uint64_t came_back)
+{
+    (void)way;
+    (void)frame;
     (void)came_back;
 }
 

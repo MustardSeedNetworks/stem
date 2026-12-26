@@ -84,8 +84,6 @@ void           trial_timer_destroy(trial_timer_t *timer);
 extern const platform_ops_t *rfc2544_get_platform(const rfc2544_ctx_t *ctx);
 extern worker_ctx_t         *rfc2544_get_worker(rfc2544_ctx_t *ctx, int index);
 extern uint64_t              rfc2544_get_line_rate_ctx(const rfc2544_ctx_t *ctx);
-extern void rfc2544_get_macs(const rfc2544_ctx_t *ctx, uint8_t *src_mac, uint8_t *dst_mac);
-extern void rfc2544_get_ips(const rfc2544_ctx_t *ctx, uint32_t *src_ip, uint32_t *dst_ip);
 
 /* Logging (from core.c) */
 extern void rfc2544_log_internal(int level, const char *fmt, ...);
@@ -127,17 +125,12 @@ static void free_y1564_templates(y1564_templates_t *t)
     }
 }
 
-static int build_y1564_templates(const rfc2544_ctx_t *ctx, const y1564_service_t *service,
-                                 const imix_config_t *mix, y1564_templates_t *t)
+static int build_y1564_templates(const rfc2544_ctx_t *ctx, const frame_way_t *way,
+                                 const y1564_service_t *service, const imix_config_t *mix,
+                                 y1564_templates_t *t)
 {
-    uint8_t  src_mac[6];
-    uint8_t  dst_mac[6];
-    uint32_t src_ip;
-    uint32_t dst_ip;
     uint16_t source_port;
     uint16_t remote_port;
-    rfc2544_get_macs(ctx, src_mac, dst_mac);
-    rfc2544_get_ips(ctx, &src_ip, &dst_ip);
     rfc2544_get_ports(ctx, &source_port, &remote_port);
 
     memset(t, 0, sizeof(*t));
@@ -151,8 +144,9 @@ static int build_y1564_templates(const rfc2544_ctx_t *ctx, const y1564_service_t
             return -ENOMEM;
         }
         t->payloads[i] = y1564_create_packet_template(
-            t->buffers[i], packet_size, src_mac, dst_mac, src_ip, dst_ip, source_port, remote_port,
-            service->service_id, ctx->dscp, ctx->vlan_tag);
+            t->buffers[i], packet_size, ctx->local_mac, way->remote_mac, way->local_ip,
+            way->remote_ip, source_port, remote_port, service->service_id, way->dscp,
+            way->vlan_tag);
         if (!t->payloads[i]) {
             free_y1564_templates(t);
             return -EINVAL;
@@ -250,6 +244,7 @@ static bool y1564_host_explains(const y1564_trial_t *trial, const y1564_sla_t *s
 /* One service's part of a trial: what it sends and what came back of it. */
 typedef struct {
     const y1564_service_t *service;
+    frame_way_t           *way;
     double                 rate_mbps;
     imix_config_t          mix;
     double                 mean_size;
@@ -332,7 +327,7 @@ static void y1564_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
     for (int i = 0; i < recv_count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
-        const uint8_t *data = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
+        const uint8_t *data = without_tags(&rx_pkts[i], &len, &tags);
         if (!y1564_is_valid_response(data, len)) {
             continue;
         }
@@ -342,7 +337,7 @@ static void y1564_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
             s++;
         }
         uint64_t tx_ts = y1564_get_tx_timestamp(data, len);
-        if (s == count || tx_ts <= warmup_last_tx_ns) {
+        if (s == count || tx_ts <= warmup_last_tx_ns || !came_this_way(streams[s].way, data, len)) {
             continue;
         }
         y1564_stream_t *stream = &streams[s];
@@ -351,9 +346,10 @@ static void y1564_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packe
             continue;
         }
         stream->frames_rx++;
-        note_marks(ctx, data, tags);
+        note_marks(stream->way, data, tags);
         /* As it was sent: a tag lost on the way is no lost rate. */
-        stream->bytes_rx += len + (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0) + RFC2544_FCS_SIZE;
+        stream->bytes_rx +=
+            len + (stream->way->vlan_tag != 0 ? VLAN_HDR_LEN : 0) + RFC2544_FCS_SIZE;
         latency_record(stream->latency, tx_ts, rx_pkts[i].timestamp);
     }
     if (recv_count > 0) {
@@ -371,7 +367,7 @@ static bool y1564_all_back(const y1564_stream_t *streams, uint32_t count)
     return true;
 }
 
-static int y1564_open_stream(const rfc2544_ctx_t *ctx, y1564_stream_t *stream,
+static int y1564_open_stream(rfc2544_ctx_t *ctx, y1564_stream_t *stream,
                              const y1564_service_t *service, double rate_mbps)
 {
     if (rate_mbps <= 0) {
@@ -381,6 +377,7 @@ static int y1564_open_stream(const rfc2544_ctx_t *ctx, y1564_stream_t *stream,
     /* A fixed frame size is the one-entry case of an EMIX stream. */
     const imix_config_t fixed = {.entry_count = 1, .entries = {{service->frame_size, 1}}};
     stream->service           = service;
+    stream->way               = way_of_service(ctx, service->service_id);
     stream->rate_mbps         = rate_mbps;
     stream->mix               = service->emix.entry_count > 0 ? service->emix : fixed;
     if (imix_validate(&stream->mix, EXTENDED_MIN_FRAME_SIZE) < 0) {
@@ -394,7 +391,7 @@ static int y1564_open_stream(const rfc2544_ctx_t *ctx, y1564_stream_t *stream,
     if (!stream->latency || !stream->seen) {
         return -ENOMEM;
     }
-    return build_y1564_templates(ctx, service, &stream->mix, &stream->templates);
+    return build_y1564_templates(ctx, stream->way, service, &stream->mix, &stream->templates);
 }
 
 static void y1564_close_streams(y1564_stream_t *streams, uint32_t count)

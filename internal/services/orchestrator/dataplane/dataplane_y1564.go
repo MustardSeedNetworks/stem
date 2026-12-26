@@ -15,6 +15,8 @@ package dataplane
 */
 import "C"
 
+import "fmt"
+
 // cY1564Service converts a service for the dataplane. Both Y.1564 tests send
 // the same service, so they share one conversion.
 func cY1564Service(service *Y1564Service) (C.y1564_service_t, error) {
@@ -105,22 +107,38 @@ func (c *Context) RunY1564ConfigTest(service *Y1564Service) (*Y1564ConfigResult,
 	return result, nil
 }
 
-// RunY1564PerfTest executes ITU-T Y.1564 Service Performance Test.
-func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*Y1564PerfResult, error) {
+// RunY1564PerfTest executes the ITU-T Y.1564 Service Performance Test, with all services on
+// the line at once. The results come in the services' order.
+func (c *Context) RunY1564PerfTest(services []*Y1564Service, durationSec uint32) ([]*Y1564PerfResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	cService, err := cY1564Service(service)
-	if err != nil {
+	var cServices [C.Y1564_MAX_SERVICES]C.y1564_service_t
+	if len(services) == 0 || len(services) > len(cServices) {
+		return nil, fmt.Errorf("a Y.1564 test takes 1 to %d services, not %d", len(cServices), len(services))
+	}
+	for i, service := range services {
+		cService, err := cY1564Service(service)
+		if err != nil {
+			return nil, fmt.Errorf("service %d: %w", service.ServiceID, err)
+		}
+		cServices[i] = cService
+	}
+
+	var cResults [C.Y1564_MAX_SERVICES]C.y1564_perf_result_t
+	ret := C.y1564_perf_test(c.ctx, &cServices[0], C.uint32_t(len(services)), C.uint32_t(durationSec), &cResults[0])
+	if err := c.testError("Y.1564 perf test", ret); err != nil {
 		return nil, err
 	}
 
-	var cResult C.y1564_perf_result_t
-	ret := C.y1564_perf_test(c.ctx, &cService, 1, C.uint32_t(durationSec), &cResult)
-	if err = c.testError("Y.1564 perf test", ret); err != nil {
-		return nil, err
+	results := make([]*Y1564PerfResult, len(services))
+	for i := range results {
+		results[i] = newY1564PerfResult(&cResults[i])
 	}
+	return results, nil
+}
 
+func newY1564PerfResult(cResult *C.y1564_perf_result_t) *Y1564PerfResult {
 	return &Y1564PerfResult{
 		ServiceID:          uint32(cResult.service_id),
 		DurationSec:        uint32(cResult.duration_sec),
@@ -151,7 +169,7 @@ func (c *Context) RunY1564PerfTest(service *Y1564Service, durationSec uint32) (*
 			bool(cResult.flr_pass), bool(cResult.fd_pass), bool(cResult.fdv_pass),
 			uint64(cResult.frames_timed), uint64(cResult.frames_untimed),
 		),
-	}, nil
+	}
 }
 
 // newFirstAttempt is nil for a stream that was not repeated.

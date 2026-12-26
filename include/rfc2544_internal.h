@@ -84,6 +84,27 @@ typedef struct {
     } link[WATCHED_LINKS];
 } link_counts_t;
 
+/* The two addresses frames go between, the marks they carry, and what came back of those */
+typedef struct {
+    uint8_t  remote_mac[6];
+    uint32_t local_ip;
+    uint32_t remote_ip;
+
+    /* The VLAN tag every frame carries, 0 for none, and what became of it */
+    vlan_tag_t   vlan_tag;
+    marks_seen_t marks_seen;
+
+    /* The DSCP value every frame carries, compared only if someone chose it */
+    uint8_t     dscp;
+    bool        dscp_chosen;
+    dscp_seen_t dscp_seen;
+} frame_way_t;
+
+typedef struct {
+    uint32_t    service_id;
+    frame_way_t way;
+} service_way_t;
+
 /* Main test context structure */
 struct rfc2544_ctx {
     /* Configuration */
@@ -108,22 +129,15 @@ struct rfc2544_ctx {
     link_counts_t links;    /* When the test began; none while nobody watches */
     uint64_t      line_rate;
     uint8_t       local_mac[6];
-    uint8_t       remote_mac[6];
-    uint32_t      local_ip;
-    uint32_t      remote_ip;
     uint16_t      source_port;
     uint16_t      remote_port;
 
     rfc2544_kept_program_t *kept_program; /* holds a reference; NULL for none */
 
-    /* The VLAN tag every frame carries, 0 for none, and what became of it */
-    vlan_tag_t   vlan_tag;
-    marks_seen_t marks_seen;
-
-    /* The DSCP value every frame carries, compared only if someone chose it */
-    uint8_t     dscp;
-    bool        dscp_chosen;
-    dscp_seen_t dscp_seen;
+    /* The way of every test's frames, except of the services that have their own */
+    frame_way_t   way;
+    service_way_t service_ways[Y1564_MAX_SERVICES];
+    uint32_t      service_way_count;
 
     /* Timing */
     struct timespec start_time;
@@ -189,8 +203,22 @@ int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_
 /* Puts the VLAN with this ID and priority on every frame of the tests to come. */
 int  rfc2544_set_vlan(rfc2544_ctx_t *ctx, uint16_t id, uint8_t priority);
 void rfc2544_get_marks_seen(const rfc2544_ctx_t *ctx, marks_seen_t *seen);
-/* The received frame without its one or two VLAN tags, however the platform handed it over. */
-const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uint32_t *len,
+/* Gives the frames of one Y.1564 service their own addresses and marks, until
+ * rfc2544_clear_service_ways. The ports are those of rfc2544_set_peer. */
+int  rfc2544_set_service_way(rfc2544_ctx_t *ctx, uint32_t service_id, const uint8_t *remote_mac,
+                             const uint8_t *local_ip, const uint8_t *remote_ip, uint16_t vlan_id,
+                             uint8_t vlan_priority, int dscp);
+void rfc2544_clear_service_ways(rfc2544_ctx_t *ctx);
+/* What came back of the marks of a service with its own way; -ENOENT for any other. */
+int rfc2544_get_service_marks(const rfc2544_ctx_t *ctx, uint32_t service_id, marks_seen_t *tags,
+                              dscp_seen_t *dscp);
+/* The service's own way, or that of every test. */
+frame_way_t *way_of_service(rfc2544_ctx_t *ctx, uint32_t service_id);
+/* A received frame without its one or two VLAN tags, however the platform handed it over. */
+const uint8_t *without_tags(const packet_t *pkt, uint32_t *len, vlan_tags_t *tags);
+bool           came_this_way(const frame_way_t *way, const uint8_t *frame, uint32_t len);
+/* Both together: NULL for a frame that did not come between the two addresses. */
+const uint8_t *untagged_frame(const frame_way_t *way, const packet_t *pkt, uint32_t *len,
                               vlan_tags_t *tags);
 /* Puts this DSCP value on every frame of the tests to come; a negative one is no choice,
  * and the frames carry 0. */
@@ -198,7 +226,7 @@ int  rfc2544_set_dscp(rfc2544_ctx_t *ctx, int dscp);
 void rfc2544_get_dscp_seen(const rfc2544_ctx_t *ctx, dscp_seen_t *seen);
 /* Compares the marks of a frame that a test counts with those that were sent. The frame
  * is what untagged_frame gave, with these tags. */
-void note_marks(rfc2544_ctx_t *ctx, const uint8_t *frame, vlan_tags_t came_back);
+void note_marks(frame_way_t *way, const uint8_t *frame, vlan_tags_t came_back);
 void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t *remote_port);
 
 /* Logging function (implemented in core.c) */

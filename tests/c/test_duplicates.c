@@ -99,8 +99,8 @@ static rfc2544_ctx_t *duplicating_context(void)
     }
     ctx->platform  = &duplicating_ops;
     ctx->line_rate = 10000000ULL;
-    memcpy(&ctx->local_ip, sent.source, sizeof(ctx->local_ip));
-    memcpy(&ctx->remote_ip, sent.destination, sizeof(ctx->remote_ip));
+    memcpy(&ctx->way.local_ip, sent.source, sizeof(ctx->way.local_ip));
+    memcpy(&ctx->way.remote_ip, sent.destination, sizeof(ctx->way.remote_ip));
     return ctx;
 }
 

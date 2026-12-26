@@ -135,8 +135,8 @@ static void others(rfc2544_ctx_t *ctx)
         {"the peer's answer to another master", peer, other, false},
         {"an answer from another reflector", other, own, false},
     };
-    ctx->local_ip  = own;
-    ctx->remote_ip = peer;
+    ctx->way.local_ip  = own;
+    ctx->way.remote_ip = peer;
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         uint8_t        frame[TAGGED] = {[12] = 0x81, [15] = 100, [16] = 0x08};
         const uint32_t addresses[]   = {cases[i].source, cases[i].destination};
@@ -145,8 +145,8 @@ static void others(rfc2544_ctx_t *ctx)
         memcpy(frame + SOURCE + VLAN_HDR_LEN, addresses, sizeof(addresses));
         const packet_t in_frame = {.data = frame, .len = sizeof(frame)};
         const packet_t cut      = {.data = frame, .len = sizeof(frame) - 1};
-        if ((untagged_frame(ctx, &in_frame, &len, &tags) != NULL) != cases[i].answer ||
-            untagged_frame(ctx, &cut, &len, &tags) != NULL) {
+        if ((untagged_frame(&ctx->way, &in_frame, &len, &tags) != NULL) != cases[i].answer ||
+            untagged_frame(&ctx->way, &cut, &len, &tags) != NULL) {
             fprintf(stderr, "FAIL: %s: want answer %d\n", cases[i].what, cases[i].answer);
             failures++;
         }
@@ -157,7 +157,7 @@ static void expect(rfc2544_ctx_t *ctx, const char *what, int ret, uint64_t sent,
 {
     marks_seen_t seen;
     rfc2544_get_marks_seen(ctx, &seen);
-    ctx->marks_seen             = (marks_seen_t){0};
+    ctx->way.marks_seen         = (marks_seen_t){0};
     const vlan_tags_t came_back = path == PRIORITY_LOST     ? (vlan_tags_t){.outer = 0x81000064U}
                                   : path >= SECOND_IN_FRAME ? (vlan_tags_t){ADDED_TAG, SENT_TAG}
                                                             : (vlan_tags_t){0};

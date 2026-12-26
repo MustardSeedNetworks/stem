@@ -118,13 +118,16 @@ func (d *scriptedDataplane) RunY1564ConfigTest(service *dp.Y1564Service) (*dp.Y1
 	return scripted[*dp.Y1564ConfigResult](d, *service)
 }
 
-func (d *scriptedDataplane) RunY1564PerfTest(service *dp.Y1564Service, duration uint32) (*dp.Y1564PerfResult, error) {
+func (d *scriptedDataplane) RunY1564PerfTest(
+	services []*dp.Y1564Service, duration uint32,
+) ([]*dp.Y1564PerfResult, error) {
 	if full, ok := d.measurement.(*dp.Y1564FullResult); ok {
-		d.given = append(d.given, *service, duration)
+		d.given = append(d.given, *services[0], duration)
 		d.awaitStop()
-		return full.Performance, nil
+		return []*dp.Y1564PerfResult{full.Performance}, nil
 	}
-	return scripted[*dp.Y1564PerfResult](d, *service, duration)
+	result, err := scripted[*dp.Y1564PerfResult](d, *services[0], duration)
+	return []*dp.Y1564PerfResult{result}, err
 }
 
 func (d *scriptedDataplane) RunMEFConfigTest(cfg *dp.MEFConfig) (*dp.MEFConfigResult, error) {
