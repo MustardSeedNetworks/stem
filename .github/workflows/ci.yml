@@ -462,7 +462,7 @@ jobs:
       # exactly what CI runs.
       - name: Install pinned clang-format
         if: steps.check-c.outputs.has_c == 'true'
-        run: pipx install clang-format==18.1.8
+        run: pipx install clang-format==23.1.5
 
       # Blocking. See #776 for the three ways this job used to enforce nothing.
       - name: Run clang-format check (C23)
