@@ -27,6 +27,7 @@ export interface Campaign {
   stemCommit: string;
   tests: unknown[];
   devices: DeviceResult[];
+  noLinkSeconds?: number;
 }
 export interface Failure {
   code: string;

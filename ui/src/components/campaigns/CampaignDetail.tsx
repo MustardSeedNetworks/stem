@@ -20,6 +20,7 @@ import {
 } from '../../lib/campaigns';
 import { failureText } from '../../lib/failureText';
 import { useTestName } from '../../lib/useTestName';
+import { NoLinkNote } from '../NoLinkNote';
 
 interface CampaignDetailProps {
   campaign: Campaign;
@@ -86,6 +87,7 @@ export function CampaignDetail({
     >
       <div className="stack">
         {reason ? <Alert tone="warning">{reason}</Alert> : null}
+        <NoLinkNote seconds={campaign.noLinkSeconds} />
         <dl className="grid gap-3 sm:grid-cols-2">
           {facts.map(({ label, value }) => (
             <div key={label}>

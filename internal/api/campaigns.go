@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -224,7 +225,7 @@ func (r *campaignRun) over(ctx context.Context) error {
 	if err := r.s.campaignTokenEnded(r.by.token.ID); err != nil {
 		return err
 	}
-	if err := r.s.linkIsBack(ctx, r.request.Interface, nil); err != nil {
+	if err := r.linkIsBack(ctx); err != nil {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
@@ -235,6 +236,21 @@ func (r *campaignRun) over(ctx context.Context) error {
 		return &earlyEndError{campaign.Interrupted, causeOf(err)}
 	}
 	return nil
+}
+
+// linkIsBack waits for the link that Stem restarted and, once a device had its turn, for one
+// that somebody else took down.
+func (r *campaignRun) linkIsBack(ctx context.Context) error {
+	if err := r.s.linkIsBack(ctx, r.request.Interface, nil); err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(r.c.Devices, func(d campaign.DeviceResult) bool { return d.Attempts > 0 }) {
+		return nil
+	}
+	return r.s.vlanTags.AwaitLink(ctx, r.request.Interface, func(secondsLeft int) {
+		r.c.NoLinkSeconds = secondsLeft
+		r.s.campaigns.Show(r.c)
+	})
 }
 
 // quiet waits until the last test has let go of the link. One that was given up
@@ -362,10 +378,11 @@ var errPlannedDevice = apierr.New(apierr.Conflict,
 	"Check it on the Devices page, then plan the campaign again.")
 
 func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error {
-	if ctx.Err() != nil {
-		return context.Cause(ctx)
+	// Again: the probe took its time, and a cable is moved once the device before is done.
+	if why := r.over(ctx); why != nil {
+		return why
 	}
-	saved, err := r.device(d) // Again: the probe took its time.
+	saved, err := r.device(d)
 	if err != nil {
 		r.settle(d, campaign.NotRun, modtypes.VerdictInconclusive, notPassed{Cause: causeOf(err)})
 		return nil

@@ -3,10 +3,14 @@
 package api
 
 import (
+	"slices"
 	"testing"
+	"unsafe"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
@@ -87,5 +91,51 @@ func TestStatusSaysThatATestWaitsForTheLink(t *testing.T) {
 		if stats.WaitingForLink != waiting {
 			t.Errorf("WaitingForLink %v while waiting is %v", stats.WaitingForLink, waiting)
 		}
+	}
+}
+
+// portProgram is an XDP program that stays on the port between tests.
+type portProgram struct{ attached *int }
+
+func (portProgram) Lend(use func(unsafe.Pointer)) { use(nil) }
+func (p portProgram) Release()                    { *p.attached-- }
+
+// attachingExecutor takes the run's program, as a dataplane does.
+type attachingExecutor struct{ attached *int }
+
+func (attachingExecutor) Close() {}
+
+func (e attachingExecutor) Execute(_ string, cfg *modtypes.TestConfig) (*modtypes.Result, error) {
+	cfg.VLAN.Card.Program(cfg.Interface, func() modtypes.KeptProgram {
+		*e.attached++
+		return portProgram(e)
+	})
+	return &modtypes.Result{Verdict: modtypes.VerdictPass}, nil
+}
+
+func TestTheProgramStaysExceptForATCPTest(t *testing.T) {
+	s := newTestServer(t)
+	s.vlanTags = vlantags.NewWith(s.dataDir, securedir.Options{}, &strippingCard{})
+	attached := 0
+	s.executorResolver = func(string) (executorFactory, bool) {
+		return func(string) (testExecutor, error) { return attachingExecutor{&attached}, nil }, true
+	}
+	plan := &runPlan{}
+	letGo := s.holdTags(plan)
+	var after []int
+	for _, test := range []string{"udp_probe", "udp_probe", certify.TestTCPThroughput, "udp_probe"} {
+		// The TCP test goes no further than the search for its paired reflector here.
+		_, err := s.executePlanStep(t.Context(), plan, "lo", RunPlanStep{TestType: test, Module: "measure"})
+		if err != nil && test != certify.TestTCPThroughput {
+			t.Fatalf("%s: %v", test, err)
+		}
+		after = append(after, attached)
+	}
+	if want := []int{1, 1, 0, 1}; !slices.Equal(after, want) {
+		t.Errorf("programs on the port after each test: %v, want %v", after, want)
+	}
+	letGo()
+	if attached != 0 {
+		t.Errorf("%d programs on the port after the run", attached)
 	}
 }

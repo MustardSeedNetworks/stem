@@ -152,6 +152,11 @@ func (s *Server) holdTags(plan *runPlan) func() {
 		defer s.statsMu.Unlock()
 		plan.WaitsForLink = waiting
 	}
+	plan.noLink = func(secondsLeft int) {
+		s.statsMu.Lock()
+		defer s.statsMu.Unlock()
+		plan.NoLinkSeconds = secondsLeft
+	}
 	if active := s.activeCampaign.Load(); active != nil && active.id == plan.StartedBy.campaign {
 		plan.tags = active.tags
 		return func() {}

@@ -6,6 +6,7 @@ import { Clock, Loader2 } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RunPlanStep, Stats } from '../types/api';
+import { NoLinkNote } from './NoLinkNote';
 
 export interface TestProgress {
   status: Stats['testStatus'];
@@ -14,6 +15,8 @@ export interface TestProgress {
   stepsTotal: number;
   phase: string;
   waitingForLink: boolean;
+  /** How much longer Stem waits for a port that has no link, 0 for not at all. */
+  noLinkSeconds: number;
   elapsedSeconds: number;
   estimatedRemainingSeconds: number | null;
   steps: NonNullable<Stats['steps']>;
@@ -155,6 +158,7 @@ export function TestProgressBar({ progress }: TestProgressBarProps): ReactElemen
           {t('progress.waitingForLink')}
         </p>
       ) : null}
+      <NoLinkNote seconds={progress.noLinkSeconds} />
       {progress.steps.length > 0 ? (
         <ol
           className="mt-inline grid gap-tight text-xs"
@@ -188,6 +192,7 @@ export function useTestProgress(stats: Stats): TestProgress {
     stepsTotal: stats.stepsTotal ?? 0,
     phase: stats.phase ?? '',
     waitingForLink: stats.waitingForLink ?? false,
+    noLinkSeconds: stats.noLinkSeconds ?? 0,
     elapsedSeconds: stats.elapsedSeconds ?? 0,
     estimatedRemainingSeconds: stats.estimatedRemainingSeconds,
     steps: stats.steps ?? [],

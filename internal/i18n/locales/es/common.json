@@ -368,6 +368,7 @@
     "etaSeconds": "~{{count}} s",
     "etaMinutes": "~{{count}} min",
     "stepOf": "Paso {{current}} de {{total}}",
+    "noLink": "El puerto no tiene enlace. Stem lo espera {{seconds}} s más como máximo y después detiene la ejecución.",
     "waitingForLink": "Esperando el enlace del puerto: algunas tarjetas de red lo reinician cuando Stem cambia uno de sus ajustes, y un switch puede tardar 30 segundos en volver a admitir el puerto."
   },
   "license": {

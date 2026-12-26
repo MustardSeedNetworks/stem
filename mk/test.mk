@@ -298,7 +298,7 @@ FUZZ_SECONDS ?= 60
 C_PLATFORM_INIT_WRAPS := -Wl,--wrap=socket,--wrap=bind,--wrap=setsockopt,--wrap=recvmsg
 C_LATENCY_CLOCK_WRAPS := $(C_PLATFORM_INIT_WRAPS),--wrap=ioctl,--wrap=sendto
 C_FAKE_CLOCK_WRAPS := -Wl,--wrap=clock_gettime,--wrap=nanosleep,--wrap=usleep
-C_XDP_FAKE_WRAPS := -Wl,--wrap=poll,--wrap=ioctl,--wrap=syscall,--wrap=bpf_map_create,--wrap=bpf_prog_load,--wrap=bpf_link_create,--wrap=bpf_map_update_elem
+C_XDP_FAKE_WRAPS := -Wl,--wrap=poll,--wrap=ioctl,--wrap=syscall,--wrap=bpf_map_create,--wrap=bpf_prog_load,--wrap=bpf_link_create,--wrap=bpf_map_update_elem,--wrap=bpf_obj_get_info_by_fd
 
 c-test-asan: ## Build + run the dataplane parser tests under AddressSanitizer/UBSan
 	@echo "Building packet-parser tests under ASAN/UBSan..."

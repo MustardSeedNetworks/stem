@@ -104,6 +104,7 @@ function mapStatsPayload(payload: Partial<Stats>): Stats {
     stepsTotal: Number(payload.stepsTotal ?? 0),
     phase: payload.phase ?? '',
     waitingForLink: payload.waitingForLink ?? false,
+    noLinkSeconds: payload.noLinkSeconds ?? 0,
     elapsedSeconds: Number(payload.elapsedSeconds ?? 0),
     estimatedRemainingSeconds: payload.estimatedRemainingSeconds ?? null,
     reflectorPacketPath: payload.reflectorPacketPath,

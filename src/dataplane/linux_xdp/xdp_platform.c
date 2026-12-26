@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include <arpa/inet.h>
 #include <linux/if_ether.h>
@@ -73,6 +74,26 @@ typedef struct {
     struct xdp_statistics reported;
 } queue_socket_t;
 
+struct rfc2544_kept_program {
+    atomic_uint     holders;
+    stem_xsk_prog_t prog;
+    int             if_index;
+    uint32_t        queues;
+    uint16_t        udp_port;
+    uint64_t        closed_ns; /* when a test last closed its sockets, 0 for never */
+};
+
+/* How long the kernel may take to free the queues of sockets that were closed. */
+#define QUEUES_FREE_NS  1000000000ULL
+#define QUEUES_RETRY_US 10000
+
+static uint64_t monotonic_ns(void)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
+}
+
 /* Platform context */
 typedef struct {
     struct xsk_umem  *umem;
@@ -88,7 +109,8 @@ typedef struct {
     uint16_t            *tx_len;     /* Of the frame in each UMEM frame that was sent */
     uint64_t             tx_waiting; /* Wire bytes the card has not sent yet */
 
-    stem_xsk_prog_t xsk_prog;
+    stem_xsk_prog_t         xsk_prog;
+    rfc2544_kept_program_t *kept; /* the owner of xsk_prog, held; NULL when that is this test */
 
     /* Interface info */
     int     if_index;
@@ -177,13 +199,20 @@ static void xdp_cleanup(worker_ctx_t *wctx)
 
     platform_ctx_t *pctx = wctx->pctx;
 
-    /* The UMEM can go only once no socket uses it. */
-    stem_xsk_prog_detach(&pctx->xsk_prog);
+    if (!pctx->kept) {
+        stem_xsk_prog_detach(&pctx->xsk_prog);
+    }
+    /* The UMEM can go only once no socket uses it. A socket that closes leaves the
+     * program's map by itself. */
     for (int q = pctx->num_queues - 1; q >= 0; q--) {
         if (pctx->queues[q].xsk) {
             stem_xsk_lib()->socket_delete(pctx->queues[q].xsk);
+            if (pctx->kept) {
+                pctx->kept->closed_ns = monotonic_ns();
+            }
         }
     }
+    rfc2544_kept_program_release(pctx->kept);
     free(pctx->queues);
     free(pctx->tx_len);
     if (pctx->umem) {
@@ -268,7 +297,46 @@ static int xdp_fail(rfc2544_ctx_t *ctx, stem_xdp_stage_t stage, int ret)
     return ret;
 }
 
-static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
+/* Whether the program is still on the port, where it can also be taken off from outside, and
+ * serves this test. */
+static bool kept_program_fits(const rfc2544_kept_program_t *kept, int if_index, uint32_t queues,
+                              uint16_t udp_port)
+{
+    if (kept->prog.link_fd < 0 || kept->if_index != if_index || kept->queues != queues ||
+        kept->udp_port != udp_port) {
+        return false;
+    }
+    struct bpf_link_info info = {0};
+    uint32_t             len  = sizeof(info);
+    return bpf_obj_get_info_by_fd(kept->prog.link_fd, &info, &len) == 0 &&
+           info.type == BPF_LINK_TYPE_XDP && info.xdp.ifindex == (uint32_t)if_index;
+}
+
+static int place_program(rfc2544_ctx_t *ctx, platform_ctx_t *pctx, uint32_t queues)
+{
+    rfc2544_kept_program_t *kept = ctx->kept_program;
+    if (kept && kept_program_fits(kept, pctx->if_index, queues, ctx->source_port)) {
+        pctx->kept                   = rfc2544_kept_program_hold(kept);
+        pctx->xsk_prog               = kept->prog;
+        ctx->packet_path.xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_NONE, .err = 0};
+        return 0;
+    }
+    if (kept) {
+        stem_xsk_prog_detach(&kept->prog);
+    }
+    int ret = stem_xsk_prog_attach(&pctx->xsk_prog, pctx->if_index, queues, ctx->source_port, NULL,
+                                   &ctx->packet_path.xdp_failure);
+    if (ret == 0 && kept) {
+        kept->prog     = pctx->xsk_prog;
+        kept->if_index = pctx->if_index;
+        kept->queues   = queues;
+        kept->udp_port = ctx->source_port;
+        pctx->kept     = rfc2544_kept_program_hold(kept);
+    }
+    return ret;
+}
+
+static int open_sockets(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
     /* The XDP program redirects only the replies to the test's source port;
      * with any port it would take the host's ARP, SSH and DHCP for as long as
@@ -397,8 +465,7 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
     /* Without a program nothing reaches an RX ring (stem#1328). Ours is
      * attached before any socket binds, and each socket joins its map under
      * its queue, so every queue's replies reach the socket bound to it. */
-    ret = stem_xsk_prog_attach(&pctx->xsk_prog, pctx->if_index, (uint32_t)num_queues,
-                               ctx->source_port, NULL, &ctx->packet_path.xdp_failure);
+    ret = place_program(ctx, pctx, (uint32_t)num_queues);
     if (ret) {
         xdp_cleanup(wctx);
         return ret;
@@ -482,6 +549,25 @@ static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
             zero_copy ? "zero-copy" : "copy");
 
     return 0;
+}
+
+static int xdp_init(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
+{
+    const rfc2544_kept_program_t *kept = ctx->kept_program;
+    /* The kernel frees the queues of the last test's sockets some time after they are
+     * closed, and until then they are busy. Those of another program stay so. */
+    const uint64_t free_by = kept && kept->closed_ns ? kept->closed_ns + QUEUES_FREE_NS : 0;
+
+    int ret = open_sockets(ctx, wctx);
+    while (ret == -EBUSY && ctx->packet_path.xdp_failure.stage == STEM_XDP_STAGE_BIND &&
+           monotonic_ns() < free_by) {
+        usleep(QUEUES_RETRY_US);
+        ret = open_sockets(ctx, wctx);
+    }
+    /* A kept program stays on the port when its queues are somebody else's and this test takes
+     * AF_PACKET: without sockets it hands every frame on, and taking it off would have some
+     * cards restart their link for each test again. */
+    return ret;
 }
 
 /* Frames the kernel dropped since the last call on every queue: rx_dropped
@@ -713,6 +799,49 @@ static const struct {
 const void *get_dataplane_xdp_platform_ops(void)
 {
     return &xdp_ops;
+}
+
+rfc2544_kept_program_t *rfc2544_kept_program_new(void)
+{
+    rfc2544_kept_program_t *kept = calloc(1, sizeof(*kept));
+    if (kept) {
+        kept->prog = STEM_XSK_PROG_NONE;
+        atomic_init(&kept->holders, 1);
+    }
+    return kept;
+}
+
+rfc2544_kept_program_t *rfc2544_kept_program_hold(rfc2544_kept_program_t *kept)
+{
+    if (kept) {
+        atomic_fetch_add(&kept->holders, 1);
+    }
+    return kept;
+}
+
+void rfc2544_kept_program_release(rfc2544_kept_program_t *kept)
+{
+    if (kept && atomic_fetch_sub(&kept->holders, 1) == 1) {
+        stem_xsk_prog_detach(&kept->prog);
+        free(kept);
+    }
+}
+
+#else
+
+rfc2544_kept_program_t *rfc2544_kept_program_new(void)
+{
+    return NULL;
+}
+
+rfc2544_kept_program_t *rfc2544_kept_program_hold(rfc2544_kept_program_t *kept)
+{
+    return kept;
+}
+
+void rfc2544_kept_program_release(rfc2544_kept_program_t *kept)
+{
+    (void)kept;
 }
 
 #endif /* HAVE_AF_XDP */

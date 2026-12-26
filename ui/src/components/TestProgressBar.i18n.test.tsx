@@ -23,6 +23,7 @@ function progress(overrides: Partial<TestProgress> = {}): TestProgress {
     stepsTotal: 3,
     phase: 'Executing udp_probe',
     waitingForLink: false,
+    noLinkSeconds: 0,
     elapsedSeconds: 15,
     estimatedRemainingSeconds: 90,
     steps: [
@@ -61,6 +62,20 @@ describe('TestProgressBar — real locale copy', () => {
     expect(screen.getByRole('progressbar')).toHaveAccessibleName('Progreso del plan de ejecución');
     expect(screen.queryByText(/Elapsed:/)).toBeNull();
     expect(screen.queryByText(/Step 2 of 3/)).toBeNull();
+  });
+
+  it.each([
+    ['en', 'The port has no link. Stem waits up to 7 s more for it, then ends the run.'],
+    [
+      'es',
+      'El puerto no tiene enlace. Stem lo espera 7 s más como máximo y después detiene la ejecución.',
+    ],
+  ])('says how long it still waits for a port without a link (%s)', async (language, text) => {
+    await i18n.changeLanguage(language);
+    const { rerender } = render(<TestProgressBar progress={progress({ noLinkSeconds: 7 })} />);
+    expect(screen.getByTestId('no-link')).toHaveTextContent(text);
+    rerender(<TestProgressBar progress={progress()} />);
+    expect(screen.queryByTestId('no-link')).toBeNull();
   });
 
   // The server's step status is a bare string; a template-literal key would

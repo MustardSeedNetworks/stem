@@ -146,3 +146,14 @@ func TestALinkThatFallsByItselfIsNotWaitedFor(t *testing.T) {
 		t.Errorf("error %v after %v", err, time.Since(start))
 	}
 }
+
+func TestAClosedContextIsNotSetUpAgain(t *testing.T) {
+	master, err := NewContext("lo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	master.Close()
+	if err = master.Configure(&Config{Interface: "lo"}); err == nil {
+		t.Error("a closed context was set up")
+	}
+}

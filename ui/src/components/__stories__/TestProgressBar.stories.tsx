@@ -17,6 +17,7 @@ const running = {
   stepsTotal: 3,
   phase: 'Executing rfc2544_throughput',
   waitingForLink: false,
+  noLinkSeconds: 0,
   elapsedSeconds: 30,
   estimatedRemainingSeconds: 90,
   steps: [

@@ -490,7 +490,8 @@ typedef struct {
 } rfc2544_config_t;
 
 /* Test context */
-typedef struct rfc2544_ctx rfc2544_ctx_t;
+typedef struct rfc2544_ctx          rfc2544_ctx_t;
+typedef struct rfc2544_kept_program rfc2544_kept_program_t;
 
 /* Test progress callback */
 typedef void (*progress_callback_t)(const rfc2544_ctx_t *ctx, const char *message, double pct);

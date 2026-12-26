@@ -11,6 +11,7 @@ function progress(overrides: Partial<TestProgress> = {}): TestProgress {
     stepsTotal: 2,
     phase: 'Executing udp_probe',
     waitingForLink: false,
+    noLinkSeconds: 0,
     elapsedSeconds: 15,
     estimatedRemainingSeconds: null,
     steps: [
@@ -92,6 +93,7 @@ describe('useTestProgress', () => {
       stepsTotal: 3,
       phase: 'Executing rfc2544_throughput',
       waitingForLink: true,
+      noLinkSeconds: 7,
       elapsedSeconds: 10,
       estimatedRemainingSeconds: 20,
       steps: [],
@@ -104,6 +106,7 @@ describe('useTestProgress', () => {
       stepsTotal: 3,
       phase: 'Executing rfc2544_throughput',
       waitingForLink: true,
+      noLinkSeconds: 7,
       elapsedSeconds: 10,
       estimatedRemainingSeconds: 20,
       steps: [],

@@ -25,6 +25,7 @@ export interface Stats {
   stepsTotal?: number;
   phase?: string;
   waitingForLink?: boolean;
+  noLinkSeconds?: number;
   elapsedSeconds?: number;
   estimatedRemainingSeconds: number | null;
   errorMessage?: string;

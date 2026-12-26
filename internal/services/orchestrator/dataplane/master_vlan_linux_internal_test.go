@@ -85,6 +85,10 @@ func (c testCard) Restart(_ string, change func()) { change() }
 
 func (c testCard) WaitForLink(context.Context, string, func()) error { return nil }
 
+func (c testCard) Program(string, func() modtypes.KeptProgram) modtypes.KeptProgram { return nil }
+
+func (c testCard) DropProgram(string) {}
+
 func (c testCard) LinkReturns(string) time.Duration { return max(time.Until(c.returns), 0) }
 
 func onVLAN(t *testing.T, vlan modtypes.VLAN) *Config {

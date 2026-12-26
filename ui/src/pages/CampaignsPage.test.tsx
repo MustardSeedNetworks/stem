@@ -379,6 +379,12 @@ describe('reading a campaign', () => {
     expect(screen.getByText(/does not prove which reflector/)).toBeVisible();
   });
 
+  it('says how long it still waits for a port without a link', async () => {
+    daemon.campaigns = [campaign('C', { status: 'running', noLinkSeconds: 7 })];
+    await open();
+    expect(await screen.findByTestId('no-link')).toHaveTextContent('up to 7 s more');
+  });
+
   it.each([
     ['en', 'The campaign was cancelled', 'RFC 2544: Frame Loss: The peer returned no frames.'],
     [

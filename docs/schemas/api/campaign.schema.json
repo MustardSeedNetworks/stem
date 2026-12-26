@@ -79,6 +79,9 @@
             "$ref": "#/$defs/DeviceResult"
           },
           "type": "array"
+        },
+        "noLinkSeconds": {
+          "type": "integer"
         }
       },
       "additionalProperties": false,

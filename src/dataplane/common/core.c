@@ -646,6 +646,16 @@ const uint8_t *untagged_frame(const rfc2544_ctx_t *ctx, const packet_t *pkt, uin
     return between_peers(ctx, frame, *len) ? frame : NULL;
 }
 
+void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept)
+{
+    if (!ctx) {
+        return;
+    }
+    rfc2544_kept_program_t *before = ctx->kept_program;
+    ctx->kept_program              = rfc2544_kept_program_hold(kept);
+    rfc2544_kept_program_release(before);
+}
+
 int rfc2544_set_dscp(rfc2544_ctx_t *ctx, int dscp)
 {
     if (!ctx || dscp >= DSCP_VALUES) {
@@ -727,6 +737,7 @@ void rfc2544_cleanup(rfc2544_ctx_t *ctx)
     }
 
     cleanup_platform(ctx);
+    rfc2544_keep_program(ctx, NULL);
 
     /* Free resources */
     free(ctx->latency_samples);

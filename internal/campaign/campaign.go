@@ -134,6 +134,8 @@ type Campaign struct {
 	// Tests is the plan, as it was asked for.
 	Tests   Plan           `json:"tests"`
 	Devices []DeviceResult `json:"devices"`
+	// NoLinkSeconds is how much longer the campaign waits for its port, which has no link.
+	NoLinkSeconds int `json:"noLinkSeconds,omitempty"`
 }
 
 // End closes the campaign: the device whose turn it was is interrupted, those
