@@ -34,8 +34,8 @@ const (
 	NotTogether Doubt = "not_together"
 	// Unsteady is a path that no longer carried together what it carried before.
 	Unsteady Doubt = "unsteady"
-	// TooLong is a search that did not end within its trials.
-	TooLong Doubt = "too_long"
+	// NotEnoughTime is a search that did not end within the trials that its session has time for.
+	NotEnoughTime Doubt = "not_enough_time"
 )
 
 // minSentPct is how much of its rate a sender has to keep, as in Stem's other tests.
@@ -76,11 +76,18 @@ func (w *Way) sharePct(frames uint64) float64 {
 
 // DeliveredMbps is the rate that arrived.
 func (w *Way) DeliveredMbps(frameSize int) float64 {
+	return w.mbps(min(w.Received, w.Sent), frameSize)
+}
+
+// SentMbps is the rate that was sent.
+func (w *Way) SentMbps(frameSize int) float64 { return w.mbps(w.Sent, frameSize) }
+
+func (w *Way) mbps(frames uint64, frameSize int) float64 {
 	if w.Seconds <= 0 {
 		return 0
 	}
 	const bitsPerByte, perMega = 8, 1e6
-	return float64(min(w.Received, w.Sent)) * float64(frameSize) * bitsPerByte / w.Seconds / perMega
+	return float64(frames) * float64(frameSize) * bitsPerByte / w.Seconds / perMega
 }
 
 // holds is whether the network lost no more than allowedPct. The doubt is why nobody can say.

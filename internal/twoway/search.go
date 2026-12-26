@@ -3,15 +3,18 @@
 package twoway
 
 import (
+	"cmp"
 	"context"
+	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
+	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
 const (
 	// Repeats is how often a trial is repeated that shows nothing about the network.
 	Repeats = 3
-	// MaxTrials is far more than a search needs: one that gets there has no result.
+	// MaxTrials is far more than a search needs.
 	MaxTrials = 60
 
 	// resolution is how close the search comes to the rate, as a share of the one entered.
@@ -40,6 +43,22 @@ type Test struct {
 	FrameSize int
 	// Seconds is how long each trial is measured.
 	Seconds int
+	// Trials is how many there is time for, or 0 for MaxTrials.
+	Trials int
+}
+
+// trialSetup is what a trial takes beside its own time: its messages to and fro.
+const trialSetup = time.Second
+
+// Within sets how many trials t has time for in a session of at most longest, and returns how
+// long a session it needs. That is 0 when there is no time for a trial and its repeats.
+func (t *Test) Within(longest time.Duration) time.Duration {
+	one := refsession.TwoWay{Seconds: t.Seconds}.TrialTakes() + trialSetup
+	t.Trials = int(min(MaxTrials, longest/one))
+	if t.Trials < 1+Repeats {
+		return 0
+	}
+	return time.Duration(t.Trials) * one
 }
 
 // step is the least that a direction's rate is changed by.
@@ -53,6 +72,9 @@ func (t *Test) step(way Direction) float64 {
 type Outcome struct {
 	// Asked is the trial at the rates entered.
 	Asked *Trial
+	// AtAsked is what that trial showed of each direction, whatever the search after it did:
+	// inconclusive when nobody can say whether the network carried it.
+	AtAsked [2]modtypes.Verdict
 	// Held is the trial in which both directions kept to their limits together, or nil.
 	Held *Trial
 	// Shared is that one direction carried more once the other was lowered. The two rates are
@@ -60,9 +82,11 @@ type Outcome struct {
 	Shared bool
 	// Nothing is the directions that carry nothing at any rate. There is no Held then.
 	Nothing [2]bool
-	// Doubt is why there is no result, and About the directions that it is about.
+	// Doubt is why no rates were found that hold together, and About the directions that it is about.
 	Doubt Doubt
 	About [2]bool
+	// Doubted is the trial that the Doubt is about.
+	Doubted *Trial
 	// Trials is how many were run, repeated ones too.
 	Trials int
 }
@@ -83,7 +107,7 @@ func Run(ctx context.Context, test Test, run Runner) (*Outcome, error) {
 	if err := s.try(ctx); err != nil {
 		return nil, err
 	}
-	s.out.Asked = s.last.trial
+	s.out.Asked, s.out.AtAsked = s.last.trial, s.last.verdict
 	for range rounds {
 		for _, way := range [2]Direction{Up, Down} {
 			if s.over() {
@@ -98,7 +122,7 @@ func Run(ctx context.Context, test Test, run Runner) (*Outcome, error) {
 		}
 	}
 	if !s.over() {
-		s.out.Doubt, s.out.About = Unsteady, [2]bool{true, true}
+		s.out.Doubt, s.out.About, s.out.Doubted = Unsteady, [2]bool{true, true}, s.last.trial
 	}
 	return &s.out, nil
 }
@@ -113,15 +137,19 @@ type search struct {
 	last   judged
 }
 
-// judged is a trial and which directions kept to their limits in it.
+// judged is a trial, which directions kept to their limits in it, and the verdict on each.
 type judged struct {
-	trial *Trial
-	held  [2]bool
+	trial   *Trial
+	held    [2]bool
+	verdict [2]modtypes.Verdict
 }
 
 // over is whether there is nothing more to try.
 func (s *search) over() bool {
-	if s.out.Doubt == "" && s.last.held[Up] && s.last.held[Down] {
+	switch {
+	case s.out.Doubt != "":
+		s.out.Doubted = s.last.trial
+	case s.last.held[Up] && s.last.held[Down]:
 		s.out.Held = s.last.trial
 	}
 	return s.out.Doubt != "" || s.out.Held != nil || s.out.Nothing[Up] || s.out.Nothing[Down]
@@ -131,8 +159,8 @@ func (s *search) over() bool {
 // outcome has a Doubt after the last of them.
 func (s *search) try(ctx context.Context) error {
 	for range 1 + Repeats {
-		if s.out.Trials == MaxTrials {
-			s.out.Doubt, s.out.About = TooLong, [2]bool{true, true}
+		if s.out.Trials == cmp.Or(s.test.Trials, MaxTrials) {
+			s.out.Doubt, s.out.About = NotEnoughTime, [2]bool{true, true}
 			return nil
 		}
 		s.number++
@@ -156,6 +184,14 @@ func (s *search) judge(trial *Trial) {
 	for way := range trial.Ways {
 		held, doubt := trial.Ways[way].holds(s.test.Asked[way].LossPct)
 		s.last.held[way] = held
+		switch {
+		case held:
+			s.last.verdict[way] = modtypes.VerdictPass
+		case doubt == "":
+			s.last.verdict[way] = modtypes.VerdictFail
+		default:
+			s.last.verdict[way] = modtypes.VerdictInconclusive
+		}
 		if doubt == "" || s.out.Doubt != "" && s.out.Doubt != doubt {
 			continue
 		}

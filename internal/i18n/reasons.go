@@ -82,6 +82,8 @@ const (
 	NoDSCPCompared    PlainReason = "no_dscp_compared"
 	TCPNoData         PlainReason = "tcp_no_data"
 	TCPNoLimits       PlainReason = "tcp_no_limits"
+	TwoWayUnsteady    PlainReason = "two_way_unsteady"
+	TwoWayNoTime      PlainReason = "two_way_no_time"
 )
 
 // Why a run or a campaign was ended.
@@ -263,7 +265,7 @@ func DSCPLost(changed, compared uint64, sent, back uint8, several bool) Why {
 	return because(code, map[string]any{"changed": changed, "compared": compared, "sent": sent, "back": back})
 }
 
-// Way is a direction of a TCP test. Each of its reasons has a text for either.
+// Way is a direction of a TCP or two-way test. Each of its reasons has a text for either.
 type Way string
 
 // The directions.
@@ -315,6 +317,34 @@ func (w Way) BufferLimit(bytes, needed uint64) *Why {
 // where a window of needed bytes would do.
 func (w Way) Held(what TCPReason, percent float64, needed uint64) *Why {
 	return w.because(what, map[string]any{"percent": percent, "needed": needed})
+}
+
+// TwoWayReason is a reason about one direction of a two-way test, without the direction.
+type TwoWayReason string
+
+// The reasons about one direction.
+const (
+	TwoWayLoss            TwoWayReason = "two_way_loss"
+	TwoWayNothing         TwoWayReason = "two_way_nothing"
+	TwoWaySentLess        TwoWayReason = "two_way_sent_less"
+	TwoWayBursts          TwoWayReason = "two_way_bursts"
+	TwoWayReceiverDropped TwoWayReason = "two_way_receiver_dropped"
+	TwoWayDropsUnknown    TwoWayReason = "two_way_drops_unknown"
+	TwoWayAlone           TwoWayReason = "two_way_alone"
+)
+
+// TwoWay is a direction of a two-way test for which what is all there is to say.
+func (w Way) TwoWay(what TwoWayReason) Why { return because(ReasonCode(string(what)+string(w)), nil) }
+
+// Lost is a direction that lost loss percent of the frames at mbps, more than allowed percent.
+func (w Way) Lost(loss, allowed, mbps float64) Why {
+	return because(ReasonCode(string(TwoWayLoss)+string(w)),
+		map[string]any{"loss": loss, "allowed": allowed, "mbps": mbps})
+}
+
+// SentLess is a direction whose sender reached sent of the target Mbps.
+func (w Way) SentLess(sent, target float64) Why {
+	return because(ReasonCode(string(TwoWaySentLess)+string(w)), map[string]any{"sent": sent, "target": target})
 }
 
 //go:embed locales/*/reasons.json
