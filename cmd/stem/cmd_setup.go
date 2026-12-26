@@ -54,7 +54,7 @@ the packaged location.
 Stop the service first: the command takes the lock the daemon holds and refuses
 while it is held. Run as root or as the service account; root takes on the
 data directory's owner, so the service can read what is written. On Windows,
-run it from an elevated prompt. A daemon that is already set up is refused:
+run it in a terminal opened as administrator. A daemon that is already set up is refused:
 reset a forgotten password with recovery from the sign-in page.
 
 stem setup link prints the first-run link, https://localhost:8444/setup#code=...,
@@ -63,8 +63,8 @@ has to; with --open it shows the page in the browser of the user at the console
 and prints no code. --wait gives a service that has just started time to write
 its code. stem setup reset removes the service's setup-code directory so the
 service recreates it under its own account when it next starts; the packages run
-it with the service stopped. Both run as root, or from an elevated prompt on
-Windows. setup link exits 3 when the administrator account already exists, 4
+it with the service stopped. Both run as root, or on Windows in a terminal
+opened as administrator. setup link exits 3 when the administrator account already exists, 4
 when there is no current code (the service is not running or its code expired)
 and 5 when nobody is signed in at the console.
 

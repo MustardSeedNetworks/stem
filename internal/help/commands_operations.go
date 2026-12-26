@@ -306,8 +306,8 @@ byte-identical.`,
 		Examples: []Example{
 			{
 				Desc:    "Back up the service's state",
-				Command: "sudo stem backup -o /srv/backups/stem.tar.gz",
-				Output:  "State in /var/lib/stem backed up to /srv/backups/stem.tar.gz",
+				Command: "sudo stem backup -o stem-backup.tar.gz",
+				Output:  "State in /var/lib/stem backed up to stem-backup.tar.gz",
 			},
 		},
 		SeeAlso: []string{"restore", "support-bundle"},
@@ -339,8 +339,8 @@ Restored files take the data directory's owner and are readable by it alone.`,
 		Examples: []Example{
 			{
 				Desc:    "Restore after stopping the service",
-				Command: "sudo systemctl stop stem && sudo stem restore /srv/backups/stem.tar.gz",
-				Output:  "State restored from /srv/backups/stem.tar.gz into /var/lib/stem",
+				Command: "sudo systemctl stop stem && sudo stem restore stem-backup.tar.gz",
+				Output:  "State restored from stem-backup.tar.gz into /var/lib/stem",
 			},
 		},
 		SeeAlso: []string{"backup"},
@@ -366,7 +366,7 @@ set up is refused; reset a forgotten password with recovery from the sign-in
 page. Without this command, an unclaimed daemon is set up in the browser with
 the one-time code it writes to <data directory>/setup/setup-code.
 
-The packages run two more verbs as root (an elevated prompt on Windows).
+The packages run two more verbs as an administrator.
 stem setup link [--open] [--wait DURATION] prints the first-run link, the
 setup page with that code filled in, so nobody has to read the file; --open
 shows it in the browser of the user at the console instead. It exits 3 once the
@@ -425,7 +425,7 @@ under its own account when it next starts.`,
 			},
 			{
 				Desc:    "Set up an air-gapped install from a password file a provisioning tool wrote",
-				Command: "sudo stem setup --updates off --password-stdin < /root/stem-admin-password",
+				Command: "sudo stem setup --updates off --password-stdin < stem-admin-password",
 				Output:  "Administrator \"admin\" created.",
 			},
 		},
@@ -444,7 +444,7 @@ one when the administrator chooses it and re-enters the password; this command
 edits the same file for a host with no browser at hand. The approvals are one name per line in
 /etc/stem/interfaces (/usr/local/stem/interfaces on macOS,
 %ProgramData%\stem\interfaces on Windows), which only the administrator account
-may write, so approve and remove run with sudo or from an elevated prompt. The
+may write, so approve and remove need an administrator. The
 daemon reads the file before every run: a change applies at once, with no
 restart.
 

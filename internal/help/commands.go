@@ -835,7 +835,7 @@ func ServiceCommand() CommandHelp {
 		Summary: "Manage the Windows service that runs the web daemon",
 		Description: `The service command registers, starts, stops and removes the Stem Windows
 service. The service runs the web daemon (stem web) on port 8444 at boot and
-keeps its state under %ProgramData%\stem. Run it from an elevated prompt.
+keeps its state under %ProgramData%\stem. Run it in a terminal opened as administrator.
 
 The MSI does the whole install: it puts stem.exe in Program Files, registers
 the service, creates the private data directory, opens the firewall to domain

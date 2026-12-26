@@ -35,10 +35,10 @@ as this host there. So, after the restart:
   - on every other computer that trusted the old one, remove it from the trust
     store, then trust the new one
 
-Supported platforms:
-  macOS    System Keychain (requires sudo)
+Supported platforms (each needs an administrator):
+  macOS    System Keychain
   Linux    System CA bundle via update-ca-certificates / update-ca-trust
-  Windows  LocalMachine\Root (requires elevated shell)
+  Windows  LocalMachine\Root
 
 Verification:
   stem install-ca --print-fingerprint

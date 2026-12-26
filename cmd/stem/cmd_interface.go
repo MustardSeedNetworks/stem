@@ -33,11 +33,10 @@ func interfaceCmd(args []string, stdout, stderr io.Writer) error {
 
 Stem sends test traffic only on interfaces an administrator approved. The
 approvals are one name per line in %s, which only the
-administrator account may write, so approve and remove run with sudo (an
-elevated prompt on Windows). The running daemon reads the file before every
-run: a change applies at once, with no restart. In the web UI, choosing an
-interface that is not approved asks for the administrator's password and
-approves it there.
+administrator account may write, so approve and remove need an administrator.
+The running daemon reads the file before every run: a change applies at once,
+with no restart. In the web UI, choosing an interface that is not approved asks
+for the administrator's password and approves it there.
 
 speed tells the running daemon how fast an interface's link is, in Mbps, where its
 driver does not report it, as on many virtual machines. No test runs without it. It

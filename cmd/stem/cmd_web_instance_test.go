@@ -23,10 +23,17 @@ import (
 // process's PID.
 const reexecEnv = "STEM_TEST_REEXEC_WEB"
 
+// reexecMainEnv makes the test binary be stem, with the arguments it is given.
+const reexecMainEnv = "STEM_TEST_REEXEC_MAIN"
+
 func TestMain(m *testing.M) {
 	password.UseTestCost()
 	if args := os.Getenv(reexecEnv); args != "" {
 		webCmd(strings.Fields(args))
+		os.Exit(0)
+	}
+	if os.Getenv(reexecMainEnv) != "" {
+		main()
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
