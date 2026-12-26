@@ -7,6 +7,8 @@ components:
             properties:
                 burstsResent:
                     type: integer
+                earlyLossFrame:
+                    type: integer
                 frameSize:
                     type: integer
                 framesReceived:
@@ -31,7 +33,11 @@ components:
                     type: string
                 minBurstFrames:
                     type: integer
+                nearLineRate:
+                    type: boolean
                 trials:
+                    type: integer
+                trialsWithout:
                     type: integer
             required:
                 - frameSize
@@ -40,13 +46,16 @@ components:
                 - maxBurstFrames
                 - longestTriedFrames
                 - trials
+                - trialsWithout
                 - framesSent
                 - framesReceived
                 - hostDrops
                 - generatorLimited
                 - lowerBound
+                - nearLineRate
                 - lineSharePct
                 - burstsResent
+                - earlyLossFrame
                 - method
             type: object
         Campaign:

@@ -35,7 +35,9 @@ func everyReason() []i18n.Why {
 		i18n.HeldBack(125, 80, 100),
 		i18n.BurstAt(71.5),
 		i18n.BurstAtLeast(935.7),
+		i18n.BurstHiddenByClocks(935.7),
 		i18n.BurstsAgain(3),
+		i18n.BurstLostEarly(3, 124),
 		i18n.StillLosing(2, 5, 10),
 		i18n.RecoveredIn(0.0123456),
 		i18n.TagLost(4, 10, 100, 5, nil, false),
@@ -60,6 +62,7 @@ func everyReason() []i18n.Why {
 	}
 	for _, plain := range []i18n.PlainReason{
 		i18n.NoCriteria, i18n.ServiceMissed, i18n.LimitNotJudged, i18n.NoVerdict, i18n.NoTrials, i18n.StepNotSent,
+		i18n.BurstLostInClocks,
 		i18n.NothingReturned, i18n.BroadcastUnheard, i18n.NoPassingRate, i18n.LossTooHigh, i18n.HostLostAll,
 		i18n.HostBehind, i18n.HostTooSlow, i18n.RecoveryPaused, i18n.NoOverload, i18n.NoReset, i18n.NotResumed, i18n.NoTagCompared,
 		i18n.NoDSCPCompared, i18n.TCPNoData, i18n.TCPNoLimits, i18n.RunCancelled, i18n.RunRoleChanged,

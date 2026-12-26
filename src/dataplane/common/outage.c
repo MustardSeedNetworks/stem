@@ -11,17 +11,35 @@
 
 #include <errno.h>
 #include <inttypes.h>
+#include <math.h>
 #include <string.h>
 
 #include "rfc2544.h"
 #include "rfc2544_internal.h"
 
-#define BURST_LONGEST_SEC       2  /* Section 26.4: a trial is at least 2 s long */
-#define BURST_TRIES             4  /* Before a gap in the burst is the test master's limit */
-#define RECOVERY_OVERLOAD_SEC   60 /* At least this long (section 26.5) */
+#define BURST_LONGEST_SEC       2      /* Section 26.4: a trial is at least 2 s long */
+#define BURST_TRIES             4      /* Before pauses in the burst are the test master's limit */
+#define BURST_SEARCH_SHARE      0.01   /* How close the search for the longest burst comes to it */
+#define BURST_PROVEN_SHARE      0.98   /* Of what came back whole, for a figure and no bound */
+#define BURST_FORWARD_SHARE     0.999  /* Of line rate, while no burst has shown what it is */
+#define BURST_FORWARD_MOST      0.9999 /* No burst of 2 s tells more from line rate */
+#define BURST_EARLY_SHARE       0.5    /* Of a burst that came back, for a loss before it is due */
+#define RECOVERY_OVERLOAD_SEC   60     /* At least this long (section 26.5) */
 #define RECOVERY_OVERLOAD_SHARE 1.1
 #define RECOVERY_REDUCED_SHARE  0.5
 #define RESET_WAIT_SEC          300 /* How long to wait for the operator's reset */
+
+/* Below this share of a burst that came back, what is left of it is no figure. A device with
+ * a limit returned the rest only because this computer paused: nine tenths of the result
+ * would be this computer's. */
+#define BURST_LIMITED_SHARE 0.1
+/* The same where the longest burst came back. No limit was found, and what went out between
+ * two pauses is true of the device however short it is. A hundredth is 20 ms of line rate;
+ * a computer that cannot send that long without a pause tests nothing. */
+#define BURST_LEAST_SHARE 0.01
+/* The line runs by the card's clock. Ethernet allows each 100 ppm, so in this share of the
+ * time a pause cannot be told from the difference between the two. */
+#define BURST_CLOCKS_SHARE 0.0002
 
 void outage_init(outage_t *o)
 {
@@ -48,6 +66,15 @@ static void close_gap(outage_t *o, uint64_t resumed_tx_ns)
     o->missing = 0;
 }
 
+static void miss(outage_t *o, uint64_t count)
+{
+    if (o->frames_lost == 0 && o->missing == 0) {
+        o->first_lost = o->base;
+    }
+    o->missing += count;
+    o->base += count;
+}
+
 /* Frames settle in order: one still missing when OUTAGE_REORDER later ones have
  * come back is lost, not late. */
 static void settle(outage_t *o)
@@ -58,10 +85,10 @@ static void settle(outage_t *o)
         o->last_tx_ns  = o->tx_ns[slot];
         o->settled_any = true;
         o->tx_ns[slot] = 0;
+        o->base++;
     } else {
-        o->missing++;
+        miss(o, 1);
     }
-    o->base++;
 }
 
 bool outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns)
@@ -76,9 +103,7 @@ bool outage_received(outage_t *o, uint32_t seq, uint64_t tx_ns)
         settle(o);
     }
     if (number - o->base >= OUTAGE_REORDER) { /* None of the frames in between came back */
-        const uint64_t skipped = number - o->base - (OUTAGE_REORDER - 1);
-        o->missing += skipped;
-        o->base += skipped;
+        miss(o, number - o->base - (OUTAGE_REORDER - 1));
     }
     if (o->tx_ns[number % OUTAGE_REORDER] != 0) {
         return false;
@@ -97,82 +122,157 @@ void outage_finish(outage_t *o, uint64_t frames_sent)
     }
     /* What went out after the last frame to return: an outage with no end. */
     o->unreturned = frames_sent > o->top ? frames_sent - o->top : 0;
+    o->first_lost = o->frames_lost > 0 ? o->first_lost : o->top;
     o->frames_lost += o->unreturned;
 }
 
-typedef enum {
-    BURST_WHOLE,     /* Went out unbroken and came back */
-    BURST_TOO_LONG,  /* The device lost part of it */
-    BURST_UNDECIDED, /* Came back, but every try had a gap of the test master's own */
-} burst_verdict_t;
-
-/* What the trials know of the test master, from one to the next. */
+/* What the bursts have shown so far. */
 typedef struct {
-    uint64_t longest; /* No longer burst went out unbroken */
-    bool     gaps;    /* Every try at some length had a gap */
+    double   forward_share; /* The device forwards at most this share of line rate */
+    uint64_t shown_by;      /* The longest burst that lost frames twice, which shows it */
+    uint64_t lost_once;     /* A longer one that lost frames, and what it shows */
+    double   lost_once_share;
+    uint64_t first_lost;    /* The first frame that any burst lost, from 1; 0 if none did */
+    bool     paused;
 } burst_search_t;
 
-/* Send a burst until one goes out with no gap of the test master's own. The device
- * empties its buffers in a gap: a burst that came back in spite of one may still be too
- * long, but one that lost frames would have lost them without it too. */
-static int judge_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames,
-                       burst_search_t *search, burst_verdict_t *verdict, burst_result_t *result)
+/*
+ * A device that forwards the share f of line rate fills its buffers by 1 - f of a frame for
+ * each that arrives, and empties them by at most f for each that a pause leaves out. So a
+ * pause lets f / (1 - f) more frames through.
+ */
+static double pause_cost(double forward_share)
 {
-    burst_outcome_t seen     = {0};
-    bool            unbroken = false;
-    bool            lost     = false;
-    for (uint32_t i = 0; i < BURST_TRIES && !unbroken && !ctx->cancel_requested; i++) {
-        int ret = run_burst(ctx, frame_size, frames, &seen);
+    return forward_share / (1.0 - forward_share);
+}
+
+/* While no burst lost frames, idle time that the clocks can explain is no pause: a plain
+ * cable would else never get a figure. For a device with a limit it may as well be hidden,
+ * and is taken off, up to what a device at BURST_FORWARD_SHARE makes of it. */
+static burst_cost_t burst_cost(const burst_search_t *search)
+{
+    const double of_pause = pause_cost(search->forward_share);
+    const double doubt    = BURST_CLOCKS_SHARE * fmin(of_pause, pause_cost(BURST_FORWARD_SHARE));
+    return (burst_cost_t){.of_pause  = of_pause,
+                          .of_clocks = search->shown_by == 0 ? doubt : -doubt,
+                          .forgiven  = BURST_CLOCKS_SHARE * of_pause};
+}
+
+/* What one trial has found. */
+typedef struct {
+    uint64_t whole;     /* The longest burst that came back whole */
+    uint64_t proven;    /* What is left of one without the pauses and the clocks' doubt */
+    uint64_t forgiving; /* What is left without the pauses alone */
+} burst_found_t;
+
+static bool falls_short(const burst_found_t *found)
+{
+    return (double)found->proven < (double)found->whole * BURST_PROVEN_SHARE;
+}
+
+/* The clocks take off more than the pauses do, so a burst without a pause is no better. */
+static bool clocks_hide_it(const burst_found_t *found)
+{
+    return found->forgiving - found->proven > found->whole - found->forgiving;
+}
+
+/* What came back of a burst that lost frames is no less than f of it, but for the part of
+ * a frame that does not count. The longest is nearest to f: a burst just above the limit
+ * loses next to nothing. Frames lost elsewhere make f too low and a pause too cheap, so f
+ * takes two bursts of one length, and the better of them. Returns whether to send this one
+ * again for that. */
+static bool learn_from_loss(burst_search_t *search, const burst_outcome_t *seen)
+{
+    if (seen->host_drops > 0) {
+        return false;
+    }
+    if (search->first_lost == 0 || seen->first_lost < search->first_lost) {
+        search->first_lost = seen->first_lost + 1;
+    }
+    const double share =
+        fmin(BURST_FORWARD_MOST, (double)(seen->frames_returned + 1) / (double)seen->frames_sent);
+    if (seen->frames_sent == search->shown_by) {
+        search->forward_share = fmax(search->forward_share, share);
+    } else if (seen->frames_sent > search->shown_by) {
+        if (seen->frames_sent != search->lost_once) {
+            search->lost_once       = seen->frames_sent;
+            search->lost_once_share = share;
+            return true;
+        }
+        search->shown_by      = seen->frames_sent;
+        search->forward_share = fmax(search->lost_once_share, share);
+    }
+    return false;
+}
+
+/* Send a burst until it loses frames or the test master's pauses take next to nothing of
+ * what it proves. A pause only helps the device, so a burst that lost frames is too long. A
+ * burst that would set f is sent twice; if the second comes back whole, the first loss was
+ * not the device's limit. */
+static int judge_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames,
+                       burst_search_t *search, bool *whole, burst_found_t *found,
+                       burst_result_t *result)
+{
+    *whole            = true;
+    uint32_t tries    = 0;
+    bool     repeated = false;
+    while (tries < BURST_TRIES && !ctx->cancel_requested) {
+        burst_outcome_t seen;
+        const int       ret = run_burst(ctx, frame_size, frames, burst_cost(search), &seen);
         if (ret < 0) {
             return ret;
         }
-        result->bursts_resent += i > 0;
+        result->bursts_resent += tries > 0;
         result->frames_sent += seen.frames_sent;
         result->frames_recv += seen.frames_returned;
         result->host_drops += seen.host_drops;
-        /* A test master that is always too slow sends a short burst inside the gap that
-         * run_burst lets through. */
-        unbroken = !seen.spaced_out &&
-                   (!search->gaps || seen.line_share_pct >= 100.0 * (1.0 - BURST_SEARCH_SHARE));
-        const bool lossy = seen.frames_returned < seen.frames_sent;
-        lost             = unbroken ? lossy : lost || lossy;
+        if (seen.frames_returned < seen.frames_sent) {
+            if (learn_from_loss(search, &seen) && !repeated) {
+                repeated = true;
+                continue;
+            }
+            *whole = false;
+            return 0;
+        }
+        tries++;
+        const burst_found_t now = {
+            .whole = frames, .proven = seen.proven, .forgiving = seen.forgiving};
+        found->proven    = now.proven > found->proven ? now.proven : found->proven;
+        found->forgiving = now.forgiving > found->forgiving ? now.forgiving : found->forgiving;
+        if (!falls_short(&now) || clocks_hide_it(&now)) {
+            return 0;
+        }
+        if (!search->paused) {
+            search->paused         = true;
+            result->line_share_pct = seen.line_share_pct;
+        }
     }
-    if (!unbroken && !search->gaps) {
-        search->gaps           = true;
-        result->line_share_pct = seen.line_share_pct;
-    }
-    *verdict = lost ? BURST_TOO_LONG : unbroken ? BURST_WHOLE : BURST_UNDECIDED;
     return 0;
 }
 
-/* The longest burst that went out unbroken and came back whole. *bounded: a longer one
- * may too, but this computer could not send it without a gap. */
-static int longest_whole_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, burst_search_t *search,
-                               uint64_t *whole, bool *bounded, burst_result_t *result)
+/* The longest burst that came back whole, and how much of one came back whole without the
+ * help of this computer's pauses. */
+static int longest_whole_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t longest,
+                               burst_search_t *search, burst_found_t *found, burst_result_t *result)
 {
-    uint64_t low       = 0;
-    uint64_t high      = search->longest + 1;
-    uint64_t next      = search->longest;
-    bool     undecided = false;
+    uint64_t low  = 0;
+    uint64_t high = longest + 1;
+    uint64_t next = longest;
+    memset(found, 0, sizeof(*found));
     while (high - low > 1 && (double)(high - low) > (double)low * BURST_SEARCH_SHARE) {
-        burst_verdict_t verdict;
-        int             ret = judge_burst(ctx, frame_size, next, search, &verdict, result);
+        bool      came_back;
+        const int ret = judge_burst(ctx, frame_size, next, search, &came_back, found, result);
         if (ret < 0 || ctx->cancel_requested) {
             return ret;
         }
-        if (verdict == BURST_WHOLE) {
+        if (came_back) {
             low = next;
         } else {
-            high      = next;
-            undecided = verdict == BURST_UNDECIDED;
+            high = next;
         }
         next = low + (high - low) / 2;
     }
-    if (undecided && high < search->longest) {
-        search->longest = high;
-    }
-    *whole   = low;
-    *bounded = undecided;
+    found->whole = low;
     return 0;
 }
 
@@ -187,30 +287,47 @@ int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t 
     result->frame_size    = frame_size;
     result->longest_tried = calc_max_pps(ctx->line_rate, frame_size) * BURST_LONGEST_SEC;
 
-    burst_search_t search = {.longest = result->longest_tried};
+    burst_search_t search = {.forward_share = BURST_FORWARD_SHARE};
     uint64_t       total  = 0;
+    bool           hidden = false; /* By the clocks in one trial, by pauses in another */
+    bool           paused = false;
     for (uint32_t i = 0; i < trials && !ctx->cancel_requested; i++) {
-        uint64_t whole   = 0;
-        bool     bounded = false;
-        int      ret     = longest_whole_burst(ctx, frame_size, &search, &whole, &bounded, result);
+        burst_found_t found;
+        const int     ret =
+            longest_whole_burst(ctx, frame_size, result->longest_tried, &search, &found, result);
         if (ret < 0) {
             return ret;
         }
         if (ctx->cancel_requested) {
             return 0;
         }
-        result->lower_bound = result->lower_bound || bounded;
-        if (bounded && whole == 0) {
+        const bool bounded     = falls_short(&found);
+        const bool by_clocks   = bounded && clocks_hide_it(&found);
+        hidden                 = hidden || by_clocks;
+        paused                 = paused || (bounded && !by_clocks);
+        result->lower_bound    = hidden || paused;
+        result->near_line_rate = hidden && !paused;
+        const double least =
+            found.whole == result->longest_tried ? BURST_LEAST_SHARE : BURST_LIMITED_SHARE;
+        if ((double)found.proven < (double)found.whole * least) {
             result->generator_limited = result->trials == 0;
-            return 0;
+            result->trials_without    = trials - result->trials;
+            break;
         }
+        /* The longest burst is no limit of the device, and is shown as what was tried. */
+        const uint64_t shown =
+            found.whole == result->longest_tried && !bounded ? found.whole : found.proven;
         result->trials++;
-        total += whole;
-        result->min_burst  = i == 0 || whole < result->min_burst ? whole : result->min_burst;
-        result->max_burst  = whole > result->max_burst ? whole : result->max_burst;
+        total += shown;
+        result->min_burst  = i == 0 || shown < result->min_burst ? shown : result->min_burst;
+        result->max_burst  = shown > result->max_burst ? shown : result->max_burst;
         result->mean_burst = (double)total / result->trials;
         rfc2544_log(LOG_INFO, "Back-to-back %u of %u: %s%" PRIu64 " frames came back whole", i + 1,
-                    trials, result->lower_bound ? "at least " : "", whole);
+                    trials, result->lower_bound ? "at least " : "", shown);
+    }
+    /* A buffer that takes max_burst frames is not full after a few of them. */
+    if ((double)search.first_lost < (double)result->max_burst * BURST_EARLY_SHARE) {
+        result->early_loss = search.first_lost;
     }
     return 0;
 }

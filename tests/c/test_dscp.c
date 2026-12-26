@@ -116,7 +116,7 @@ static void every_stream(rfc2544_ctx_t *ctx)
     ret = run_probe_trial(ctx, 512, 20, 1, Y1731_SIGNATURE, 0, &trial);
     expect(ctx, "run_probe_trial", ret, trial.packets_recv);
     burst_outcome_t burst;
-    ret = run_burst(ctx, 512, 50, &burst);
+    ret = run_burst(ctx, 512, 50, (burst_cost_t){.of_pause = 1}, &burst);
     expect(ctx, "run_burst", ret, burst.frames_returned);
 
     y1564_service_t service = {.service_id = 1, .frame_size = 512, .enabled = true};

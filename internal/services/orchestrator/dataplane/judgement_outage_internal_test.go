@@ -52,7 +52,25 @@ func TestOutageTestsReportAFigureOrWhyNot(t *testing.T) {
 			"burst, longer ones had a gap",
 			burst(func(r *BackToBackResultCLI) { r.LowerBound, r.MeanBurstFrames, r.BurstsResent = true, 935.7, 43 }),
 			modtypes.VerdictInconclusive,
-			"at least 935 frames; this computer could not send a longer burst without a gap",
+			"at least 935 frames; this computer paused during longer bursts",
+		},
+		{
+			"burst, limit hidden by the clocks",
+			burst(func(r *BackToBackResultCLI) { r.LowerBound, r.NearLineRate, r.MeanBurstFrames = true, true, 941.7 }),
+			modtypes.VerdictInconclusive,
+			"at least 941 frames. The device forwards so close to line rate",
+		},
+		{
+			"burst, nothing left by the clocks",
+			burst(func(r *BackToBackResultCLI) { r.GeneratorLimited, r.LowerBound, r.NearLineRate = true, true, true }),
+			modtypes.VerdictInconclusive,
+			"hides the longest burst it returns whole",
+		},
+		{
+			"burst, a loss no full buffer explains",
+			burst(func(r *BackToBackResultCLI) { r.EarlyLossFrame, r.MaxBurstFrames, r.LowerBound = 3, 124, true }),
+			modtypes.VerdictInconclusive,
+			"a burst of 124 frames came back whole, and another one lost its frame number 3",
 		},
 		{
 			"burst, some sent again", burst(func(r *BackToBackResultCLI) { r.BurstsResent = 3 }),

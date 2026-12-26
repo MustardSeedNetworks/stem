@@ -17,16 +17,16 @@ typedef struct {
     uint64_t    sent;
     uint64_t    lost_from, lost_to; /* Frames lost: [from, to) */
     uint32_t    swap;               /* Each frame comes back this far out of order; 0 for none */
-    uint64_t    want_lost, want_longest_us, want_last_lost_us, want_unreturned;
+    uint64_t    want_lost, want_longest_us, want_last_lost_us, want_unreturned, want_first_lost;
 } outage_case_t;
 
 static const outage_case_t cases[] = {
-    {"nothing lost", 10000, 0, 0, 0, 0, 0, 0, 0},
-    {"one frame", 10000, 500, 501, 0, 1, 2, 500, 0},
-    {"5000 in a row", 10000, 2000, 7000, 0, 5000, 5001, 6999, 0},
-    {"reordered, none lost", 10000, 0, 0, 100, 0, 0, 0, 0},
-    {"reordered around an outage", 10000, 2000, 7000, 100, 5000, 5001, 6999, 0},
-    {"never resumed", 10000, 4000, 10000, 0, 6000, 0, 0, 6000},
+    {"nothing lost", 10000, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"one frame", 10000, 500, 501, 0, 1, 2, 500, 0, 500},
+    {"5000 in a row", 10000, 2000, 7000, 0, 5000, 5001, 6999, 0, 2000},
+    {"reordered, none lost", 10000, 0, 0, 100, 0, 0, 0, 0, 0},
+    {"reordered around an outage", 10000, 2000, 7000, 100, 5000, 5001, 6999, 0, 2000},
+    {"never resumed", 10000, 4000, 10000, 0, 6000, 0, 0, 6000, 4000},
 };
 
 static int failures;
@@ -67,6 +67,9 @@ static void run(const outage_case_t *c)
     expect(c->name, "frames lost", o.frames_lost, c->want_lost);
     expect(c->name, "longest outage (us)", o.longest_ns / US, c->want_longest_us);
     expect(c->name, "unreturned", o.unreturned, c->want_unreturned);
+    if (c->want_lost > 0) {
+        expect(c->name, "first lost", o.first_lost, c->want_first_lost);
+    }
     if (c->want_last_lost_us > 0) {
         /* Frame n goes out at n + 1 us, so that no send time is 0. */
         expect(c->name, "last lost frame sent (us)", o.last_lost_tx_ns / US,

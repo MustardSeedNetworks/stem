@@ -1,5 +1,5 @@
 # Informe de prueba de red
-[inconclusive] SIN VEREDICTO | Tramas back-to-back RFC 2544: La ráfaga más larga del dispositivo es de al menos 934 tramas; este equipo no pudo enviar una ráfaga más larga sin interrupciones. Puede que esté demasiado ocupado: cierre otros programas o use un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | Tramas back-to-back RFC 2544: La ráfaga más larga del dispositivo es de al menos 934 tramas; este equipo hizo pausas durante ráfagas más largas y una pausa ayuda al dispositivo, así que esas ráfagas no demuestran un valor mayor. Puede que este equipo esté demasiado ocupado: cierre otros programas o use un equipo más rápido y repita la prueba.
 
 ## Resumen
 
@@ -29,9 +29,9 @@ ID de la ejecución: run-1
 No se comprobó la velocidad del enlace en el extremo remoto.
 
 ## Tramas back-to-back RFC 2544
-[inconclusive] SIN VEREDICTO | La ráfaga más larga del dispositivo es de al menos 934 tramas; este equipo no pudo enviar una ráfaga más larga sin interrupciones. Puede que esté demasiado ocupado: cierre otros programas o use un equipo más rápido y repita la prueba.
+[inconclusive] SIN VEREDICTO | La ráfaga más larga del dispositivo es de al menos 934 tramas; este equipo hizo pausas durante ráfagas más largas y una pausa ayuda al dispositivo, así que esas ráfagas no demuestran un valor mayor. Puede que este equipo esté demasiado ocupado: cierre otros programas o use un equipo más rápido y repita la prueba.
 Método: Ráfagas a la tasa de línea con las separaciones mínimas, de hasta dos segundos de tasa de línea, con un descanso después de cada una para que el dispositivo pueda vaciar sus búferes.
-Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Una ráfaga en la que el equipo se detuvo se envía de nuevo, hasta tres veces. Si se detuvo en todos los intentos, una que perdió tramas cuenta como demasiado larga y una que volvió completa no demuestra nada: la prueba sigue con una ráfaga más corta y el resultado es un límite inferior. Queda sin veredicto y sin cifra cuando ni siquiera una ráfaga corta salió sin pausas.
+Aprobado o fallido: Ninguno. RFC 2544 no fija ningún límite. Si las pausas restan más del 2 % a una ráfaga, esta se envía de nuevo, hasta tres veces. Si aun así restan más, el resultado es un límite inferior. Si en un ensayo posterior las pausas o la diferencia entre los relojes no dejan casi nada de la ráfaga, la prueba termina ahí y el informe dice cuántos ensayos cuentan. Con un dispositivo que reenvía a más del 99 % de la tasa de línea, aproximadamente, el resultado es solo un límite inferior, porque la diferencia entre los dos relojes oculta el límite real. Con una tarjeta de red que no informa de lo que ha enviado, esto ocurre ya a partir del 98 %, aproximadamente. En estos casos, la ráfaga no se envía de nuevo. Queda sin veredicto y sin cifra cuando las pausas o la diferencia entre los relojes no dejan casi nada de la ráfaga. Si una ráfaga perdió una trama antes de llegar a la mitad de la longitud de otra que volvió completa, el resultado dice que la cifra no es el tamaño de los búferes.
 Norma: RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor predeterminado es 3.
 Ensayos: 3
 Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
@@ -41,7 +41,7 @@ Tamaño de trama | Ráfaga media, tramas | Más corta | Más larga | Ensayos | T
 1518 bytes | ≥ 934 | ≥ 934 | ≥ 935 | 3 | 1.406.210 | 1.402.330
 
 ## Lo que estas pruebas no demuestran
-Tramas back-to-back RFC 2544: No es el tamaño de los búferes del dispositivo, que también depende de la rapidez con que reenvía. No se detecta una pausa de este equipo de hasta el 1 % de la ráfaga. Con un dispositivo que reenvía casi a la tasa de línea, la ráfaga más larga puede resultar entonces demasiado alta, también cuando el resultado dice «al menos».
+Tramas back-to-back RFC 2544: No es el tamaño de los búferes del dispositivo, que también depende de la rapidez con que reenvía. Si este equipo hizo pausas, la cifra puede resultar demasiado alta con un dispositivo cuya tasa de reenvío cambia durante una ráfaga o está entre el 99,9 % y el 100 % de la tasa de línea, o si se perdieron tramas fuera de los búferes del dispositivo. Si las dos primeras ráfagas que cuentan para f perdieron tramas de esa forma, el resultado del primer ensayo puede ser demasiado alto: un 12 % en una simulación con una pausa de 0,5 ms cada 50 ms. No se detecta una pausa de la propia tarjeta de red. Una ráfaga puede salir hasta un 0,04 % más lenta que la línea, medida con el reloj de la línea: un 0,02 % por los relojes y otro 0,02 % porque Stem envía con ese margen por debajo de la tasa de línea si la tarjeta de red no informa de lo que ha enviado. Por eso, cuando una ráfaga de 2 s volvió completa, el límite del dispositivo puede ser menor que esa ráfaga, hasta en un 0,04 % ÷ (1 − f). Una ráfaga que volvió completa no permite medir f. Esa diferencia es de hasta el 4 % si el dispositivo reenvía al 99 % de la tasa de línea, y de hasta el 40 % si reenvía al 99,9 %.
 
 UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 
@@ -50,7 +50,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 7d464f15ee6630afeebbdab9f0592e70fffba3e0c9f6c5c120aa18160c1a06cc
+Registro de la ejecución (SHA-256): 156c4c1d07850ba37fbad6bb25cb19e846a0ea23d91a107a8588a950f9357e1b
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

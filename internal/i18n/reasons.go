@@ -42,6 +42,8 @@ const (
 	BelowCIR           ReasonCode = "below_cir"
 	BurstTooSlow       ReasonCode = "burst_too_slow"
 	BurstLowerBound    ReasonCode = "burst_lower_bound"
+	BurstNearLineRate  ReasonCode = "burst_near_line_rate"
+	BurstEarlyLoss     ReasonCode = "burst_early_loss"
 	BurstsResent       ReasonCode = "bursts_resent"
 	NotRecovered       ReasonCode = "not_recovered"
 	RecoveredWithin    ReasonCode = "recovered_within"
@@ -58,27 +60,28 @@ type PlainReason string
 
 // The reasons without values.
 const (
-	NoCriteria       PlainReason = "no_criteria"
-	ServiceMissed    PlainReason = "criteria_not_met"
-	LimitNotJudged   PlainReason = "not_judged"
-	NoVerdict        PlainReason = "no_verdict"
-	NoTrials         PlainReason = "nothing_sent"
-	StepNotSent      PlainReason = "step_not_sent"
-	NothingReturned  PlainReason = "no_return"
-	BroadcastUnheard PlainReason = "no_broadcast"
-	NoPassingRate    PlainReason = "no_passing_rate"
-	LossTooHigh      PlainReason = "loss_too_high"
-	HostLostAll      PlainReason = "host_lost_all"
-	HostBehind       PlainReason = "host_behind"
-	HostTooSlow      PlainReason = "host_too_slow"
-	RecoveryPaused   PlainReason = "recovery_paused"
-	NoOverload       PlainReason = "no_overload"
-	NoReset          PlainReason = "no_reset"
-	NotResumed       PlainReason = "not_resumed"
-	NoTagCompared    PlainReason = "no_tag_compared"
-	NoDSCPCompared   PlainReason = "no_dscp_compared"
-	TCPNoData        PlainReason = "tcp_no_data"
-	TCPNoLimits      PlainReason = "tcp_no_limits"
+	NoCriteria        PlainReason = "no_criteria"
+	BurstLostInClocks PlainReason = "burst_lost_in_clocks"
+	ServiceMissed     PlainReason = "criteria_not_met"
+	LimitNotJudged    PlainReason = "not_judged"
+	NoVerdict         PlainReason = "no_verdict"
+	NoTrials          PlainReason = "nothing_sent"
+	StepNotSent       PlainReason = "step_not_sent"
+	NothingReturned   PlainReason = "no_return"
+	BroadcastUnheard  PlainReason = "no_broadcast"
+	NoPassingRate     PlainReason = "no_passing_rate"
+	LossTooHigh       PlainReason = "loss_too_high"
+	HostLostAll       PlainReason = "host_lost_all"
+	HostBehind        PlainReason = "host_behind"
+	HostTooSlow       PlainReason = "host_too_slow"
+	RecoveryPaused    PlainReason = "recovery_paused"
+	NoOverload        PlainReason = "no_overload"
+	NoReset           PlainReason = "no_reset"
+	NotResumed        PlainReason = "not_resumed"
+	NoTagCompared     PlainReason = "no_tag_compared"
+	NoDSCPCompared    PlainReason = "no_dscp_compared"
+	TCPNoData         PlainReason = "tcp_no_data"
+	TCPNoLimits       PlainReason = "tcp_no_limits"
 )
 
 // Why a run or a campaign was ended.
@@ -187,10 +190,22 @@ func BurstAt(share float64) Why {
 	return because(BurstTooSlow, map[string]any{"share": share})
 }
 
-// BurstAtLeast is a device whose longest burst is frames or more: this computer could not
-// send a longer one without a gap. A mean between two whole frames is not rounded up.
+// BurstAtLeast is a device whose longest burst is frames or more: this computer paused in
+// the longer ones. A mean between two whole frames is not rounded up.
 func BurstAtLeast(frames float64) Why {
 	return because(BurstLowerBound, map[string]any{"frames": uint64(frames)})
+}
+
+// BurstHiddenByClocks is a device whose longest burst is frames or more: it forwards so close
+// to line rate that the difference between two clocks hides its limit.
+func BurstHiddenByClocks(frames float64) Why {
+	return because(BurstNearLineRate, map[string]any{"frames": uint64(frames)})
+}
+
+// BurstLostEarly is a burst that lost frame number lost, from 1, though one of whole frames
+// came back: the buffers were not full yet, so the figure is not their size.
+func BurstLostEarly(lost, whole uint64) Why {
+	return because(BurstEarlyLoss, map[string]any{"lost": lost, "frames": whole})
 }
 
 // BurstsAgain is a measured burst, for which some were sent again.

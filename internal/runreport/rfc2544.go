@@ -174,8 +174,12 @@ func showBackToBack(p *page, rows []row) error {
 				p.section.figure = p.say("figure.burst", "value", mean)
 			}
 		}
+		counted := p.count(uint64(m.Trials))
+		if m.TrialsWithout > 0 {
+			counted = p.say("countOf", "count", counted, "of", p.count(uint64(m.Trials)+uint64(m.TrialsWithout)))
+		}
 		table = append(table, report.Row{Cells: []string{
-			p.frame(r, m.FrameSize), mean, shortest, longest, p.count(uint64(m.Trials)),
+			p.frame(r, m.FrameSize), mean, shortest, longest, counted,
 			p.count(m.FramesSent), p.count(m.FramesReceived),
 		}})
 	}

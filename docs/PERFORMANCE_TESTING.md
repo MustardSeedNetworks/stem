@@ -99,10 +99,14 @@ one unbroken stream and reports a figure:
   gaps and searches for the longest that comes back whole, up to two seconds of
   line rate. It reports the mean over the trials. RFC 2544 recommends 50 trials;
   the default is 3.
-  A burst this computer paused in is sent again, up to three more times, and the
-  result counts them (`burstsResent`). If every try had a pause, the test goes on with
-  shorter bursts, and the result is a lower bound (`lowerBound`): the device's longest
-  burst is that long or longer.
+  A pause of this computer lets the device empty its buffers, so the frames it can have
+  let through do not count. A burst that loses more than 2 % that way is sent again, up
+  to three more times, and the result counts them (`burstsResent`). If it still does, the
+  result is a lower bound (`lowerBound`): the device's longest burst is that long or
+  longer. A device above about 99 % of line rate gets a lower bound only
+  (`nearLineRate`): the difference between this computer's clock and the network card's
+  hides its limit. If a burst lost a frame long before that length (`earlyLossFrame`), something
+  other than a full buffer lost it, and the figure is not the size of the buffers.
 - **System recovery (section 26.5)** finds the throughput, sends 110 % of it (or
   line rate, if that is lower) for 60 seconds, halves that rate without a pause,
   and times the last frame lost after the change. A device that forwards line

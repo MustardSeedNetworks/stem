@@ -1829,10 +1829,6 @@ int run_trial_custom(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
 /* A device that forwards for this long after an outage has come back. */
 #define RESUMED_FOR_NS (2ULL * NS_PER_SEC)
 
-/* A burst may take this much longer than the line needs before it counts as
- * spaced out: the clock and the first system call cost that on any host. */
-#define BURST_TIMING_SLACK_NS 200000.0
-
 /* The master's own kernel drops since the last call; 0 where it cannot say. */
 static uint64_t kernel_drops(rfc2544_ctx_t *ctx, worker_ctx_t *wctx)
 {
@@ -2019,9 +2015,53 @@ static void rest_until(const rfc2544_ctx_t *ctx, uint64_t deadline_ns)
     }
 }
 
+/*
+ * The longest part of a burst, less what this computer's pauses in it may have been worth to
+ * the device. The line was busy for a time per frame and idle for the rest. A frame left at
+ * the earliest when its send call began and at the latest when it ended, so the idle time
+ * is never put too low.
+ */
+typedef struct {
+    double frame_ns;
+    double of_pause; /* As in burst_cost_t */
+    double of_clocks;
+    double frames;
+    double earliest_free_ns; /* When the line has carried all of them */
+    double latest_free_ns;
+    double least_before;     /* What was left before the best part to begin */
+    double frames_before;
+    double longest;
+} proven_part_t;
+
+/* What is left of the frames so far if the line has carried them at free_ns. */
+static double frames_left(const proven_part_t *p, double free_ns)
+{
+    const double took = free_ns / p->frame_ns;
+    return p->frames - p->of_pause * (took - p->frames) + p->of_clocks * took;
+}
+
+static void proven_part_sent(proven_part_t *p, uint64_t count, double began_ns, double ended_ns)
+{
+    p->earliest_free_ns = fmax(p->earliest_free_ns, began_ns);
+    p->latest_free_ns   = fmax(p->latest_free_ns, ended_ns);
+
+    const double before = frames_left(p, p->earliest_free_ns);
+    if (p->frames <= 0 || before < p->least_before) {
+        p->least_before  = before;
+        p->frames_before = p->frames;
+    }
+
+    p->frames += (double)count;
+    p->earliest_free_ns += (double)count * p->frame_ns;
+    p->latest_free_ns += (double)count * p->frame_ns;
+    p->longest = fmax(p->longest, fmin(p->frames - p->frames_before,
+                                       frames_left(p, p->latest_free_ns) - p->least_before));
+}
+
 /* One burst of `frames` frames, as close together as the line allows, and what
  * came back of it. */
-int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_outcome_t *out)
+int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_cost_t cost,
+              burst_outcome_t *out)
 {
     memset(out, 0, sizeof(*out));
     outage_t outage;
@@ -2032,6 +2072,16 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
         return ret;
     }
 
+    /* Exact, since a millionth of each frame's time adds up over a long burst. */
+    proven_part_t part = {
+        .frame_ns = (double)(s.packet_size + WIRE_OVERHEAD) * 8.0 * (double)NS_PER_SEC /
+                    (double)ctx->line_rate,
+        .of_pause  = cost.of_pause,
+        .of_clocks = cost.of_clocks,
+    };
+    proven_part_t forgiving = part;
+    forgiving.of_clocks     = cost.forgiven;
+
     uint64_t last_sent_ns = get_timestamp_ns();
     while (out->frames_sent < frames && !ctx->cancel_requested) {
         const uint64_t left = frames - out->frames_sent;
@@ -2041,7 +2091,11 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
                                                    due < left ? due : (uint32_t)left, tx_ns);
         out->frames_sent += sent;
         if (sent > 0) {
-            last_sent_ns = tx_ns;
+            last_sent_ns          = tx_ns;
+            const double began_ns = (double)(tx_ns - s.started_ns);
+            const double done_ns  = (double)(get_timestamp_ns() - s.started_ns);
+            proven_part_sent(&part, sent, began_ns, done_ns);
+            proven_part_sent(&forgiving, sent, began_ns, done_ns);
         } else if (cannot_send(ctx, last_sent_ns)) {
             /* A missing port ends the test, however long the burst had paused until then. */
             numbered_stream_close(&s);
@@ -2058,20 +2112,18 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
            get_timestamp_ns() < ended_ns + STRAGGLER_WAIT_NS) {
         out->frames_returned += numbered_stream_receive(ctx, &s, &outage);
     }
+    outage_finish(&outage, out->frames_sent);
+    out->first_lost          = outage.first_lost;
     out->host_drops          = kernel_drops(ctx, &ctx->workers[0]);
     const uint64_t rested_ns = ended_ns + BURST_REST_NS;
     rest_until(ctx, rested_ns > s.started_ns + BURST_TRIAL_NS ? rested_ns
                                                               : s.started_ns + BURST_TRIAL_NS);
 
-    /* Frames that took longer than the line needs were not back to back. */
     const double took_ns = (double)(ended_ns - s.started_ns);
-    const double line_ns =
-        (double)frames * (double)NS_PER_SEC / (double)calc_max_pps(ctx->line_rate, frame_size);
-    out->line_share_pct = took_ns > line_ns ? 100.0 * line_ns / took_ns : 100.0;
-    out->spaced_out =
-        took_ns > line_ns / (1.0 - RFC2544_GENERATOR_TOLERANCE) + BURST_TIMING_SLACK_NS ||
-        /* The device empties its buffers in a pause, and takes that much more of a burst. */
-        (double)pacing_frames_given_up(s.pacer) > (double)frames * BURST_SEARCH_SHARE;
+    const double line_ns = (double)frames * part.frame_ns;
+    out->line_share_pct  = took_ns > line_ns ? 100.0 * line_ns / took_ns : 100.0;
+    out->proven          = (uint64_t)part.longest;
+    out->forgiving       = (uint64_t)forgiving.longest;
     numbered_stream_close(&s);
     return 0;
 }
