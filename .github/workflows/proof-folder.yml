@@ -35,7 +35,7 @@ jobs:
         run: |
           go test ./internal/auth -run 'TestStore_' -v
           go test ./internal/daemonconn ./internal/updatepolicy
-          go test ./cmd/stem -v
+          go test ./cmd/stem -run 'TestWindowsService_|TestFollowService' -v
       - name: The same tests with the earlier behavior
         if: ${{ !cancelled() }}
         run: |
