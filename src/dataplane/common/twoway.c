@@ -1,0 +1,351 @@
+/*
+ * twoway.c - one end of a test that loads both directions at once (stem_twoway.h)
+ */
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "stem_broadcast.h"
+#include "stem_twoway.h"
+
+#define NS_PER_SEC 1000000000ULL
+#define NS_PER_MS  1000000ULL
+
+/* How long an end listens after its last frame, for those still on their way */
+#define TWOWAY_LATE_NS (2 * NS_PER_SEC)
+
+#define RX_BATCH 64
+
+/* Where an untagged IPv4 frame without options has its addresses, ports and payload */
+#define IP_SOURCE_OFFSET      26
+#define IP_DESTINATION_OFFSET 30
+#define UDP_SOURCE_OFFSET     34
+#define UDP_DEST_OFFSET       36
+#define PAYLOAD_OFFSET        42
+
+typedef struct custom_payload custom_payload_t; /* packet.c */
+typedef struct pacing_ctx     pacing_ctx_t;     /* pacing.c */
+
+custom_payload_t *custom_create_packet_template(uint8_t *buffer, uint32_t frame_size,
+                                                const uint8_t *src_mac, const uint8_t *dst_mac,
+                                                uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
+                                                uint16_t dst_port, uint32_t stream_id,
+                                                const char *signature, uint8_t dscp,
+                                                vlan_tag_t tag);
+void     custom_stamp_packet(custom_payload_t *payload, uint32_t seq_num, uint64_t timestamp_ns);
+bool     custom_is_valid_response(const uint8_t *data, uint32_t len, const char *signature);
+uint32_t custom_get_seq_num(const uint8_t *data, uint32_t len, const char *signature);
+uint64_t custom_get_tx_timestamp(const uint8_t *data, uint32_t len, const char *signature);
+
+pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
+bool          pacing_due(const pacing_ctx_t *ctx);
+double        pacing_rate_pct(const pacing_ctx_t *ctx);
+uint64_t      pacing_frames_given_up(const pacing_ctx_t *ctx);
+uint64_t      pacing_host_frames(const pacing_ctx_t *ctx);
+void          pacing_reset(pacing_ctx_t *ctx);
+void          pacing_destroy(pacing_ctx_t *ctx);
+
+/* The part of its trial in which a frame was sent */
+typedef enum {
+    PHASE_WARMUP,
+    PHASE_MEASURED,
+    PHASE_AFTER,
+    PHASE_DONE /* Of this end only; no frame carries it */
+} phase_t;
+
+/* What the mark of a frame vouches for */
+typedef struct {
+    uint32_t seq;
+    uint32_t trial;
+    phase_t  phase;
+} frame_id_t;
+
+typedef struct {
+    uint32_t      packet_size;
+    uint8_t      *frame;
+    uint8_t      *slots;
+    size_t        payload_offset;
+    pacing_ctx_t *pacer;
+    packet_t      pkts[TX_BURST_MAX];
+} twoway_tx_t;
+
+static uint64_t now_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * NS_PER_SEC + (uint64_t)ts.tv_nsec;
+}
+
+static stem_word_t mark_of(const rfc2544_ctx_t *ctx, twoway_direction_t direction,
+                           const uint8_t *payload)
+{
+    const stem_broadcast_tags_t tags =
+        stem_broadcast_tags(&ctx->broadcast_key, payload + BROADCAST_STAMP_OFFSET);
+    return direction == TWOWAY_UP ? tags.frame : tags.answer;
+}
+
+/* The trial and the phase take the place of the time that other tests send: no delay is
+ * measured between two clocks. */
+static void put_id(const rfc2544_ctx_t *ctx, twoway_direction_t direction, const frame_id_t *id,
+                   uint8_t *payload)
+{
+    custom_stamp_packet((custom_payload_t *)payload, id->seq,
+                        (uint64_t)id->trial << 8 | (uint64_t)id->phase);
+    stem_put_tag(payload + BROADCAST_TAG_OFFSET, mark_of(ctx, direction, payload));
+}
+
+static uint16_t port_at(const uint8_t *bytes)
+{
+    return (uint16_t)(bytes[0] << 8 | bytes[1]);
+}
+
+/* Whether a frame came from the peer's address to this end's, for this test. */
+static bool from_peer(const rfc2544_ctx_t *ctx, const uint8_t *frame, uint32_t len)
+{
+    return custom_is_valid_response(frame, len, TWOWAY_SIGNATURE) &&
+           memcmp(frame + IP_SOURCE_OFFSET, &ctx->way.remote_ip, sizeof(uint32_t)) == 0 &&
+           memcmp(frame + IP_DESTINATION_OFFSET, &ctx->way.local_ip, sizeof(uint32_t)) == 0 &&
+           port_at(frame + UDP_DEST_OFFSET) == ctx->source_port;
+}
+
+/* Whether the holder of the session's key sent this frame in this direction. */
+static bool read_id(const rfc2544_ctx_t *ctx, twoway_direction_t direction, const uint8_t *frame,
+                    uint32_t len, frame_id_t *id)
+{
+    const uint8_t *payload = frame + PAYLOAD_OFFSET;
+    if (!stem_has_tag(payload + BROADCAST_TAG_OFFSET, mark_of(ctx, direction, payload))) {
+        return false;
+    }
+    const uint64_t rest = custom_get_tx_timestamp(frame, len, TWOWAY_SIGNATURE);
+    *id                 = (frame_id_t){
+                        .seq   = custom_get_seq_num(frame, len, TWOWAY_SIGNATURE),
+                        .trial = (uint32_t)(rest >> 8),
+                        .phase = (phase_t)(rest & 0xff),
+    };
+    return true;
+}
+
+static void learn_way(rfc2544_ctx_t *ctx, const uint8_t *frame, vlan_tag_t tag)
+{
+    enum {
+        SOURCE_MAC = 6
+    };
+    memcpy(ctx->way.remote_mac, frame + SOURCE_MAC, sizeof(ctx->way.remote_mac));
+    ctx->way.vlan_tag = tag;
+    ctx->remote_port  = port_at(frame + UDP_SOURCE_OFFSET);
+}
+
+/* 1 if the way was learned from this frame, 0 if it is not the master's, or an error. */
+static int learn_from(rfc2544_ctx_t *ctx, uint32_t number, const packet_t *pkt)
+{
+    uint32_t       len;
+    vlan_tags_t    tags;
+    frame_id_t     id;
+    const uint8_t *frame = without_tags(pkt, &len, &tags);
+    if (!from_peer(ctx, frame, len) || !read_id(ctx, TWOWAY_UP, frame, len, &id) ||
+        id.trial != number) {
+        return 0;
+    }
+    if (tags.inner != 0) {
+        return -EPROTONOSUPPORT; /* This end's frames carry one tag at most */
+    }
+    learn_way(ctx, frame, tags.outer);
+    return 1;
+}
+
+int twoway_await_master(rfc2544_ctx_t *ctx, uint32_t number, uint32_t timeout_ms)
+{
+    if (!ctx) {
+        return -EINVAL;
+    }
+    /* The reflector's own XDP program stays on the port. */
+    ctx->config.force_packet = true;
+    int ret                  = rfc2544_prepare_platform(ctx);
+    if (ret < 0) {
+        return ret;
+    }
+    worker_ctx_t  *wctx     = &ctx->workers[0];
+    const uint64_t deadline = now_ns() + timeout_ms * NS_PER_MS;
+    while (now_ns() < deadline) {
+        if (ctx->cancel_requested) {
+            return -ECANCELED;
+        }
+        packet_t  pkts[RX_BATCH];
+        const int count = receive_frames(ctx, wctx, pkts, RX_BATCH);
+        int       found = 0;
+        for (int i = 0; i < count && found == 0; i++) {
+            found = learn_from(ctx, number, &pkts[i]);
+        }
+        release_frames(ctx, wctx, pkts, count);
+        if (found != 0) {
+            return found > 0 ? 0 : found;
+        }
+    }
+    return -ETIMEDOUT;
+}
+
+static void tx_close(twoway_tx_t *tx)
+{
+    pacing_destroy(tx->pacer);
+    free(tx->slots);
+    free(tx->frame);
+}
+
+static int tx_open(const rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_tx_t *tx)
+{
+    memset(tx, 0, sizeof(*tx));
+    tx->packet_size = trial->frame_size - RFC2544_FCS_SIZE;
+    tx->frame       = malloc(tx->packet_size);
+    tx->slots       = malloc((size_t)TX_BURST_MAX * tx->packet_size);
+    tx->pacer       = pacing_create(ctx->line_rate, trial->frame_size, trial->rate_pct);
+    if (!tx->frame || !tx->slots || !tx->pacer) {
+        tx_close(tx);
+        return -ENOMEM;
+    }
+    const custom_payload_t *payload = custom_create_packet_template(
+        tx->frame, tx->packet_size, ctx->local_mac, ctx->way.remote_mac, ctx->way.local_ip,
+        ctx->way.remote_ip, ctx->source_port, ctx->remote_port, 0, TWOWAY_SIGNATURE, ctx->way.dscp,
+        ctx->way.vlan_tag);
+    if (!payload) {
+        tx_close(tx);
+        return -EINVAL;
+    }
+    tx->payload_offset = (size_t)((const uint8_t *)payload - tx->frame);
+    return 0;
+}
+
+/* Sends the frames that are due, numbered from id->seq; returns how many went out. */
+static uint32_t send_due(const rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_tx_t *tx,
+                         frame_id_t id)
+{
+    worker_ctx_t  *wctx = &ctx->workers[0];
+    uint64_t       tx_ns;
+    const uint32_t burst = claim_burst(ctx, wctx, tx->pacer, &tx_ns);
+    for (uint32_t i = 0; i < burst; i++, id.seq++) {
+        uint8_t *slot = tx->slots + (size_t)i * tx->packet_size;
+        memcpy(slot, tx->frame, tx->packet_size);
+        put_id(ctx, trial->sends, &id, slot + tx->payload_offset);
+        tx->pkts[i] =
+            (packet_t){.data = slot, .len = tx->packet_size, .timestamp = tx_ns, .seq_num = id.seq};
+    }
+    const int sent = send_burst(ctx, wctx, tx->pacer, tx->pkts, burst);
+    return sent > 0 ? (uint32_t)sent : 0;
+}
+
+/* Reads what has arrived; `phase` is the one this end is in. */
+static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t phase,
+                    frames_seen_t *seen, twoway_outcome_t *out)
+{
+    const twoway_direction_t other = trial->sends == TWOWAY_UP ? TWOWAY_DOWN : TWOWAY_UP;
+    worker_ctx_t            *wctx  = &ctx->workers[0];
+    packet_t                 pkts[RX_BATCH];
+    const int                count = receive_frames(ctx, wctx, pkts, RX_BATCH);
+    for (int i = 0; i < count; i++) {
+        uint32_t       len;
+        vlan_tags_t    tags;
+        const uint8_t *frame = without_tags(&pkts[i], &len, &tags);
+        if (!from_peer(ctx, frame, len)) {
+            continue;
+        }
+        frame_id_t id;
+        if (!read_id(ctx, other, frame, len, &id)) {
+            out->foreign++;
+            continue;
+        }
+        if (id.trial != trial->number) {
+            continue;
+        }
+        if (!out->heard) {
+            out->heard      = true;
+            out->overlapped = phase == PHASE_WARMUP;
+        }
+        if (id.phase != PHASE_MEASURED) {
+            continue;
+        }
+        if (!frames_seen_first(seen, id.seq)) {
+            out->duplicates++;
+            continue;
+        }
+        out->frames_received++;
+        note_marks(&ctx->way, frame, tags);
+    }
+    release_frames(ctx, wctx, pkts, count);
+}
+
+static void note_measured_part(const twoway_tx_t *tx, uint64_t took_ns, twoway_outcome_t *out)
+{
+    out->frames_not_sent  = pacing_frames_given_up(tx->pacer);
+    out->host_frames      = pacing_host_frames(tx->pacer);
+    out->offered_rate_pct = pacing_rate_pct(tx->pacer);
+    out->sent_sec         = (double)took_ns / (double)NS_PER_SEC;
+}
+
+static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_tx_t *tx,
+                             frames_seen_t *seen, twoway_outcome_t *out)
+{
+    const uint64_t lasts_ns[PHASE_DONE] = {
+        [PHASE_WARMUP]   = trial->warmup_sec * NS_PER_SEC,
+        [PHASE_MEASURED] = trial->measured_sec * NS_PER_SEC,
+        [PHASE_AFTER]    = trial->warmup_sec * NS_PER_SEC,
+    };
+    for (phase_t phase = PHASE_WARMUP; phase < PHASE_DONE; phase++) {
+        frame_id_t id = {.trial = trial->number, .phase = phase};
+        pacing_reset(tx->pacer);
+        const uint64_t began = now_ns();
+        uint64_t       now   = began;
+        uint64_t       sent  = 0;
+        while (now - began < lasts_ns[phase] && !ctx->cancel_requested) {
+            const uint32_t count = send_due(ctx, trial, tx, id);
+            id.seq += count;
+            sent += count;
+            do {
+                receive(ctx, trial, phase, seen, out);
+                now = now_ns();
+            } while (now - began < lasts_ns[phase] && !pacing_due(tx->pacer) &&
+                     !ctx->cancel_requested);
+        }
+        if (phase == PHASE_MEASURED) {
+            out->frames_sent = sent;
+            note_measured_part(tx, now - began, out);
+        }
+    }
+    const uint64_t deadline = now_ns() + TWOWAY_LATE_NS;
+    while (now_ns() < deadline && !ctx->cancel_requested) {
+        receive(ctx, trial, PHASE_DONE, seen, out);
+    }
+}
+
+int twoway_run_trial(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_outcome_t *out)
+{
+    if (!ctx || !trial || !out || trial->frame_size < EXTENDED_MIN_FRAME_SIZE ||
+        trial->warmup_sec == 0 || trial->measured_sec == 0 || ctx->line_rate == 0 ||
+        !(trial->rate_pct > 0 && trial->rate_pct <= 100.0)) {
+        return -EINVAL;
+    }
+    memset(out, 0, sizeof(*out));
+    int ret = rfc2544_prepare_platform(ctx);
+    if (ret < 0) {
+        return ret;
+    }
+    frames_seen_t *seen = frames_seen_create();
+    if (!seen) {
+        return -ENOMEM;
+    }
+    twoway_tx_t tx;
+    ret = tx_open(ctx, trial, &tx);
+    if (ret < 0) {
+        free(seen);
+        return ret;
+    }
+    worker_ctx_t *wctx = &ctx->workers[0];
+    take_kernel_drops(ctx, wctx);
+    send_and_receive(ctx, trial, &tx, seen, out);
+    /* Of the whole trial: a socket that is full drops the newest frames, so the drops can't be
+     * told apart by the phase of the frames that are read. */
+    out->receive_drops = take_kernel_drops(ctx, wctx);
+    tx_close(&tx);
+    free(seen);
+    return ctx->cancel_requested ? -ECANCELED : 0;
+}

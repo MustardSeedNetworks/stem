@@ -421,25 +421,6 @@ typedef struct {
     uint32_t step_duration_sec;                /* Duration per step (default: 60s) */
 } y1564_config_t;
 
-/* ============================================================================
- * Bidirectional Testing Types
- * ============================================================================
- */
-
-/* Bidirectional test mode */
-typedef enum {
-    BIDIR_NONE       = 0, /* Unidirectional (default) */
-    BIDIR_SYMMETRIC  = 1, /* Same rate both directions */
-    BIDIR_ASYMMETRIC = 2  /* Different rates per direction */
-} bidir_mode_t;
-
-/* Bidirectional result */
-typedef struct {
-    throughput_result_t tx_result;      /* TX direction results */
-    throughput_result_t rx_result;      /* RX direction results */
-    double              aggregate_mbps; /* Combined throughput */
-} bidir_result_t;
-
 /* Test configuration */
 typedef struct {
     /* Interface */
@@ -480,10 +461,6 @@ typedef struct {
 
     /* Platform selection */
     bool force_packet; /* Force AF_PACKET (for veth/testing) */
-
-    /* Bidirectional testing */
-    bidir_mode_t bidir_mode;       /* Bidirectional test mode */
-    double       reverse_rate_pct; /* Reverse direction rate (for asymmetric) */
 
     /* Y.1564 configuration */
     y1564_config_t y1564; /* Y.1564 test parameters */
@@ -711,21 +688,6 @@ int rfc2544_imix_throughput_test(rfc2544_ctx_t *ctx, const imix_config_t *mix,
  */
 int rfc2544_imix_latency_test(rfc2544_ctx_t *ctx, const imix_config_t *mix, double load_pct,
                               latency_result_t *result);
-
-/* ============================================================================
- * Bidirectional Test Functions
- * ============================================================================ */
-
-/**
- * Run bidirectional throughput test
- * @param ctx Test context
- * @param mode Bidirectional mode
- * @param reverse_rate Reverse direction rate (for asymmetric mode)
- * @param result Result structure (caller allocates)
- * @return 0 on success, negative on error
- */
-int rfc2544_bidir_throughput(rfc2544_ctx_t *ctx, bidir_mode_t mode, double reverse_rate,
-                             bidir_result_t *result);
 
 /* ============================================================================
  * Interface Auto-Detection Functions

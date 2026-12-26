@@ -1,0 +1,64 @@
+/*
+ * stem_twoway.h - both ends of a paired session send at once, each at a rate of its own
+ *
+ * The test master sends up and the far end sends down. Neither answers the other's frames:
+ * each end counts what arrives, and loss is the sender's count against the receiver's, so
+ * the two clocks need not agree.
+ *
+ * Every frame carries its number, its trial and its phase, and the mark of
+ * stem_broadcast.h over all three, one half of it for each direction. Only the holder of
+ * the session's key can make a frame that counts, and one that a loop or a reflector sends
+ * back carries the wrong half.
+ */
+
+#ifndef STEM_TWOWAY_H
+#define STEM_TWOWAY_H
+
+#include "rfc2544_internal.h"
+
+typedef enum {
+    TWOWAY_UP,  /* What the test master sends */
+    TWOWAY_DOWN /* What the far end sends */
+} twoway_direction_t;
+
+typedef struct {
+    twoway_direction_t sends;
+    uint32_t           number; /* Of the trial; a session never gives one twice */
+    uint32_t           frame_size;
+    double             rate_pct;
+    /* The stream runs this long before the measured part and as long after it, so that the
+     * other end measures with this one's load on the path although it began later. */
+    uint32_t warmup_sec;
+    uint32_t measured_sec;
+} twoway_trial_t;
+
+typedef struct {
+    /* What this end sent in its measured part */
+    uint64_t frames_sent;
+    uint64_t frames_not_sent; /* Due, and neither sent nor lost */
+    uint64_t host_frames;     /* Sent unevenly, which can cost frames at a queue or policer */
+    double   offered_rate_pct;
+    double   sent_sec;
+
+    /* What arrived of the other end's */
+    uint64_t frames_received;
+    uint64_t duplicates;
+    uint64_t foreign;       /* With this test's signature, and not made by the other end */
+    uint64_t receive_drops; /* Lost in this end's own socket in the whole trial, or not known */
+    bool     heard;         /* Any frame of the trial; without one, the path may be blocked */
+    /* The other end's frames were here before this end began to measure. If both ends say so,
+     * neither began later than the warm-up lasts, and each measured with the other's load on
+     * the path to its end. */
+    bool overlapped;
+} twoway_outcome_t;
+
+/* The far end waits for the test master's first frame of this trial and takes from it what
+ * its own frames need to go back the same way: the MAC address, the VLAN tag and the UDP
+ * port, which a router on the way may have changed. Frames from any address but the one
+ * given to rfc2544_set_peer are ignored. -ETIMEDOUT if none comes. */
+int twoway_await_master(rfc2544_ctx_t *ctx, uint32_t number, uint32_t timeout_ms);
+
+/* Runs this end's half of one trial. -ECANCELED if it was stopped: there is no result. */
+int twoway_run_trial(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_outcome_t *out);
+
+#endif /* STEM_TWOWAY_H */

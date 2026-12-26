@@ -205,6 +205,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_dscp tests/c/test_dscp.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_twoway tests/c/test_twoway.c \
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_outage tests/c/test_outage.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_rfc2889_broadcast tests/c/test_rfc2889_broadcast.c \
@@ -355,6 +357,8 @@ ifeq ($(UNAME),Linux)
 		tests/c/test_vlan_marks.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_dscp_asan \
 		tests/c/test_dscp.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_twoway_asan \
+		tests/c/test_twoway.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_outage_asan \
 		tests/c/test_outage.c $(C_TEST_DATAPLANE_SRCS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_rfc2889_broadcast_asan \
@@ -440,6 +444,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_integrity_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_vlan_marks_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_dscp_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_twoway_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_outage_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2889_broadcast_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_rfc2889_forwarding_rates_asan
