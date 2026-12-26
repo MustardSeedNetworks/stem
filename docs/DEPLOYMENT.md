@@ -635,6 +635,9 @@ An update that you start with `sudo stem update` or in Settings starts a stopped
 and so does finishing one that was cut off. To keep the service down, use
 `sudo systemctl mask stem`.
 
+Installed into a system image, the service starts at the first boot. To keep it down there,
+use `systemctl mask stem` in the image: the first boot may enable a disabled unit again.
+
 The `.deb` and `.rpm` install their own hardened unit at
 `/usr/lib/systemd/system/stem.service`; a file at the path below overrides it,
 so do not create one on a package install unless you mean to override. This
