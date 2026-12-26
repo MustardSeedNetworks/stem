@@ -77,6 +77,7 @@ export function NewCampaign({ devices, licensed, onStarted }: NewCampaignProps):
     pathCheck: app.pathCheckConfig,
     y1564: app.y1564Config,
     rfc6349: app.rfc6349Config,
+    twoWay: app.twoWayConfig,
     probe: app.probeConfig,
     tsn: app.tsnConfig,
     trafficGen: app.trafficGenConfig,

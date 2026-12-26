@@ -16,6 +16,7 @@ const fits = {
   rfc6349: { bottleneckMbps: 0 },
   trafficGen: { ratePct: 100 },
   probe: { frameSize: 128, intervalMs: 100 },
+  twoWay: { upMbps: 900, downMbps: 900, frameSize: 1518 },
 };
 
 describe('what a link carries', () => {
@@ -78,6 +79,8 @@ describe('asksTooMuch', () => {
     ['pathcheck_throughput', { pathCheck: { targetRateMbps: 960, mss: 1460 } }],
     ['rfc6349_throughput', { rfc6349: { bottleneckMbps: 1001 } }],
     ['custom_stream', { trafficGen: { ratePct: 101 } }],
+    ['two_way_throughput', { twoWay: { upMbps: 990, downMbps: 5, frameSize: 1518 } }],
+    ['two_way_throughput', { twoWay: { upMbps: 5, downMbps: 990, frameSize: 1518 } }],
   ])('%s above a 1 Gbps link', (test, config) => {
     expect(asksTooMuch([test], fits, { mbps: 1000 })).toBe(false);
     expect(asksTooMuch([test], { ...fits, ...config }, { mbps: 1000 })).toBe(true);

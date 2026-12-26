@@ -21,6 +21,7 @@ const NAMES: Readonly<Record<string, readonly [key: string, standard?: string]>>
   rfc2889_forwarding: ['rfc2889.forwarding', 'RFC 2889'],
   rfc2889_broadcast: ['rfc2889.broadcast', 'RFC 2889'],
   rfc6349_throughput: ['rfc6349.throughput', 'RFC 6349'],
+  two_way_throughput: ['twoWay.throughput'],
   pathcheck_throughput: ['pathCheck.throughput'],
   pathcheck_rtt: ['pathCheck.rtt'],
   udp_probe: ['probe.probe'],

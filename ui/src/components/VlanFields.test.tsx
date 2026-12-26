@@ -20,6 +20,7 @@ import { defaultRFC6349Config } from './RFC6349ConfigForm';
 import { TagNote } from './TagNote';
 import { defaultTrafficGenConfig, TrafficGenConfigForm } from './TrafficGenConfigForm';
 import { defaultTSNConfig } from './TSNConfigForm';
+import { defaultTwoWayConfig } from './TwoWayConfigForm';
 import { VlanFields, VlanNote } from './VlanFields';
 import { defaultY1564Config } from './Y1564ConfigForm';
 
@@ -32,6 +33,7 @@ const configs = {
   probe: defaultProbeConfig,
   tsn: defaultTSNConfig,
   trafficGen: defaultTrafficGenConfig,
+  twoWay: defaultTwoWayConfig,
 };
 const none = { id: '', priority: 0, source: '', taggedSizes: new Set<string>() };
 // A form checks a changed size without waiting for it, so what follows is waited for here.

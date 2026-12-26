@@ -19,6 +19,7 @@ import type { RFC6349Config } from '../components/RFC6349ConfigForm';
 import { useTestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
+import type { TwoWayConfig } from '../components/TwoWayConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
 import { useRole } from '../contexts/RoleContext';
 import { usedSettings } from '../forms/testSettings';
@@ -172,6 +173,7 @@ export function buildTestConfig(
     rfc2889: RFC2889Config;
     pathCheck: PathCheckConfig;
     rfc6349: RFC6349Config;
+    twoWay: TwoWayConfig;
     y1564: Y1564Config;
     probe: ProbeConfig;
     tsn: TSNConfig;
@@ -186,6 +188,7 @@ export function buildTestConfig(
     rfc2889: ['rfc2889', configs.rfc2889],
     pathcheck: ['pathCheck', configs.pathCheck],
     rfc6349: ['rfc6349', configs.rfc6349],
+    two_way: ['twoWay', configs.twoWay],
     y1564: ['y1564', configs.y1564],
     // MEF 48/49 service activation is configured by the Y.1564 form.
     mef: ['y1564', configs.y1564],
@@ -258,6 +261,7 @@ export function useTestExecution(): UseTestExecution {
     rfc2889Config,
     pathCheckConfig,
     rfc6349Config,
+    twoWayConfig,
     y1564Config,
     probeConfig,
     tsnConfig,
@@ -408,6 +412,7 @@ export function useTestExecution(): UseTestExecution {
           rfc2889: rfc2889Config,
           pathCheck: pathCheckConfig,
           rfc6349: rfc6349Config,
+          twoWay: twoWayConfig,
           y1564: y1564Config,
           probe: probeConfig,
           tsn: tsnConfig,
@@ -455,6 +460,7 @@ export function useTestExecution(): UseTestExecution {
       rfc2889Config,
       pathCheckConfig,
       rfc6349Config,
+      twoWayConfig,
       selectedInterface,
       trafficGenConfig,
       tsnConfig,

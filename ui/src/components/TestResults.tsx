@@ -24,6 +24,7 @@ import { ActionErrorNotice } from './ActionErrorNotice';
 import { DscpResultNote } from './DscpResultNote';
 import { TagNote } from './TagNote';
 import { PathsDifferNote, TestPacketPath } from './TestPacketPath';
+import { TwoWayRates, type TwoWayResult } from './TwoWayRates';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -225,6 +226,12 @@ export function TestResults({
               <DscpResultNote dscp={step.result?.dscp} />
               <HostLimitedWarning data={step.result?.data} className="mt-2" />
               <HostDelayNote data={step.result?.data} />
+              {step.testType === 'two_way_throughput' && step.result?.data ? (
+                <TwoWayRates
+                  result={step.result.data as TwoWayResult}
+                  failed={step.result.verdict === 'fail'}
+                />
+              ) : null}
               {step.result?.data ? (
                 <pre className="mt-2 max-w-full overflow-auto text-xs text-text-muted">
                   {JSON.stringify(step.result.data, null, 2)}

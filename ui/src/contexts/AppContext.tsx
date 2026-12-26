@@ -17,6 +17,7 @@ import type { ReflectorProfile } from '../components/settings/types';
 import type { TestProgress } from '../components/TestProgressBar';
 import type { TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import type { TSNConfig } from '../components/TSNConfigForm';
+import type { TwoWayConfig } from '../components/TwoWayConfigForm';
 import type { Y1564Config } from '../components/Y1564ConfigForm';
 import type { ApiError } from '../lib/apiError';
 import type { StopOutcome } from '../stores/test-store';
@@ -32,6 +33,8 @@ export interface AppContextValue {
   setPathCheckConfig: Dispatch<SetStateAction<PathCheckConfig>>;
   rfc6349Config: RFC6349Config;
   setRFC6349Config: Dispatch<SetStateAction<RFC6349Config>>;
+  twoWayConfig: TwoWayConfig;
+  setTwoWayConfig: Dispatch<SetStateAction<TwoWayConfig>>;
   y1564Config: Y1564Config;
   setY1564Config: Dispatch<SetStateAction<Y1564Config>>;
   probeConfig: ProbeConfig;

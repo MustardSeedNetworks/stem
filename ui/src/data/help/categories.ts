@@ -67,7 +67,7 @@ or a small window held it back. Both ends run Stem and are paired.`,
 comes back, the round-trip time and the receive window with your limits. They use
 formulas from RFC 6349 but open no TCP connection, so they do not measure what a
 TCP transfer achieves.`,
-    tests: ['pathcheck_throughput', 'pathcheck_rtt'],
+    tests: ['pathcheck_throughput', 'pathcheck_rtt', 'two_way_throughput'],
     whenToUse: 'Checking that a WAN path carries its rate, and that TCP windows suit it',
   },
   probe: {

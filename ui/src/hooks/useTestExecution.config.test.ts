@@ -17,6 +17,7 @@ import { defaultRFC2889Config } from '../components/RFC2889ConfigForm';
 import { defaultRFC6349Config } from '../components/RFC6349ConfigForm';
 import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
+import { defaultTwoWayConfig } from '../components/TwoWayConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
 import { SIMPLE_IMIX } from '../forms/frameMix';
 import { usedSettings } from '../forms/testSettings';
@@ -31,6 +32,7 @@ const configs = {
   probe: defaultProbeConfig,
   tsn: defaultTSNConfig,
   trafficGen: defaultTrafficGenConfig,
+  twoWay: defaultTwoWayConfig,
 };
 
 describe('buildTestConfig', () => {
@@ -43,6 +45,7 @@ describe('buildTestConfig', () => {
     ['mef_perf', 'y1564'],
     ['udp_probe', 'probe'],
     ['tsn_latency', 'tsn'],
+    ['two_way_throughput', 'twoWay'],
   ] as const)('sends %s what it uses of the %s block', (testType, expectedKey) => {
     const built = buildTestConfig(testType, configs);
 

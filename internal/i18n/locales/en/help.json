@@ -518,6 +518,13 @@
           "intervalHelp": "Time between frames."
         }
       },
+      "twoWay": {
+        "upMbpsHelp": "The rate this computer sends at. It counts whole frames, without preamble and gap.",
+        "downMbpsHelp": "The rate the reflector sends at, at the same time. The reflector refuses more than its own link carries.",
+        "maxLossHelp": "More loss than this in this direction fails the test.",
+        "frameSizeHelp": "One size for both directions.",
+        "durationHelp": "How long each trial is measured. A run is one trial or several."
+      },
       "rfc6349": {
         "bottleneckMbpsHelp": "The rate of the slowest link on the path, or the rate the service is sold at. 0 is the line rate.",
         "windowBytesHelp": "Set at both ends, for each stream. 0 leaves it to the operating system, as an ordinary transfer does.",

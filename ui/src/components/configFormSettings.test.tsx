@@ -15,6 +15,7 @@ import { defaultRFC2889Config, RFC2889ConfigForm } from './RFC2889ConfigForm';
 import { defaultRFC6349Config, RFC6349ConfigForm } from './RFC6349ConfigForm';
 import { defaultTrafficGenConfig, TrafficGenConfigForm } from './TrafficGenConfigForm';
 import { defaultTSNConfig, TSNConfigForm } from './TSNConfigForm';
+import { defaultTwoWayConfig, TwoWayConfigForm } from './TwoWayConfigForm';
 import { defaultY1564Config, Y1564ConfigForm } from './Y1564ConfigForm';
 
 type FormFor = (selectedTests: string[]) => ReactElement;
@@ -56,6 +57,12 @@ const FORMS: [prefix: string, form: FormFor][] = [
   [
     'mef',
     (s) => <Y1564ConfigForm config={defaultY1564Config} setConfig={setConfig} selectedTests={s} />,
+  ],
+  [
+    'two_way',
+    (s) => (
+      <TwoWayConfigForm config={defaultTwoWayConfig} setConfig={setConfig} selectedTests={s} />
+    ),
   ],
   [
     'udp_probe',

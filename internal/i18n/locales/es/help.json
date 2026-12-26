@@ -518,6 +518,13 @@
           "intervalHelp": "Tiempo entre tramas."
         }
       },
+      "twoWay": {
+        "upMbpsHelp": "La tasa a la que envía este equipo. Cuenta tramas enteras, sin preámbulo ni separación.",
+        "downMbpsHelp": "La tasa a la que envía el reflector, al mismo tiempo. El reflector rechaza más de lo que admite su propio enlace.",
+        "maxLossHelp": "Una pérdida mayor en este sentido hace fallar la prueba.",
+        "frameSizeHelp": "Un mismo tamaño para los dos sentidos.",
+        "durationHelp": "Cuánto se mide en cada ensayo. Una prueba lleva uno o varios ensayos."
+      },
       "rfc6349": {
         "bottleneckMbpsHelp": "La tasa del enlace más lento de la ruta, o la contratada. 0 es la tasa de la línea.",
         "windowBytesHelp": "Se fija en ambos extremos, por flujo. 0 la deja al sistema operativo, como en una transferencia normal.",

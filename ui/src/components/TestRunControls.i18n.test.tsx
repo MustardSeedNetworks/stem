@@ -23,6 +23,7 @@ import { defaultRFC2544Config } from './RFC2544ConfigForm';
 import { defaultRFC6349Config } from './RFC6349ConfigForm';
 import { TestRunControls } from './TestRunControls';
 import { defaultTrafficGenConfig } from './TrafficGenConfigForm';
+import { defaultTwoWayConfig } from './TwoWayConfigForm';
 import { defaultY1564Config } from './Y1564ConfigForm';
 
 const role = { current: 'test_master' };
@@ -51,6 +52,7 @@ const context = {
   rfc6349Config: defaultRFC6349Config,
   trafficGenConfig: defaultTrafficGenConfig,
   probeConfig: defaultProbeConfig,
+  twoWayConfig: defaultTwoWayConfig,
   onStartTest: (): void => undefined,
   onStopTest: (): void => undefined,
   testProgress: {
