@@ -351,6 +351,24 @@ static void drops_during_a_trial(void)
     expect("a card set up again", "known", drops_between(after, before).known, false);
 }
 
+static void counters_by_name(void)
+{
+    static const struct {
+        const char *name;
+        bool        counts;
+    } cases[] =
+        {
+            {"rx_missed_errors", true},   {"rx_out_of_buffer", true},
+            {"rx_no_buffer_count", true}, {"rx_total_discard_pkts", true},
+            {"InDroppedDma", true}, /* atlantic, whose queues have XdpDrop too */
+            {"Queue[0] XdpDrop", false},  {"tx_dropped", false},
+            {"InPackets", false},
+        };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        expect(cases[i].name, "counts", is_receive_drop_counter(cases[i].name), cases[i].counts);
+    }
+}
+
 static void write_counter(const char *dir, const char *name, const char *text)
 {
     char path[300];
@@ -404,6 +422,7 @@ int main(void)
     sizes();
     lost_frames();
     drops_during_a_trial();
+    counters_by_name();
     counters_of_a_port();
     if (failures > 0) {
         return EXIT_FAILURE;

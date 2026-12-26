@@ -40,18 +40,31 @@ static bool read_counter(const char *sysfs, const char *interface, const char *n
     return read;
 }
 
+bool is_receive_drop_counter(const char *name)
+{
+    static const char *const words[]  = {"miss", "drop", "discard", "no_buf", "out_of_buf", "fifo"};
+    static const char *const others[] = {"tx", "xdp"};
+    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+        if (strcasestr(name, others[i])) {
+            return false;
+        }
+    }
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
+        if (strcasestr(name, words[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
 #if PLATFORM_LINUX
-/* Whether the driver's own list of counters has one for frames it had no room for. */
 static bool names_a_drop_counter(const struct ethtool_gstrings *names)
 {
-    static const char *const words[] = {"miss", "drop", "discard", "no_buf", "out_of_buf", "fifo"};
     for (uint32_t i = 0; i < names->len; i++) {
         char name[ETH_GSTRING_LEN + 1] = {0};
         memcpy(name, names->data + (size_t)i * ETH_GSTRING_LEN, ETH_GSTRING_LEN);
-        for (size_t w = 0; w < sizeof(words) / sizeof(words[0]); w++) {
-            if (strncmp(name, "tx", 2) != 0 && strstr(name, words[w])) {
-                return true;
-            }
+        if (is_receive_drop_counter(name)) {
+            return true;
         }
     }
     return false;

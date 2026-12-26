@@ -59,6 +59,9 @@ typedef struct {
 #define SYSFS_NET "/sys/class/net"
 own_drops_t port_drops(const char *sysfs, const char *interface);
 
+/* Whether a driver's counter of this name is one of frames that the card had no room for */
+bool is_receive_drop_counter(const char *name);
+
 /* Not known if the counters went back in between, as they do when a card is set up again. */
 own_drops_t drops_between(own_drops_t before, own_drops_t after);
 
