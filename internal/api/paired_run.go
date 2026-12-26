@@ -343,22 +343,27 @@ func (s *Server) resolveDevice(plan *runPlan) error {
 	case err == nil, !needsPairing:
 		return nil
 	case errors.Is(err, device.ErrNotFound):
-		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and no device is saved at "+
-			net.JoinHostPort(plan.Peer, strconv.Itoa(int(plan.PeerPort)))+".",
-			"Save the device and pair it on the Devices page.").WithField("peer")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedPeerNotSaved,
+			apierr.Values{
+				"address": net.JoinHostPort(plan.Peer, strconv.Itoa(int(plan.PeerPort))),
+			},
+		).WithCause(err).WithField("peer")
 	default:
-		return apierr.Wrap(err, apierr.InvalidInput, "This test needs a paired reflector, and the device at "+
-			plan.Peer+" is not paired.", pairAgain).WithField("peer")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedPeerNotPaired,
+			apierr.Values{"address": plan.Peer},
+		).WithCause(err).
+			WithField("peer")
 	}
 }
 
 // pairingUnreadable refuses to test a device whose pairing is there and cannot be read.
 func pairingUnreadable(err error) error {
-	return apierr.Wrap(err, apierr.Unavailable, "Stem cannot read this device's pairing, so it was not tested.",
-		"On the Devices page, forget the pairing, then pair the device again.")
+	return refuse(apierr.Unavailable, i18n.RefusedPairingUnreadable, nil).WithCause(err)
 }
-
-const pairAgain = "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
 
 // sessionRefused explains a session that could not be opened.
 func sessionRefused(err error, address string) error {

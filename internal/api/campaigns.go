@@ -359,7 +359,7 @@ func (r *campaignRun) device(d *campaign.DeviceResult) (runDevice, error) {
 	there, err := r.s.devices.At(d.Address, d.Port)
 	switch {
 	case errors.Is(err, device.ErrNotFound), err == nil && there.ID != d.DeviceID:
-		return runDevice{}, errPlannedDevice
+		return runDevice{}, errPlannedDevice()
 	case err != nil:
 		return runDevice{}, r.s.deviceError(err)
 	}
@@ -368,7 +368,7 @@ func (r *campaignRun) device(d *campaign.DeviceResult) (runDevice, error) {
 		return runDevice{}, err
 	}
 	if d.Fingerprint != "" && saved.fingerprint() != d.Fingerprint {
-		return runDevice{}, errPlannedDevice
+		return runDevice{}, errPlannedDevice()
 	}
 	if saved.paired != nil {
 		d.Identity, d.Fingerprint = campaign.Certificate, saved.fingerprint()
@@ -376,9 +376,9 @@ func (r *campaignRun) device(d *campaign.DeviceResult) (runDevice, error) {
 	return saved, nil
 }
 
-var errPlannedDevice = apierr.New(apierr.Conflict,
-	"The device was removed, or its address or its pairing was changed, after the campaign was planned.",
-	"Check it on the Devices page, then plan the campaign again.")
+func errPlannedDevice() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedCampaignDeviceChanged, nil)
+}
 
 func (r *campaignRun) test(ctx context.Context, d *campaign.DeviceResult) error {
 	// Again: the probe took its time, and a cable is moved once the device before is done.

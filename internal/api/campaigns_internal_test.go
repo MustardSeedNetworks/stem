@@ -164,8 +164,9 @@ func TestTwoRequestsCannotTakeTheLastPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = <-answer; !errors.Is(err, errTooManyScheduled) {
-		t.Errorf("the second request: %v, want it refused", err)
+	refusal, ok := errors.AsType[*apierr.Error](<-answer)
+	if !ok || refusal.Message != errTooManyScheduled().Message {
+		t.Errorf("the second request: %v, want it refused", refusal)
 	}
 }
 
@@ -247,8 +248,8 @@ func TestWhichAddressesAreAnotherHosts(t *testing.T) {
 		"203.0.113.9":  false,
 		"10.1.2.255":   true, // another network's, whose size is not known here
 	} {
-		if why := notAnotherHost(netip.MustParseAddr(address), own); (why == "") != testable {
-			t.Errorf("%s: %q, want testable %v", address, why, testable)
+		if why := notAnotherHost(netip.MustParseAddr(address), own); (why == nil) != testable {
+			t.Errorf("%s: %v, want testable %v", address, why, testable)
 		}
 	}
 }

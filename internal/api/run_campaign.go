@@ -9,18 +9,18 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
 
 // What a caller in the daemon needs to run one plan after another: it holds the
 // runs for itself, starts each with startRun and waits for it with awaitRun.
 
-var (
-	errCampaignHoldsRuns = errors.New("a campaign holds the runs")
+var errCampaignHoldsRuns = errors.New("a campaign holds the runs")
 
-	errCampaignRunning = apierr.New(apierr.SessionConflict, "Several devices are being tested one after the other.",
-		"Wait until the last one is done, or stop that test, then start again.")
-)
+func errCampaignRunning() *apierr.Error {
+	return refuse(apierr.SessionConflict, i18n.RefusedCampaignRunning, nil)
+}
 
 // holdRuns keeps the runs for one campaign until release is called: only a
 // requester with that campaign can start one, and an update waits, also between

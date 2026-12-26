@@ -111,7 +111,7 @@ func mapStartError(err error) error {
 	case errors.Is(err, errTestAlreadyRunning):
 		return errRunInProgress().WithCause(err)
 	case errors.Is(err, errCampaignHoldsRuns):
-		return errCampaignRunning.WithCause(err)
+		return errCampaignRunning().WithCause(err)
 	case errors.Is(err, update.ErrRunLockHeld):
 		return errUpdateInstalling().WithCause(err)
 	case errors.Is(err, dataplane.ErrNotSupported):

@@ -1,7 +1,143 @@
 {
+  "address_not_ipv4": {
+    "message": "The address is not an IPv4 address.",
+    "hint": "Correct the device's address."
+  },
+  "address_of_network": {
+    "message": "{{address}} is the broadcast or network address of {{network}}, not one device's.",
+    "hint": "Correct the device's address."
+  },
+  "address_own": {
+    "message": "{{address}} is this Stem's own address.",
+    "hint": "Correct the device's address."
+  },
   "api_access_unusable": {
     "message": "Stem cannot read its API tokens, so every token is refused.",
     "hint": "Check the service log (`stem logs`) for event=auth.api_tokens.unusable; it names the file and the cause."
+  },
+  "approval_by_command": {
+    "message": "This Stem service cannot record interface approvals itself.",
+    "hint": "Run `{{command}}` on this host as its administrator, then choose the interface again."
+  },
+  "approval_helper_off": {
+    "message": "This Stem service cannot record interface approvals itself.",
+    "hint": "Reinstall the Stem package, which turns the approval helper ({{unit}}) back on, or run `{{command}}` on this host as its administrator. Then choose the interface again."
+  },
+  "approval_not_recorded": {
+    "message": "The approval helper did not record the approval.",
+    "hint": "Choose the interface again. If it is refused again, the reason is in the service log (`stem logs`)."
+  },
+  "approvals_unreadable": {
+    "message": "The interface approvals file {{path}} cannot be read, so no interface is approved.",
+    "hint": "Fix or remove the line the service log (`stem logs`) names: the file holds one interface name per line."
+  },
+  "approvals_untrusted": {
+    "message": "The interface approvals file {{path}} is not trusted, so no interface is approved.",
+    "hint": "Reinstall the Stem package, which sets the file aside as {{aside}}. Then approve the interfaces again in Settings > Daemon > Interfaces."
+  },
+  "approvals_untrusted_windows": {
+    "message": "The interface approvals file {{path}} is not trusted, so no interface is approved.",
+    "hint": "Delete the file as an administrator. Then approve the interfaces again in Settings > Daemon > Interfaces."
+  },
+  "campaign_device_changed": {
+    "message": "The device was removed, or its address or its pairing was changed, after the campaign was planned.",
+    "hint": "Check it on the Devices page, then plan the campaign again."
+  },
+  "campaign_device_missing": {
+    "message": "One of the chosen devices is not in the list.",
+    "hint": "It may have been removed. Refresh the list and choose again."
+  },
+  "campaign_device_twice": {
+    "message": "A device is chosen twice.",
+    "hint": "Choose each device once."
+  },
+  "campaign_in_use": {
+    "message": "The campaign is running, so it cannot be deleted.",
+    "hint": "Cancel it first, then delete it."
+  },
+  "campaign_missing": {
+    "message": "Stem holds no campaign with that ID.",
+    "hint": "It may have been removed to make room for newer ones. List the campaigns to see those there are."
+  },
+  "campaign_no_device": {
+    "message": "No device is chosen.",
+    "hint": "Choose at least one saved device."
+  },
+  "campaign_not_ended": {
+    "message": "The campaign has not ended, so there is nothing to report yet.",
+    "hint": "Make the report when it has ended."
+  },
+  "campaign_outlives_access": {
+    "message": "This API token expires before the start time.",
+    "hint": "Choose an earlier time, or a token that lasts longer: a campaign ends with its token."
+  },
+  "campaign_over": {
+    "message": "The campaign is not running, so there is nothing to cancel.",
+    "hint": "Read the campaign to see how it ended."
+  },
+  "campaign_plan_large": {
+    "message": "The test plan is too large to keep with a campaign.",
+    "hint": "Choose fewer tests."
+  },
+  "campaign_reflector": {
+    "message": "A campaign cannot run the reflector.",
+    "hint": "Choose tests that send to a reflector."
+  },
+  "campaign_running": {
+    "message": "Several devices are being tested one after the other.",
+    "hint": "Wait until the last one is done, or stop that test, then start again."
+  },
+  "campaign_start_time": {
+    "message": "The start time must be in the future, within a year.",
+    "hint": "Choose a later time, or leave it out to start now."
+  },
+  "campaign_unpaired": {
+    "message": "{{test}} needs a paired reflector, and these devices are not paired: {{devices}}.",
+    "hint": "Pair them on the Devices page, or leave them or the test out."
+  },
+  "campaigns_full": {
+    "message": "There are already {{limit}} campaigns waiting to start, the most Stem keeps.",
+    "hint": "Cancel one that is no longer needed, then plan this one again."
+  },
+  "device_address": {
+    "message": "The address must be the IPv4 address of one device.",
+    "hint": "Enter the reflector's own address, such as 192.0.2.10. Host names, and loopback, multicast and broadcast addresses, cannot be used."
+  },
+  "device_address_taken": {
+    "message": "Another device already has this address and port.",
+    "hint": "Change that device, or enter another address."
+  },
+  "device_ipv6": {
+    "message": "Stem cannot test an IPv6 address.",
+    "hint": "Enter the reflector's IPv4 address, such as 192.0.2.10."
+  },
+  "device_missing": {
+    "message": "Stem has no device with that ID.",
+    "hint": "It may have been removed. Refresh the list to see the devices there are."
+  },
+  "device_name": {
+    "message": "The device needs a name of 1 to {{limit}} printable characters.",
+    "hint": "Name it after its site or circuit, then save again."
+  },
+  "device_name_taken": {
+    "message": "Another device already has this name.",
+    "hint": "Choose another name."
+  },
+  "device_port": {
+    "message": "The UDP port must be from 1 to 65535.",
+    "hint": "Enter the port the reflector answers on. Stem's own is {{port}}."
+  },
+  "devices_denied": {
+    "message": "Stem may not use the file with its device list, so the list cannot be used or changed.",
+    "hint": "Make the account Stem runs as the owner of {{path}} again, then restart Stem."
+  },
+  "devices_full": {
+    "message": "There are already {{limit}} devices, the most Stem keeps.",
+    "hint": "Remove one that is no longer tested, then add this one again."
+  },
+  "devices_unusable": {
+    "message": "Stem cannot read its device list, so it cannot be used or changed.",
+    "hint": "The file is damaged, or a later version of Stem wrote it. Install that version again, or stop Stem, move {{path}} away or restore a backup, and start Stem."
   },
   "expiry_past": {
     "message": "The expiry is not in the future.",
@@ -18,6 +154,10 @@
   "interface_missing": {
     "message": "Interface {{interface}} does not exist on this host.",
     "hint": "Choose an interface from the current list (reload the page to refresh it), then try again."
+  },
+  "interface_not_approved": {
+    "message": "Interface {{interface}} needs administrator approval before Stem sends test traffic on it.",
+    "hint": "An administrator approves it once in the web UI: choose Approve beside this error, or open Settings > Daemon > Interfaces, and confirm with the password. Without the web UI, run `{{command}}` on this host."
   },
   "mfa_already_on": {
     "message": "An authenticator is already set up.",
@@ -54,6 +194,50 @@
   "no_session": {
     "message": "The request carried no session.",
     "hint": "Sign in again, then retry."
+  },
+  "pairing_code_damaged": {
+    "message": "The pairing code is incomplete or has a mistake in it.",
+    "hint": "Copy the whole code again. If it is no longer shown, make a new one on the reflector."
+  },
+  "pairing_code_failed": {
+    "message": "The pairing code could not be made.",
+    "hint": "Try again."
+  },
+  "pairing_code_other": {
+    "message": "That is not a Stem pairing code.",
+    "hint": "Copy the whole code from the reflector's Pairing section. It starts with stem-pair-1."
+  },
+  "pairing_host": {
+    "message": "That is not a host name or an IP address.",
+    "hint": "Enter an address of this reflector as the test master reaches it, such as 192.0.2.10, with no port."
+  },
+  "pairing_host_unreachable": {
+    "message": "Another computer cannot reach {{address}}.",
+    "hint": "Enter an address of this reflector as the test master reaches it, such as 192.0.2.10, with no port."
+  },
+  "pairing_not_off": {
+    "message": "The port is closed, but the pairing could not be removed, so a restart will open it again.",
+    "hint": "Check that the service's data directory is writable, then turn pairing off again."
+  },
+  "pairing_not_on": {
+    "message": "Pairing could not be turned on.",
+    "hint": "Check that nothing else on this host uses TCP port {{port}}, then try again. `stem logs` has the cause."
+  },
+  "pairing_rate": {
+    "message": "The rate limit is from 1 to {{limit}} Mbps.",
+    "hint": "Leave it empty to let a test use the whole line."
+  },
+  "pairing_taken": {
+    "message": "This reflector is already paired as {{device}}.",
+    "hint": "Use the code of this device's own reflector, or forget the pairing of the other device first."
+  },
+  "pairing_taken_unnamed": {
+    "message": "This reflector is already paired as another device.",
+    "hint": "Use the code of this device's own reflector, or forget the pairing of the other device first."
+  },
+  "pairing_unreadable": {
+    "message": "Stem cannot read this device's pairing, so it was not tested.",
+    "hint": "On the Devices page, forget the pairing, then pair the device again."
   },
   "passkey_missing": {
     "message": "That passkey is not registered on this account.",
@@ -110,6 +294,18 @@
   "password_weak": {
     "message": "This password is too easy to guess. Use a longer passphrase of several unrelated words, and avoid the username and the product name.",
     "hint": "Choose a password that meets the rule, then submit again."
+  },
+  "peer_not_paired": {
+    "message": "This test needs a paired reflector, and the device at {{address}} is not paired.",
+    "hint": "Make a new pairing code on the reflector's Reflector page, then enter it here on the Devices page."
+  },
+  "peer_not_saved": {
+    "message": "This test needs a paired reflector, and no device is saved at {{address}}.",
+    "hint": "Save the device and pair it on the Devices page."
+  },
+  "probe_late": {
+    "message": "The probe did not end in time.",
+    "hint": "Try again. If it happens again, check the service log (`stem logs`)."
   },
   "recovery_busy": {
     "message": "Too many password resets are in progress.",
