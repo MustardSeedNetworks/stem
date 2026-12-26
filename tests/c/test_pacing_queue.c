@@ -20,7 +20,6 @@ typedef struct pacing_ctx pacing_ctx_t;
 
 pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double rate_pct);
 bool          pacing_due(const pacing_ctx_t *ctx);
-void          pacing_share_line(pacing_ctx_t *ctx, double others_pct);
 bool          pacing_look_due(const pacing_ctx_t *ctx);
 void          pacing_note_waiting(pacing_ctx_t *ctx, uint64_t wire_bytes);
 void          pacing_note_sent(pacing_ctx_t *ctx, uint32_t frames, uint64_t wire_bytes);
@@ -36,7 +35,7 @@ void          pacing_destroy(pacing_ctx_t *ctx);
 #define DEPTH      65536U
 
 typedef struct {
-    double   load_pct[2];   /* The second is 0 for one stream */
+    double   load_pct;
     uint32_t frame_size;    /* 0 for FRAME_SIZE */
     uint32_t seconds;
     uint64_t stalls_ms[8];  /* One every 2 s, from the first second on */
@@ -48,11 +47,11 @@ typedef struct {
 } card_case_t;
 
 typedef struct {
-    uint64_t sent[2];
-    uint64_t given_up[2];
+    uint64_t sent;
+    uint64_t given_up;
     uint64_t looks;    /* How often the card was asked, */
     uint64_t batches;  /* and how often frames were sent */
-    double   rate_pct; /* What the first stream says it offered */
+    double   rate_pct; /* What the pacer says it offered */
     double   most_wait_ns;
     double   mean_wait_ns;
     double   last_wait_ns; /* The longest in the last second */
@@ -96,58 +95,46 @@ static outcome_t run(const card_case_t *c)
     const uint64_t start       = clock_ns;
     const uint64_t end         = start + c->seconds * SECOND_NS;
     const double   card_ns     = frame_ns(size_of(c)) * (1.0 + c->slow_ppm / 1e6);
-    const int      streams     = c->load_pct[1] > 0 ? 2 : 1;
-    pacing_ctx_t  *pacers[2]   = {0};
+    pacing_ctx_t  *pacer       = pacing_create(LINE_BPS, size_of(c), c->load_pct);
     outcome_t      out         = {0};
     double         free_at     = (double)start;
     double         sum_wait_ns = 0;
     uint64_t       waits       = 0;
     size_t         stall       = 0;
-    for (int s = 0; s < streams; s++) {
-        pacers[s] = pacing_create(LINE_BPS, size_of(c), c->load_pct[s]);
-        pacing_share_line(pacers[s], c->load_pct[1 - s]);
-    }
     while (clock_ns < end) {
         if (stall < 8 && c->stalls_ms[stall] > 0 &&
             clock_ns >= start + (2 * stall + 1) * SECOND_NS) {
             clock_ns += c->stalls_ms[stall++] * MS;
         }
-        for (int s = 0; s < streams; s++) {
-            if (streams > 1 && !pacing_due(pacers[s])) {
-                continue;
-            }
-            uint64_t now;
-            if (pacing_look_due(pacers[s])) {
-                pacing_note_waiting(pacers[s], card_waiting(c));
-                out.looks++;
-            }
-            const uint32_t claimed = pacing_wait(pacers[s], TX_BURST_MAX, &now);
-            for (uint32_t i = 0; i < claimed; i++) {
-                free_at                = fmax(free_at, (double)now) + card_ns;
-                leaves[head++ % DEPTH] = free_at;
-                const double wait_ns   = free_at - card_ns - (double)now;
-                sum_wait_ns += wait_ns;
-                waits++;
-                out.most_wait_ns = fmax(out.most_wait_ns, wait_ns);
-                if (now + SECOND_NS > end) {
-                    out.last_wait_ns = fmax(out.last_wait_ns, wait_ns);
-                }
-            }
-            pacing_note_sent(pacers[s], claimed, card_waiting(c));
-            out.sent[s] += claimed;
-            out.batches++;
+        uint64_t now;
+        if (pacing_look_due(pacer)) {
+            pacing_note_waiting(pacer, card_waiting(c));
+            out.looks++;
         }
+        const uint32_t claimed = pacing_wait(pacer, TX_BURST_MAX, &now);
+        for (uint32_t i = 0; i < claimed; i++) {
+            free_at                = fmax(free_at, (double)now) + card_ns;
+            leaves[head++ % DEPTH] = free_at;
+            const double wait_ns   = free_at - card_ns - (double)now;
+            sum_wait_ns += wait_ns;
+            waits++;
+            out.most_wait_ns = fmax(out.most_wait_ns, wait_ns);
+            if (now + SECOND_NS > end) {
+                out.last_wait_ns = fmax(out.last_wait_ns, wait_ns);
+            }
+        }
+        pacing_note_sent(pacer, claimed, card_waiting(c));
+        out.sent += claimed;
+        out.batches++;
     }
-    for (int s = 0; s < streams; s++) {
-        out.given_up[s] = pacing_frames_given_up(pacers[s]);
-        out.rate_pct    = s == 0 ? pacing_rate_pct(pacers[s]) : out.rate_pct;
-        pacing_destroy(pacers[s]);
-    }
+    out.given_up = pacing_frames_given_up(pacer);
+    out.rate_pct = pacing_rate_pct(pacer);
+    pacing_destroy(pacer);
     out.mean_wait_ns = sum_wait_ns / (double)waits;
     fprintf(stderr,
             "    sent %" PRIu64 " given up %" PRIu64 " wait mean %.3f most %.3f last %.3f ms\n",
-            out.sent[0] + out.sent[1], out.given_up[0] + out.given_up[1], out.mean_wait_ns / 1e6,
-            out.most_wait_ns / 1e6, out.last_wait_ns / 1e6);
+            out.sent, out.given_up, out.mean_wait_ns / 1e6, out.most_wait_ns / 1e6,
+            out.last_wait_ns / 1e6);
     return out;
 }
 
@@ -163,39 +150,38 @@ static uint64_t frames_in(double load_pct, double seconds)
 
 TEST(a_clean_run_gives_up_nothing)
 {
-    const outcome_t out = run(&(card_case_t){.load_pct = {100}, .seconds = 10});
-    ASSERT_EQ(0, out.given_up[0]);
-    ASSERT_IN_RANGE(out.sent[0], frames_in(100, 10), frames_in(100, 10) + 2);
+    const outcome_t out = run(&(card_case_t){.load_pct = 100, .seconds = 10});
+    ASSERT_EQ(0, out.given_up);
+    ASSERT_IN_RANGE(out.sent, frames_in(100, 10), frames_in(100, 10) + 2);
 }
 
 TEST(late_reports_are_no_queue)
 {
     const outcome_t out = run(&(card_case_t){
-        .load_pct = {100}, .seconds = 10, .batch = LATE_BATCH, .batch_ns = LATE_BATCH_NS});
-    ASSERT_EQ(0, out.given_up[0]);
-    ASSERT_IN_RANGE(out.sent[0], frames_in(100, 10), frames_in(100, 10) + 2);
+        .load_pct = 100, .seconds = 10, .batch = LATE_BATCH, .batch_ns = LATE_BATCH_NS});
+    ASSERT_EQ(0, out.given_up);
+    ASSERT_IN_RANGE(out.sent, frames_in(100, 10), frames_in(100, 10) + 2);
 }
 
 /* What was due in a stall and not sent is counted, and nothing waits for it. */
 TEST(a_stall_on_a_full_line_leaves_no_queue)
 {
-    const outcome_t out = run(&(card_case_t){.load_pct = {100}, .seconds = 5, .stalls_ms = {15}});
+    const outcome_t out = run(&(card_case_t){.load_pct = 100, .seconds = 5, .stalls_ms = {15}});
     ASSERT_TRUE(out.most_wait_ns < 1e6);
-    ASSERT_IN_RANGE(out.given_up[0], frames_in(100, 0.0145), frames_in(100, 0.0151) + 1);
-    ASSERT_IN_RANGE(out.sent[0] + out.given_up[0], frames_in(100, 5) - 1, frames_in(100, 5) + 2);
+    ASSERT_IN_RANGE(out.given_up, frames_in(100, 0.0145), frames_in(100, 0.0151) + 1);
+    ASSERT_IN_RANGE(out.sent + out.given_up, frames_in(100, 5) - 1, frames_in(100, 5) + 2);
 }
 
 TEST(long_stalls_leave_no_queue_either)
 {
     for (int late = 0; late < 2; late++) {
-        const outcome_t out = run(&(card_case_t){.load_pct  = {100},
+        const outcome_t out = run(&(card_case_t){.load_pct  = 100,
                                                  .seconds   = 18,
                                                  .stalls_ms = {4, 68, 12, 31, 15, 50, 8, 20},
                                                  .batch     = late ? LATE_BATCH : 1,
                                                  .batch_ns  = late ? LATE_BATCH_NS : 0});
         ASSERT_TRUE(out.most_wait_ns < 1e6);
-        ASSERT_IN_RANGE(out.sent[0] + out.given_up[0], frames_in(100, 18) - 8,
-                        frames_in(100, 18) + 8);
+        ASSERT_IN_RANGE(out.sent + out.given_up, frames_in(100, 18) - 8, frames_in(100, 18) + 8);
     }
 }
 
@@ -203,42 +189,32 @@ TEST(long_stalls_leave_no_queue_either)
 TEST(a_card_with_a_slower_clock_builds_no_growing_queue)
 {
     for (int late = 0; late < 2; late++) {
-        const outcome_t out = run(&(card_case_t){.load_pct = {100},
+        const outcome_t out = run(&(card_case_t){.load_pct = 100,
                                                  .seconds  = 120,
                                                  .slow_ppm = 100,
                                                  .batch    = late ? LATE_BATCH : 1,
                                                  .batch_ns = late ? LATE_BATCH_NS : 0});
         ASSERT_TRUE(out.most_wait_ns < 3e6);
         /* As much as the clocks differ, and no more than one queue above it. */
-        ASSERT_TRUE(out.given_up[0] > 0);
-        ASSERT_TRUE(out.given_up[0] <= frames_in(100, 120) / 5000);
+        ASSERT_TRUE(out.given_up > 0);
+        ASSERT_TRUE(out.given_up <= frames_in(100, 120) / 5000);
     }
 }
 
 TEST(a_stall_below_the_full_line_is_made_up)
 {
-    const outcome_t out = run(&(card_case_t){.load_pct = {99}, .seconds = 5, .stalls_ms = {15}});
+    const outcome_t out = run(&(card_case_t){.load_pct = 99, .seconds = 5, .stalls_ms = {15}});
     ASSERT_TRUE(out.last_wait_ns < 0.3e6);
     /* 10 of the 15 ms, as at any lower rate. */
-    ASSERT_IN_RANGE(out.given_up[0], frames_in(99, 0.0045), frames_in(99, 0.0055) + 1);
-}
-
-/* Each would have room to catch up on its own. Together they fill the line. */
-TEST(two_streams_never_catch_up_beyond_their_line)
-{
-    const outcome_t out =
-        run(&(card_case_t){.load_pct = {60, 40}, .seconds = 5, .stalls_ms = {15, 15}});
-    ASSERT_TRUE(out.most_wait_ns < 1e6);
-    ASSERT_TRUE(out.given_up[0] >= frames_in(60, 0.028));
-    ASSERT_TRUE(out.given_up[1] >= frames_in(40, 0.028));
+    ASSERT_IN_RANGE(out.given_up, frames_in(99, 0.0045), frames_in(99, 0.0055) + 1);
 }
 
 TEST(a_card_that_never_shows_a_frame_waiting_gets_a_little_less)
 {
     const outcome_t out = run(
-        &(card_case_t){.load_pct = {100}, .seconds = 120, .slow_ppm = 100, .never_waiting = true});
+        &(card_case_t){.load_pct = 100, .seconds = 120, .slow_ppm = 100, .never_waiting = true});
     ASSERT_TRUE(out.most_wait_ns < 1e6);
-    ASSERT_IN_RANGE(out.sent[0], frames_in(99.97, 120), frames_in(99.99, 120));
+    ASSERT_IN_RANGE(out.sent, frames_in(99.97, 120), frames_in(99.99, 120));
 }
 
 /* Such a card is offered less, which is not a shortfall of this computer: no slot is given
@@ -248,11 +224,11 @@ TEST(the_lower_rate_is_no_shortfall_at_any_size)
     static const uint32_t sizes[] = {64, 128, 256, 512, 1024, 1280, 1518, 2048, 4096, 9000};
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         const outcome_t out  = run(&(card_case_t){
-             .load_pct = {100}, .frame_size = sizes[i], .seconds = 60, .never_waiting = true});
+             .load_pct = 100, .frame_size = sizes[i], .seconds = 60, .never_waiting = true});
         const double    full = 60e9 / frame_ns(sizes[i]);
-        ASSERT_EQ(0, out.given_up[0]);
+        ASSERT_EQ(0, out.given_up);
         ASSERT_TRUE(fabs(out.rate_pct - 99.98) < 1e-9);
-        ASSERT_IN_RANGE((double)out.sent[0], full * 0.9998 - 1, full * 0.9998 + 2);
+        ASSERT_IN_RANGE((double)out.sent, full * 0.9998 - 1, full * 0.9998 + 2);
     }
 }
 
@@ -260,23 +236,23 @@ TEST(the_lower_rate_is_no_shortfall_at_any_size)
  * that, 17 ms would stand there after a minute. */
 TEST(a_card_that_tells_only_later_is_heard)
 {
-    const outcome_t out = run(&(card_case_t){.load_pct = {100},
+    const outcome_t out = run(&(card_case_t){.load_pct = 100,
                                              .seconds  = 60,
                                              .slow_ppm = 500,
                                              .batch    = LATE_BATCH,
                                              .batch_ns = LATE_BATCH_NS,
                                              .quiet_ns = SECOND_NS});
-    ASSERT_TRUE(out.given_up[0] > 0);
+    ASSERT_TRUE(out.given_up > 0);
     ASSERT_TRUE(out.most_wait_ns < 3e6);
 }
 
 /* Asking costs a call into the kernel, and a window needs only so many answers. */
 TEST(the_card_is_asked_every_half_millisecond_or_every_batch)
 {
-    const outcome_t fast = run(&(card_case_t){.load_pct = {100}, .seconds = 10});
+    const outcome_t fast = run(&(card_case_t){.load_pct = 100, .seconds = 10});
     ASSERT_TRUE(fast.looks <= 10 * 2200);
     ASSERT_TRUE(fast.looks >= 10 * 1000);
-    const outcome_t slow = run(&(card_case_t){.load_pct = {10}, .seconds = 10});
+    const outcome_t slow = run(&(card_case_t){.load_pct = 10, .seconds = 10});
     /* The first frame goes out at once, so the look before the second would come too soon. */
     ASSERT_EQ(slow.batches - 1, slow.looks);
 }
@@ -305,7 +281,6 @@ int main(void)
     RUN_TEST(long_stalls_leave_no_queue_either);
     RUN_TEST(a_card_with_a_slower_clock_builds_no_growing_queue);
     RUN_TEST(a_stall_below_the_full_line_is_made_up);
-    RUN_TEST(two_streams_never_catch_up_beyond_their_line);
     RUN_TEST(a_card_that_never_shows_a_frame_waiting_gets_a_little_less);
     RUN_TEST(the_lower_rate_is_no_shortfall_at_any_size);
     RUN_TEST(a_card_that_tells_only_later_is_heard);

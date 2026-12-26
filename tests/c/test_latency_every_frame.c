@@ -125,7 +125,7 @@ static bool y1564_perf(rfc2544_ctx_t *ctx)
 {
     const y1564_service_t service = y1564_service();
     y1564_perf_result_t   result;
-    return y1564_perf_test(ctx, &service, 1, &result) == 0 && result.service_pass;
+    return y1564_perf_test(ctx, &service, 1, 1, &result) == 0 && result.service_pass;
 }
 
 /* RFC 2544 latency has no limit; what it must do is report the slow frames. */

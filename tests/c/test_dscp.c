@@ -123,7 +123,7 @@ static void every_stream(rfc2544_ctx_t *ctx)
     y1564_default_sla(&service.sla);
     service.sla.cir_mbps = 2.0;
     y1564_perf_result_t perf;
-    ret = y1564_perf_test(ctx, &service, 1, &perf);
+    ret = y1564_perf_test(ctx, &service, 1, 1, &perf);
     expect(ctx, "y1564_perf_test", ret, perf.frames_rx);
 }
 

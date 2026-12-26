@@ -101,7 +101,7 @@ static int perf_test(bool sends)
     }
     y1564_service_t     service = test_service();
     y1564_perf_result_t result;
-    int                 ret = y1564_perf_test(ctx, &service, 1, &result);
+    int                 ret = y1564_perf_test(ctx, &service, 1, 1, &result);
     rfc2544_cleanup(ctx);
     if (ret < 0) {
         fprintf(stderr, "y1564_perf_test: %d\n", ret);

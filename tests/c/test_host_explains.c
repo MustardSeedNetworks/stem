@@ -194,7 +194,7 @@ static outcome_t run_y1564(rfc2544_ctx_t *ctx)
     service.sla.fdv_threshold_ms  = delay_limit_ms();
     service.sla.flr_threshold_pct = LOSS_LIMIT_PCT;
     y1564_perf_result_t r;
-    if (y1564_perf_test(ctx, &service, 2, &r) < 0) {
+    if (y1564_perf_test(ctx, &service, 1, 2, &r) < 0) {
         abort();
     }
     return (outcome_t){r.service_pass, r.host_explains, r.flr_pct};

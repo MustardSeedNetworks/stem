@@ -70,7 +70,6 @@ pacing_ctx_t *pacing_create(uint64_t line_rate_bps, double frame_size, double ra
 void          pacing_set_rate(pacing_ctx_t *ctx, double rate_pct);
 bool          pacing_due(const pacing_ctx_t *ctx);
 uint64_t      pacing_host_frames(const pacing_ctx_t *ctx);
-void          pacing_record_tx(pacing_ctx_t *ctx, uint32_t packets, uint32_t bytes);
 void          pacing_reset(pacing_ctx_t *ctx);
 void          pacing_destroy(pacing_ctx_t *ctx);
 
@@ -204,6 +203,9 @@ void y1564_default_config(y1564_config_t *config)
  * Y.1564 step trial result (internal)
  */
 #define Y1564_STEP_WARMUP_SEC 2
+#define Y1564_PERF_WARMUP_SEC 5
+
+#define Y1564_SLOT_SIZE ((size_t)(IMIX_MAX_FRAME_SIZE - RFC2544_FCS_SIZE))
 
 typedef struct {
     uint64_t     frames_tx;
@@ -245,8 +247,74 @@ static bool y1564_host_explains(const y1564_trial_t *trial, const y1564_sla_t *s
            host_explains(trial->fdv_ms, sla->fdv_threshold_ms, trial->host_delay.most_ms);
 }
 
+/* One service's part of a trial: what it sends and what came back of it. */
+typedef struct {
+    const y1564_service_t *service;
+    double                 rate_mbps;
+    imix_config_t          mix;
+    double                 mean_size;
+    double                 share; /* Of the frames of all services */
+    y1564_templates_t      templates;
+    uint32_t               seq_num;
+    uint64_t               frames_tx;
+    uint64_t               bytes_tx;
+    uint64_t               frames_rx;
+    uint64_t               bytes_rx;
+    frames_seen_t         *seen;
+    latency_recorder_t    *latency;
+} y1564_stream_t;
+
+/* Whose frame goes out in each slot of the one pacer that all services share, and of which
+ * size. A pacer each would let frames fall due together, and the wait for the line would
+ * count as the path's delay. */
+typedef struct {
+    uint64_t        slots;
+    uint64_t        taken[Y1564_MAX_SERVICES];
+    imix_schedule_t sizes[Y1564_MAX_SERVICES];
+} y1564_schedule_t;
+
+static void y1564_schedule_init(y1564_schedule_t *schedule, const y1564_stream_t *streams,
+                                uint32_t count)
+{
+    memset(schedule, 0, sizeof(*schedule));
+    for (uint32_t s = 0; s < count; s++) {
+        imix_schedule_init(&schedule->sizes[s], &streams[s].mix);
+    }
+}
+
+/* Of the services that have had less than their share, the one whose next frame is due
+ * first. None is ever a whole frame away from its share (Tijdeman's schedule). */
+static uint32_t y1564_schedule_next(y1564_schedule_t *schedule, const y1564_stream_t *streams,
+                                    uint32_t count)
+{
+    uint32_t next     = 0;
+    double   next_due = INFINITY;
+    schedule->slots++;
+    for (uint32_t s = 0; s < count; s++) {
+        const double taken = (double)schedule->taken[s];
+        const double due   = (taken + 1.0) / streams[s].share;
+        if (streams[s].share * (double)schedule->slots > taken && due < next_due) {
+            next     = s;
+            next_due = due;
+        }
+    }
+    schedule->taken[next]++;
+    return next;
+}
+
+/* Frames due that the card did not take are the next ones due, or a service would lose
+ * more than its share of them. */
+static void y1564_schedule_unsend(y1564_schedule_t *schedule, const y1564_schedule_t *before,
+                                  const y1564_stream_t *streams, uint32_t count, uint32_t sent)
+{
+    *schedule = *before;
+    for (uint32_t i = 0; i < sent; i++) {
+        imix_schedule_next(&schedule->sizes[y1564_schedule_next(schedule, streams, count)]);
+    }
+}
+
 /**
- * Drain one receive batch, counting this service's frames sent inside the
+ * Drain one receive batch, counting for each service its frames sent inside the
  * measured window.
  *
  * A frame stamped during warmup, or by an earlier step, can come back after
@@ -257,280 +325,133 @@ static bool y1564_host_explains(const y1564_trial_t *trial, const y1564_sla_t *s
  *                          measured window
  */
 static void y1564_receive_measured(rfc2544_ctx_t *ctx, worker_ctx_t *wctx, packet_t *rx_pkts,
-                                   uint32_t service_id, uint64_t warmup_last_tx_ns,
-                                   frames_seen_t *seen, uint64_t *frames_rx, uint64_t *bytes_rx,
-                                   latency_recorder_t *latency)
+                                   y1564_stream_t *streams, uint32_t count,
+                                   uint64_t warmup_last_tx_ns)
 {
     int recv_count = ctx->platform->recv_batch(wctx, rx_pkts, 64);
     for (int i = 0; i < recv_count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
         const uint8_t *data = untagged_frame(ctx, &rx_pkts[i], &len, &tags);
-        if (!y1564_is_valid_response(data, len) || y1564_get_service_id(data, len) != service_id) {
+        if (!y1564_is_valid_response(data, len)) {
             continue;
+        }
+        const uint32_t service_id = y1564_get_service_id(data, len);
+        uint32_t       s          = 0;
+        while (s < count && streams[s].service->service_id != service_id) {
+            s++;
         }
         uint64_t tx_ts = y1564_get_tx_timestamp(data, len);
-        if (tx_ts <= warmup_last_tx_ns) {
+        if (s == count || tx_ts <= warmup_last_tx_ns) {
             continue;
         }
+        y1564_stream_t *stream = &streams[s];
         /* Once however often it comes back, as in core.c (stem#2534). */
-        if (!frames_seen_first(seen, y1564_get_seq_num(data, len))) {
+        if (!frames_seen_first(stream->seen, y1564_get_seq_num(data, len))) {
             continue;
         }
-        (*frames_rx)++;
+        stream->frames_rx++;
         note_marks(ctx, data, tags);
         /* As it was sent: a tag lost on the way is no lost rate. */
-        *bytes_rx += len + (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0) + RFC2544_FCS_SIZE;
-        latency_record(latency, tx_ts, rx_pkts[i].timestamp);
+        stream->bytes_rx += len + (ctx->vlan_tag != 0 ? VLAN_HDR_LEN : 0) + RFC2544_FCS_SIZE;
+        latency_record(stream->latency, tx_ts, rx_pkts[i].timestamp);
     }
     if (recv_count > 0) {
         ctx->platform->release_batch(wctx, rx_pkts, recv_count);
     }
 }
 
-/**
- * Run a single Y.1564 step trial
- *
- * @param ctx          Test context
- * @param service      Service configuration
- * @param rate_mbps    Target rate in Mbps
- * @param duration_sec Trial duration
- * @param warmup_sec   Warmup period
- * @param result       Output trial result
- * @return 0 on success, negative on error
- */
-static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, double rate_mbps,
-                          uint32_t duration_sec, uint32_t warmup_sec, y1564_trial_t *result)
+static bool y1564_all_back(const y1564_stream_t *streams, uint32_t count)
 {
-    if (!ctx || !service || !result) {
+    for (uint32_t s = 0; s < count; s++) {
+        if (streams[s].frames_rx < streams[s].frames_tx) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static int y1564_open_stream(const rfc2544_ctx_t *ctx, y1564_stream_t *stream,
+                             const y1564_service_t *service, double rate_mbps)
+{
+    if (rate_mbps <= 0) {
+        y1564_log(LOG_ERROR, "Service %u: the rate must be above 0", service->service_id);
         return -EINVAL;
     }
-
-    memset(result, 0, sizeof(*result));
-
-    /* The daemon runs Y.1564 on a fresh context, which no RFC 2544 entry
-     * point has prepared (#1411). */
-    int prepare_ret = rfc2544_prepare_platform(ctx);
-    if (prepare_ret < 0) {
-        y1564_log(LOG_ERROR, "Failed to prepare a platform: %d", prepare_ret);
-        return prepare_ret;
-    }
-
-    /* Get platform and worker */
-    const platform_ops_t *platform = rfc2544_get_platform(ctx);
-    worker_ctx_t         *wctx     = rfc2544_get_worker(ctx, 0);
-    if (!platform || !wctx) {
-        return -EINVAL;
-    }
-
-    uint64_t line_rate = rfc2544_get_line_rate_ctx(ctx);
-
-    /* Validate line_rate to prevent division by zero */
-    if (line_rate == 0) {
-        y1564_log(LOG_ERROR, "Invalid line rate (0) - cannot calculate rate percentage");
-        return -EINVAL;
-    }
-
     /* A fixed frame size is the one-entry case of an EMIX stream. */
-    const imix_config_t  fixed = {.entry_count = 1, .entries = {{service->frame_size, 1}}};
-    const imix_config_t *mix   = service->emix.entry_count > 0 ? &service->emix : &fixed;
-    if (imix_validate(mix, EXTENDED_MIN_FRAME_SIZE) < 0) {
+    const imix_config_t fixed = {.entry_count = 1, .entries = {{service->frame_size, 1}}};
+    stream->service           = service;
+    stream->rate_mbps         = rate_mbps;
+    stream->mix               = service->emix.entry_count > 0 ? service->emix : fixed;
+    if (imix_validate(&stream->mix, EXTENDED_MIN_FRAME_SIZE) < 0) {
         y1564_log(LOG_ERROR, "Service %u: frame sizes must be %d to %d bytes", service->service_id,
                   EXTENDED_MIN_FRAME_SIZE, IMIX_MAX_FRAME_SIZE);
         return -EINVAL;
     }
-
-    y1564_templates_t templates;
-    int               template_ret = build_y1564_templates(ctx, service, mix, &templates);
-    if (template_ret < 0) {
-        return template_ret;
-    }
-
-    /* The CIR is an information rate; what the line carries for it is more. */
-    const double mean_size = imix_mean_frame_size(mix);
-    const double rate_pct  = information_rate_load_pct(line_rate, mean_size, rate_mbps);
-    if (rate_pct > 100.0 + LOAD_EPSILON_PCT) {
-        y1564_log(LOG_ERROR, "%.2f Mbps with preamble and gap needs %.1f%% of the line", rate_mbps,
-                  rate_pct);
-        free_y1564_templates(&templates);
-        return -ERANGE;
-    }
-
-    /* Create pacing context */
-    pacing_ctx_t *pacer = pacing_create(line_rate, mean_size, rate_pct);
-    if (!pacer) {
-        free_y1564_templates(&templates);
+    stream->mean_size = imix_mean_frame_size(&stream->mix);
+    stream->latency   = latency_recorder_create();
+    stream->seen      = frames_seen_create();
+    if (!stream->latency || !stream->seen) {
         return -ENOMEM;
     }
+    return build_y1564_templates(ctx, service, &stream->mix, &stream->templates);
+}
 
-    /* Create trial timer */
-    trial_timer_t *timer = trial_timer_create(duration_sec, warmup_sec);
-    if (!timer) {
-        pacing_destroy(pacer);
-        free_y1564_templates(&templates);
-        return -ENOMEM;
+static void y1564_close_streams(y1564_stream_t *streams, uint32_t count)
+{
+    for (uint32_t s = 0; s < count; s++) {
+        free(streams[s].seen);
+        free(streams[s].latency);
+        free_y1564_templates(&streams[s].templates);
     }
+}
 
-    latency_recorder_t *latency = latency_recorder_create();
-    if (!latency) {
-        trial_timer_destroy(timer);
-        pacing_destroy(pacer);
-        free_y1564_templates(&templates);
-        return -ENOMEM;
+/* A pacer for the frames of all services, and each service's share of them. */
+static pacing_ctx_t *y1564_create_pacer(uint64_t line_rate, y1564_stream_t *streams, uint32_t count,
+                                        int *error)
+{
+    double load_pct   = 0;
+    double frames     = 0; /* In a microsecond */
+    double frame_bits = 0;
+    for (uint32_t s = 0; s < count; s++) {
+        /* The CIR is an information rate; what the line carries for it is more. */
+        load_pct +=
+            information_rate_load_pct(line_rate, streams[s].mean_size, streams[s].rate_mbps);
+        streams[s].share = streams[s].rate_mbps / (streams[s].mean_size * 8.0);
+        frames += streams[s].share;
+        frame_bits += streams[s].rate_mbps;
     }
-
-    /* One copy of a template per frame of a burst, as in run_trial_mix. */
-    const uint32_t slot_size = IMIX_MAX_FRAME_SIZE - RFC2544_FCS_SIZE;
-    uint8_t       *slots     = malloc((size_t)TX_BURST_MAX * slot_size);
-    frames_seen_t *seen      = frames_seen_create();
-    if (!slots || !seen) {
-        free(seen);
-        free(slots);
-        free(latency);
-        trial_timer_destroy(timer);
-        pacing_destroy(pacer);
-        free_y1564_templates(&templates);
-        return -ENOMEM;
+    if (load_pct > 100.0 + LOAD_EPSILON_PCT) {
+        y1564_log(LOG_ERROR, "%.2f Mbps with preamble and gap needs %.1f%% of the line", frame_bits,
+                  load_pct);
+        *error = -ERANGE;
+        return NULL;
     }
-    packet_t tx_pkts[TX_BURST_MAX];
-    uint32_t tx_sizes[TX_BURST_MAX] = {0};
-
-    imix_schedule_t schedule;
-    imix_schedule_init(&schedule, mix);
-
-    /* RX buffer */
-    packet_t rx_pkts[64];
-    memset(rx_pkts, 0, sizeof(rx_pkts));
-
-    /* Start trial */
-    uint32_t    seq_num           = 0;
-    uint64_t    frames_tx         = 0;
-    uint64_t    bytes_tx          = 0;
-    uint64_t    frames_rx         = 0;
-    uint64_t    bytes_rx          = 0;
-    uint64_t    warmup_last_tx_ns = 0;
-    poll_gaps_t gaps              = {0};
-    bool        in_measurement    = false;
-
-    trial_timer_start(timer);
-    pacing_reset(pacer);
-
-    y1564_log(LOG_DEBUG, "Step started: service=%u, rate=%.2f Mbps, duration=%us",
-              service->service_id, rate_mbps, duration_sec);
-
-    while (!trial_timer_expired(timer) && !rfc2544_is_cancelled(ctx)) {
-        /* Check warmup completion */
-        if (!in_measurement && !trial_timer_in_warmup(timer)) {
-            in_measurement = true;
-            seq_num        = 0;
-            frames_tx      = 0;
-            bytes_tx       = 0;
-            frames_rx      = 0;
-            bytes_rx       = 0;
-            latency_recorder_reset(latency);
-            gaps.last_ns = 0;
-            imix_schedule_init(&schedule, mix);
-            pacing_reset(pacer);
-            if (platform->take_kernel_drops) {
-                platform->take_kernel_drops(wctx);
-            }
-        }
-
-        /* TX: send every frame the pacer says is due */
-        uint64_t              tx_ts;
-        const uint32_t        burst        = claim_burst(ctx, wctx, pacer, &tx_ts);
-        const imix_schedule_t before_burst = schedule;
-        for (uint32_t i = 0; i < burst; i++) {
-            const uint32_t entry  = imix_schedule_next(&schedule);
-            const size_t   offset = (uint8_t *)templates.payloads[entry] - templates.buffers[entry];
-            uint8_t       *slot   = slots + (size_t)i * slot_size;
-            tx_sizes[i]           = mix->entries[entry].frame_size;
-            memcpy(slot, templates.buffers[entry], tx_sizes[i] - RFC2544_FCS_SIZE);
-            y1564_stamp_packet((y1564_payload_t *)(slot + offset), seq_num + i, tx_ts);
-            tx_pkts[i] = (packet_t){
-                .data      = slot,
-                .len       = tx_sizes[i] - RFC2544_FCS_SIZE,
-                .timestamp = tx_ts,
-                .seq_num   = seq_num + i,
-            };
-        }
-        if (!in_measurement) {
-            warmup_last_tx_ns = tx_ts;
-        }
-
-        int sent = send_burst(ctx, wctx, pacer, tx_pkts, burst);
-        if (sent < (int)burst) {
-            /* A frame that did not go out is the next one due, or the mix on the
-             * wire drifts from its ratio. */
-            imix_schedule_unsend(&schedule, &before_burst, sent > 0 ? (uint32_t)sent : 0);
-        }
-        if (sent > 0 && in_measurement) {
-            note_sent(tx_ts, get_timestamp_ns(), (uint32_t)sent, &gaps);
-            uint64_t burst_bytes = 0;
-            for (int i = 0; i < sent; i++) {
-                burst_bytes += tx_sizes[i];
-            }
-            frames_tx += (uint64_t)sent;
-            bytes_tx += burst_bytes;
-            seq_num += (uint32_t)sent;
-            pacing_record_tx(pacer, (uint32_t)sent, (uint32_t)burst_bytes);
-        }
-
-        /* Receive until the next send slot comes, so a reply is timed as it
-         * arrives rather than when the pacer next wakes (#1681). */
-        do {
-            if (in_measurement) {
-                note_poll(get_timestamp_ns(), &gaps);
-            }
-            y1564_receive_measured(ctx, wctx, rx_pkts, service->service_id, warmup_last_tx_ns, seen,
-                                   &frames_rx, &bytes_rx, latency);
-        } while (!pacing_due(pacer) && !rfc2544_is_cancelled(ctx));
+    for (uint32_t s = 0; s < count; s++) {
+        streams[s].share /= frames;
     }
+    *error = -ENOMEM;
+    return pacing_create(line_rate, frame_bits / frames / 8.0, load_pct);
+}
 
-    /* The wait for stragglers below sends nothing, so it is not part of the time
-     * the rate is over. */
-    const double elapsed = trial_timer_elapsed(timer);
-
-    /* Collect the replies still in flight, polling rather than sleeping so a
-     * late reply is timed as it arrives (#1681). */
-    uint64_t drain_until = get_timestamp_ns() + STRAGGLER_WAIT_NS;
-    while (frames_rx < frames_tx && !rfc2544_is_cancelled(ctx) &&
-           get_timestamp_ns() < drain_until) {
-        note_poll(get_timestamp_ns(), &gaps);
-        y1564_receive_measured(ctx, wctx, rx_pkts, service->service_id, warmup_last_tx_ns, seen,
-                               &frames_rx, &bytes_rx, latency);
-    }
-    /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
-    uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
-    if (kernel_drops > 0) {
-        y1564_log(LOG_WARN,
-                  "The test master's receive socket dropped %lu frames; the step counts them as "
-                  "loss",
-                  kernel_drops);
-    }
-
-    /* Calculate results */
-    result->frames_tx         = frames_tx;
-    result->frames_rx         = frames_rx;
-    result->elapsed_sec       = elapsed;
-    result->target_mbps       = rate_mbps;
-    result->offered_mbps      = calc_rate_mbps(bytes_tx, elapsed);
-    result->received_mbps     = calc_rate_mbps(bytes_rx, elapsed);
-    result->generator_limited = information_rate_short(frames_tx, mean_size, rate_mbps, elapsed);
-    result->host_delay        = stream_host_delay(&gaps, pacer);
-    result->host_frames       = kernel_drops + pacing_host_frames(pacer);
-
-    if (frames_tx > 0) {
-        /* Guard against underflow when rx > tx */
-        if (frames_rx >= frames_tx) {
-            result->flr_pct = 0.0;
-        } else {
-            result->flr_pct = 100.0 * (frames_tx - frames_rx) / frames_tx;
-        }
+static void y1564_trial_result(const y1564_stream_t *stream, double elapsed_sec,
+                               y1564_trial_t *result)
+{
+    result->frames_tx         = stream->frames_tx;
+    result->frames_rx         = stream->frames_rx;
+    result->elapsed_sec       = elapsed_sec;
+    result->target_mbps       = stream->rate_mbps;
+    result->offered_mbps      = calc_rate_mbps(stream->bytes_tx, elapsed_sec);
+    result->received_mbps     = calc_rate_mbps(stream->bytes_rx, elapsed_sec);
+    result->generator_limited = information_rate_short(stream->frames_tx, stream->mean_size,
+                                                       stream->rate_mbps, elapsed_sec);
+    if (stream->frames_rx < stream->frames_tx) {
+        result->flr_pct =
+            100.0 * (double)(stream->frames_tx - stream->frames_rx) / (double)stream->frames_tx;
     }
 
     latency_stats_t delay;
-    latency_recorder_stats(latency, &delay);
+    latency_recorder_stats(stream->latency, &delay);
     result->fd_avg_ms            = delay.avg_ns / 1e6;
     result->fd_min_ms            = delay.min_ns / 1e6;
     result->fd_max_ms            = delay.max_ns / 1e6;
@@ -543,18 +464,194 @@ static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, do
      * percentile; below 1000 frames that is the maximum. */
     result->fdv_ms = (delay.p999_ns - delay.min_ns) / 1e6;
 
-    y1564_log(LOG_DEBUG, "Step complete: tx=%lu, rx=%lu, FLR=%.4f%%, FD=%.2fms, FDV=%.2fms",
-              frames_tx, frames_rx, result->flr_pct, result->fd_avg_ms, result->fdv_ms);
+    y1564_log(LOG_DEBUG, "Service %u: tx=%lu, rx=%lu, FLR=%.4f%%, FD=%.2fms, FDV=%.2fms",
+              stream->service->service_id, result->frames_tx, result->frames_rx, result->flr_pct,
+              result->fd_avg_ms, result->fdv_ms);
+}
 
-    /* Cleanup */
-    free(seen);
+/* Send the frames of all services on one line at once, and measure each for itself. */
+static int y1564_run_streams(rfc2544_ctx_t *ctx, y1564_stream_t *streams, uint32_t count,
+                             pacing_ctx_t *pacer, trial_timer_t *timer, uint8_t *slots,
+                             y1564_trial_t *results)
+{
+    const platform_ops_t *platform = rfc2544_get_platform(ctx);
+    worker_ctx_t         *wctx     = rfc2544_get_worker(ctx, 0);
+    packet_t              tx_pkts[TX_BURST_MAX];
+    uint32_t              tx_owner[TX_BURST_MAX] = {0};
+    packet_t              rx_pkts[64];
+    memset(rx_pkts, 0, sizeof(rx_pkts));
+
+    uint64_t         warmup_last_tx_ns = 0;
+    poll_gaps_t      gaps              = {0};
+    bool             in_measurement    = false;
+    y1564_schedule_t schedule;
+    y1564_schedule_init(&schedule, streams, count);
+
+    trial_timer_start(timer);
+    pacing_reset(pacer);
+
+    while (!trial_timer_expired(timer) && !rfc2544_is_cancelled(ctx)) {
+        /* Check warmup completion */
+        if (!in_measurement && !trial_timer_in_warmup(timer)) {
+            in_measurement = true;
+            for (uint32_t s = 0; s < count; s++) {
+                streams[s].frames_rx = 0;
+                streams[s].bytes_rx  = 0;
+                latency_recorder_reset(streams[s].latency);
+            }
+            gaps.last_ns = 0;
+            y1564_schedule_init(&schedule, streams, count);
+            pacing_reset(pacer);
+            if (platform->take_kernel_drops) {
+                platform->take_kernel_drops(wctx);
+            }
+        }
+
+        /* TX: send every frame the pacer says is due */
+        uint64_t               tx_ts;
+        const uint32_t         burst        = claim_burst(ctx, wctx, pacer, &tx_ts);
+        const y1564_schedule_t before_burst = schedule;
+        for (uint32_t i = 0; i < burst; i++) {
+            const uint32_t  owner  = y1564_schedule_next(&schedule, streams, count);
+            y1564_stream_t *stream = &streams[owner];
+            const uint32_t  entry  = imix_schedule_next(&schedule.sizes[owner]);
+            const uint8_t  *buffer = stream->templates.buffers[entry];
+            const size_t    offset = (uint8_t *)stream->templates.payloads[entry] - buffer;
+            uint8_t        *slot   = slots + (size_t)i * Y1564_SLOT_SIZE;
+            const uint32_t  len    = stream->mix.entries[entry].frame_size - RFC2544_FCS_SIZE;
+            memcpy(slot, buffer, len);
+            y1564_stamp_packet((y1564_payload_t *)(slot + offset), stream->seq_num, tx_ts);
+            tx_owner[i] = owner;
+            tx_pkts[i]  = (packet_t){
+                 .data = slot, .len = len, .timestamp = tx_ts, .seq_num = stream->seq_num};
+            stream->seq_num++;
+        }
+        const int      ret  = send_burst(ctx, wctx, pacer, tx_pkts, burst);
+        const uint32_t sent = ret > 0 ? (uint32_t)ret : 0;
+        if (sent < burst) {
+            y1564_schedule_unsend(&schedule, &before_burst, streams, count, sent);
+            for (uint32_t i = sent; i < burst; i++) {
+                streams[tx_owner[i]].seq_num--;
+            }
+        }
+        if (!in_measurement) {
+            /* The measured frames are numbered from 0. */
+            warmup_last_tx_ns = tx_ts;
+            for (uint32_t s = 0; s < count; s++) {
+                streams[s].seq_num = 0;
+            }
+        } else if (sent > 0) {
+            note_sent(tx_ts, get_timestamp_ns(), sent, &gaps);
+            for (uint32_t i = 0; i < sent; i++) {
+                streams[tx_owner[i]].frames_tx++;
+                streams[tx_owner[i]].bytes_tx += tx_pkts[i].len + RFC2544_FCS_SIZE;
+            }
+        }
+
+        /* Receive until the next send slot comes, so a reply is timed as it
+         * arrives rather than when the pacer next wakes (#1681). */
+        do {
+            if (in_measurement) {
+                note_poll(get_timestamp_ns(), &gaps);
+            }
+            y1564_receive_measured(ctx, wctx, rx_pkts, streams, count, warmup_last_tx_ns);
+        } while (!pacing_due(pacer) && !rfc2544_is_cancelled(ctx));
+    }
+
+    /* The wait for stragglers below sends nothing, so it is not part of the time
+     * the rate is over. */
+    const double elapsed = trial_timer_elapsed(timer);
+
+    /* Collect the replies still in flight, polling rather than sleeping so a
+     * late reply is timed as it arrives (#1681). */
+    uint64_t drain_until = get_timestamp_ns() + STRAGGLER_WAIT_NS;
+    while (!y1564_all_back(streams, count) && !rfc2544_is_cancelled(ctx) &&
+           get_timestamp_ns() < drain_until) {
+        note_poll(get_timestamp_ns(), &gaps);
+        y1564_receive_measured(ctx, wctx, rx_pkts, streams, count, warmup_last_tx_ns);
+    }
+    /* The test master's own socket dropping frames reads as FLR (D-STEM-116). */
+    uint64_t kernel_drops = platform->take_kernel_drops ? platform->take_kernel_drops(wctx) : 0;
+    if (kernel_drops > 0) {
+        y1564_log(LOG_WARN,
+                  "The test master's receive socket dropped %lu frames; the step counts them as "
+                  "loss",
+                  kernel_drops);
+    }
+
+    const host_delay_t delay       = stream_host_delay(&gaps, pacer);
+    const double       host_frames = (double)pacing_host_frames(pacer);
+    for (uint32_t s = 0; s < count; s++) {
+        y1564_trial_result(&streams[s], elapsed, &results[s]);
+        results[s].host_delay = delay;
+        /* Whose frames the socket dropped is not known: it can have been any service's. */
+        results[s].host_frames = kernel_drops + (uint64_t)ceil(host_frames * streams[s].share);
+    }
+    return 0;
+}
+
+/**
+ * Run one trial with every service at once
+ *
+ * @param ctx          Test context
+ * @param services     Service configurations, each with its own service_id
+ * @param rates_mbps   Target rate of each, in Mbps
+ * @param count        How many, up to Y1564_MAX_SERVICES
+ * @param duration_sec Trial duration
+ * @param warmup_sec   Warmup period
+ * @param results      Output trial result of each service
+ * @return 0 on success, negative on error
+ */
+static int y1564_run_trial(rfc2544_ctx_t *ctx, const y1564_service_t *services,
+                           const double *rates_mbps, uint32_t count, uint32_t duration_sec,
+                           uint32_t warmup_sec, y1564_trial_t *results)
+{
+    memset(results, 0, count * sizeof(*results));
+
+    /* The daemon runs Y.1564 on a fresh context, which no RFC 2544 entry
+     * point has prepared (#1411). */
+    int ret = rfc2544_prepare_platform(ctx);
+    if (ret < 0) {
+        y1564_log(LOG_ERROR, "Failed to prepare a platform: %d", ret);
+        return ret;
+    }
+    if (!rfc2544_get_platform(ctx) || !rfc2544_get_worker(ctx, 0)) {
+        return -EINVAL;
+    }
+    const uint64_t line_rate = rfc2544_get_line_rate_ctx(ctx);
+    if (line_rate == 0) {
+        y1564_log(LOG_ERROR, "Invalid line rate (0) - cannot calculate rate percentage");
+        return -EINVAL;
+    }
+
+    y1564_stream_t streams[Y1564_MAX_SERVICES] = {0};
+    pacing_ctx_t  *pacer                       = NULL;
+    trial_timer_t *timer                       = NULL;
+    uint8_t       *slots                       = NULL;
+    for (uint32_t s = 0; ret == 0 && s < count; s++) {
+        ret = y1564_open_stream(ctx, &streams[s], &services[s], rates_mbps[s]);
+    }
+    if (ret == 0) {
+        pacer = y1564_create_pacer(line_rate, streams, count, &ret);
+    }
+    if (pacer) {
+        timer = trial_timer_create(duration_sec, warmup_sec);
+        /* One copy of a template per frame of a burst, as in run_trial_mix. */
+        slots = malloc((size_t)TX_BURST_MAX * Y1564_SLOT_SIZE);
+        ret = timer && slots ? y1564_run_streams(ctx, streams, count, pacer, timer, slots, results)
+                             : -ENOMEM;
+    }
     free(slots);
-    free(latency);
     trial_timer_destroy(timer);
     pacing_destroy(pacer);
-    free_y1564_templates(&templates);
+    y1564_close_streams(streams, count);
+    return ret;
+}
 
-    return 0;
+static int y1564_run_step(rfc2544_ctx_t *ctx, const y1564_service_t *service, double rate_mbps,
+                          uint32_t duration_sec, uint32_t warmup_sec, y1564_trial_t *result)
+{
+    return y1564_run_trial(ctx, service, &rate_mbps, 1, duration_sec, warmup_sec, result);
 }
 
 /* ============================================================================
@@ -795,72 +892,86 @@ int y1564_config_test(rfc2544_ctx_t *ctx, const y1564_service_t *service,
  * Service Performance Test
  * ============================================================================ */
 
-int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *service, uint32_t duration_sec,
-                    y1564_perf_result_t *result)
+/* Whether the service held its limits in the trial. */
+static void y1564_judge_performance(const y1564_service_t *service, const y1564_trial_t *trial,
+                                    uint32_t duration_sec, y1564_perf_result_t *result)
 {
-    if (!ctx || !service || !result) {
+    const y1564_sla_t *sla = &service->sla;
+    /* As in the configuration test, nothing sent is nothing measured (#1482). */
+    const bool measured = trial->frames_tx > 0;
+    if (!measured) {
+        y1564_log(LOG_ERROR, "Service %u: no frames sent (frame size %u)", service->service_id,
+                  service->frame_size);
+    }
+    const bool delay_measured = trial->frames_timed > 0 && trial->frames_untimed == 0;
+
+    *result = (y1564_perf_result_t){
+        .service_id           = service->service_id,
+        .duration_sec         = duration_sec,
+        .target_rate_mbps     = trial->target_mbps,
+        .offered_rate_mbps    = trial->offered_mbps,
+        .received_rate_mbps   = trial->received_mbps,
+        .generator_limited    = trial->generator_limited,
+        .frames_tx            = trial->frames_tx,
+        .frames_rx            = trial->frames_rx,
+        .flr_pct              = trial->flr_pct,
+        .fd_avg_ms            = trial->fd_avg_ms,
+        .fd_min_ms            = trial->fd_min_ms,
+        .fd_max_ms            = trial->fd_max_ms,
+        .fdv_ms               = trial->fdv_ms,
+        .host_stall_max_ms    = trial->host_delay.stall_ms,
+        .frames_timed         = trial->frames_timed,
+        .frames_untimed       = trial->frames_untimed,
+        .percentile_error_pct = trial->percentile_error_pct,
+        .delay_measured       = delay_measured,
+        .flr_pass             = measured && trial->flr_pct <= sla->flr_threshold_pct,
+        .fd_pass              = delay_measured && trial->fd_avg_ms <= sla->fd_threshold_ms,
+        .fdv_pass             = delay_measured && trial->fdv_ms <= sla->fdv_threshold_ms,
+        .host_limited         = measured && y1564_host_limited(trial->host_delay.most_ms, sla),
+    };
+    result->service_pass  = result->flr_pass && result->fd_pass && result->fdv_pass;
+    result->host_explains = !result->service_pass && y1564_host_explains(trial, sla);
+
+    y1564_log(LOG_INFO, "Service %u (%s): FLR=%.4f%%, FD=%.2fms, FDV=%.2fms of %llu frames timed%s",
+              service->service_id, service->service_name, result->flr_pct, result->fd_avg_ms,
+              result->fdv_ms, (unsigned long long)result->frames_timed,
+              result->host_limited ? " [host limited]" : "");
+}
+
+int y1564_perf_test(rfc2544_ctx_t *ctx, const y1564_service_t *services, uint32_t count,
+                    uint32_t duration_sec, y1564_perf_result_t *results)
+{
+    if (!ctx || !services || !results || count == 0 || count > Y1564_MAX_SERVICES) {
         return -EINVAL;
     }
+    memset(results, 0, count * sizeof(*results));
 
-    memset(result, 0, sizeof(*result));
-    result->service_id   = service->service_id;
-    result->duration_sec = duration_sec;
+    double cirs[Y1564_MAX_SERVICES];
+    for (uint32_t s = 0; s < count; s++) {
+        for (uint32_t other = 0; other < s; other++) {
+            if (services[other].service_id == services[s].service_id) {
+                y1564_log(LOG_ERROR, "Two services have the number %u", services[s].service_id);
+                return -EINVAL;
+            }
+        }
+        cirs[s] = services[s].sla.cir_mbps;
+        y1564_log(LOG_INFO,
+                  "Service Performance Test: service=%u (%s), CIR=%.2f Mbps, duration=%um",
+                  services[s].service_id, services[s].service_name, cirs[s], duration_sec / 60);
+    }
 
-    uint32_t warmup_sec = 5; /* 5 second warmup for performance test */
-
-    y1564_log(LOG_INFO, "Service Performance Test: service=%u (%s), CIR=%.2f Mbps, duration=%um",
-              service->service_id, service->service_name, service->sla.cir_mbps, duration_sec / 60);
-
-    /* Run performance trial at full CIR */
-    y1564_trial_t trial;
-    int ret = y1564_run_step(ctx, service, service->sla.cir_mbps, duration_sec, warmup_sec, &trial);
-
+    y1564_trial_t trials[Y1564_MAX_SERVICES];
+    const int     ret =
+        y1564_run_trial(ctx, services, cirs, count, duration_sec, Y1564_PERF_WARMUP_SEC, trials);
     if (ret < 0) {
         y1564_log(LOG_ERROR, "Performance test failed: %d", ret);
         return ret;
     }
-
     if (rfc2544_is_cancelled(ctx)) {
         return -ECANCELED;
     }
-
-    /* Store results */
-    result->target_rate_mbps   = trial.target_mbps;
-    result->offered_rate_mbps  = trial.offered_mbps;
-    result->received_rate_mbps = trial.received_mbps;
-    result->generator_limited  = trial.generator_limited;
-    result->frames_tx          = trial.frames_tx;
-    result->frames_rx          = trial.frames_rx;
-    result->flr_pct            = trial.flr_pct;
-    result->fd_avg_ms          = trial.fd_avg_ms;
-    result->fd_min_ms          = trial.fd_min_ms;
-    result->fd_max_ms          = trial.fd_max_ms;
-    result->fdv_ms             = trial.fdv_ms;
-    result->host_stall_max_ms  = trial.host_delay.stall_ms;
-
-    /* As in the configuration test, nothing sent is nothing measured (#1482). */
-    bool measured = trial.frames_tx > 0;
-    if (!measured) {
-        y1564_log(LOG_ERROR, "Performance test transmitted no frames (frame size %u)",
-                  service->frame_size);
+    for (uint32_t s = 0; s < count; s++) {
+        y1564_judge_performance(&services[s], &trials[s], duration_sec, &results[s]);
     }
-    result->frames_timed         = trial.frames_timed;
-    result->frames_untimed       = trial.frames_untimed;
-    result->percentile_error_pct = trial.percentile_error_pct;
-    result->delay_measured       = trial.frames_timed > 0 && trial.frames_untimed == 0;
-    result->flr_pass             = measured && (trial.flr_pct <= service->sla.flr_threshold_pct);
-    result->fd_pass  = result->delay_measured && (trial.fd_avg_ms <= service->sla.fd_threshold_ms);
-    result->fdv_pass = result->delay_measured && (trial.fdv_ms <= service->sla.fdv_threshold_ms);
-    result->service_pass  = result->flr_pass && result->fd_pass && result->fdv_pass;
-    result->host_limited  = measured && y1564_host_limited(trial.host_delay.most_ms, &service->sla);
-    result->host_explains = !result->service_pass && y1564_host_explains(&trial, &service->sla);
-
-    y1564_log(LOG_INFO,
-              "Service Performance Test finished: FLR=%.4f%%, FD=%.2fms, FDV=%.2fms of %llu "
-              "frames timed%s",
-              result->flr_pct, result->fd_avg_ms, result->fdv_ms,
-              (unsigned long long)result->frames_timed,
-              result->host_limited ? " [host limited]" : "");
-
     return 0;
 }

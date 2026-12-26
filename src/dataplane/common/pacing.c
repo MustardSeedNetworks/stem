@@ -87,7 +87,6 @@ struct pacing_ctx {
 
     /* The line and the frames that wait for it */
     double   rate_pct;       /* Of the line, this stream */
-    double   others_pct;     /* Of the line, the streams beside it */
     double   frame_line_ns;  /* How long the line takes to carry a frame; 0 if not known */
     uint64_t window_from_ns; /* 0 before the first look */
     double   least_wait_ns;  /* In this window */
@@ -225,20 +224,6 @@ void pacing_set_rate(pacing_ctx_t *ctx, double rate_pct)
 }
 
 /**
- * Tell the pacer what else its line carries, so that all of them together never catch up
- * faster than the line can send
- *
- * @param ctx Pacing context
- * @param others_pct The rates of the other streams, as percentage of line rate
- */
-void pacing_share_line(pacing_ctx_t *ctx, double others_pct)
-{
-    if (ctx) {
-        ctx->others_pct = others_pct;
-    }
-}
-
-/**
  * Enable/disable busy-wait mode
  *
  * @param ctx Pacing context
@@ -272,11 +257,10 @@ bool pacing_due(const pacing_ctx_t *ctx)
 /* How many times its rate a late pacer may send at: never more than its line has free. */
 static double catch_up_speed(const pacing_ctx_t *ctx)
 {
-    const double load_pct = ctx->rate_pct + ctx->others_pct;
-    if (ctx->line_rate_bps == 0 || load_pct <= 0) {
+    if (ctx->line_rate_bps == 0 || ctx->rate_pct <= 0) {
         return 1.0;
     }
-    return fmin(CATCH_UP_SPEED, (100.0 - LINE_RESERVE_PCT) / load_pct);
+    return fmin(CATCH_UP_SPEED, (100.0 - LINE_RESERVE_PCT) / ctx->rate_pct);
 }
 
 /** The rate the pacer sends at, as percentage of line rate. */

@@ -129,7 +129,7 @@ static int y1564_perf(rfc2544_ctx_t *ctx)
 {
     const y1564_service_t s = service();
     y1564_perf_result_t   r;
-    return y1564_perf_test(ctx, &s, 60, &r);
+    return y1564_perf_test(ctx, &s, 1, 60, &r);
 }
 
 static int rfc2889(rfc2544_ctx_t *ctx, bool broadcast)
