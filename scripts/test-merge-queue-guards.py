@@ -98,6 +98,16 @@ if [[ "${joined}" == *releases/latest* ]]; then
   exit 0
 fi
 
+# FAKE_NIGHTLY_ISSUE is the title of an open issue; "none" stands for no issue.
+if [[ "${joined}" == issue\ list* ]]; then
+  if [[ "${FAKE_NIGHTLY_ISSUE:-none}" == none ]]; then
+    emit '[]'
+  else
+    emit "$(jq -cn --arg title "${FAKE_NIGHTLY_ISSUE}" '[{number: 77, title: $title}]')"
+  fi
+  exit 0
+fi
+
 if [[ "${joined}" == pr\ list* ]]; then
   emit '[{"number":1822,"labels":[],"isCrossRepository":false}]'
   exit 0
@@ -233,6 +243,17 @@ class EnqueueWaitsForCIComplete(unittest.TestCase):
                 proc = self.run_enqueue(FAKE_RELEASE_AGE=age)
                 self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout + proc.gh_log)
                 self.assertEqual(proc.gh_log.count("jump=true"), 1)
+
+    def test_failed_nightly_run_holds_the_release_pr(self) -> None:
+        proc = self.run_enqueue(FAKE_NIGHTLY_ISSUE="Nightly full suite failed on main")
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout + proc.gh_log)
+        self.assertIn("Holding: the nightly full suite is failing (#77)", proc.stdout)
+        self.assertNotIn("enqueuePullRequest", proc.gh_log)
+
+    def test_an_issue_with_a_similar_title_does_not_hold(self) -> None:
+        proc = self.run_enqueue(FAKE_NIGHTLY_ISSUE="Why Nightly full suite failed on main")
+        self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout + proc.gh_log)
+        self.assertEqual(proc.gh_log.count("jump=true"), 1)
 
     def test_missing_ci_complete_does_not_fail_the_run(self) -> None:
         proc = self.run_enqueue(FAKE_CI_CONCLUSIONS="missing", FAKE_ENQUEUE="expected")

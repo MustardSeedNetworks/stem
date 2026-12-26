@@ -6,8 +6,8 @@
 # release.yml for building packages (via version tag).
 #
 # Trigger pattern (shared with seed, stem, niac):
-#   - workflow_run on CI Smoke (push to main) or CI (the release PR, and the
-#     weekly schedule): real trigger; gated on success
+#   - workflow_run on CI Smoke (push to main) or CI (the release PR, and
+#     dispatched runs on main): real trigger; gated on success
 #   - schedule: reconciles a release that a flaky run skipped
 #   - workflow_dispatch: manual debug / force trigger
 #
@@ -62,7 +62,7 @@ on:
   # CI Smoke is the main-branch signal. Push to main does not re-run CI;
   # the merge group already tested that commit. CI stays in the list so the
   # release PR's own checks completing can enqueue it (G-18), and so the
-  # weekly CI schedule on main still converges.
+  # nightly run on main still converges.
   workflow_run:
     workflows: ["CI", "CI Smoke"]
     branches: [main, release-please--branches--main]

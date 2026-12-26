@@ -121,6 +121,10 @@ jobs:
           - 'internal/i18n/locales/**'
           - 'internal/runreport/locales/**'
           - 'docs/TEST_METHODS*.md'
+          - 'docs/API_GUIDE.md'
+          - 'docs/PERFORMANCE_TESTING.md'
+          - 'deploy/systemd/stem.service'
+          - 'deploy/launchd/com.stem.plist'
           - 'internal/**/testdata/**'
           - 'tests/fixtures/inconclusive-runs.json'
         frontend:
@@ -129,6 +133,7 @@ jobs:
           - 'internal/i18n/locales/**'
           - 'internal/services/modtypes/test_settings.json'
           - 'docs/schemas/api/reflector-config.schema.json'
+          - 'internal/i18n/testdata/stored_reasons.json'
           - 'tests/fixtures/inconclusive-runs.json'
         c:
           - 'src/**'
