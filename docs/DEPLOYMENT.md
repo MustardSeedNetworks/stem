@@ -552,8 +552,9 @@ whole state from before in the `.pre-restore-` folder, not beside the files.
 a daemon could not use them after a restore either. That includes the administrator's
 account and the report signing key. Runs and campaigns that Stem cannot read are left out.
 The backup counts them, and `stem restore` says so again. A license of another computer,
-or a damaged one, is left out too: enter its key again. A restore of such a backup keeps
-the license on the computer.
+or a damaged one, is left out too: enter its key again. An expired one is in the backup.
+If the backup holds no license that works on the computer, `stem restore` keeps the one
+that is there, and says so.
 
 The old files with `.unread-` in their names are in the backup too, except those of API
 tokens: the newest 100, up to 16 MB together. The backup counts the others. `stem restore`

@@ -25,8 +25,8 @@ type LeftOut struct {
 	Campaigns int `json:"campaigns"`
 	// SetAside are files that Stem had set aside, and that did not fit. The newest are kept.
 	SetAside int `json:"setAside"`
-	// License is that this computer's license is of no use here: it belongs to another
-	// computer, or it is damaged. Its key can be entered again.
+	// License is that the license file is of no use on the computer the backup is of: it
+	// belongs to another one, or it is damaged. Its key can be entered again.
 	License bool `json:"license"`
 }
 

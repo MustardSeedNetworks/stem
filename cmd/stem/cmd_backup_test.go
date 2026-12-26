@@ -254,6 +254,33 @@ func TestBackupTakesALicenseAccountAndReportKeyThatWork(t *testing.T) {
 	}
 }
 
+// The term ran out, and it is still the license of this computer.
+func TestBackupTakesAnExpiredLicense(t *testing.T) {
+	dir := stateDir(t)
+	begun := time.Now().AddDate(-1, 0, 0)
+	synctest.Test(t, func(t *testing.T) { // its clock starts in 2000
+		time.Sleep(time.Until(begun))
+		manager, err := license.LoadFromDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result := manager.StartTrial(); !result.Success {
+			t.Fatal(result.Message)
+		}
+	})
+	if manager, err := license.LoadFromDir(dir); err != nil || manager.IsTrialValid() {
+		t.Fatalf("the trial has not expired: %v", err)
+	}
+	archive := filepath.Join(t.TempDir(), "b.tar.gz")
+	var stdout bytes.Buffer
+	if err := backupCmd([]string{"-o", archive}, &stdout, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(archiveEntries(t, archive), license.FileName) || strings.Contains(stdout.String(), "The license") {
+		t.Errorf("the license is not in the backup, or it says something about it:\n%s", stdout.String())
+	}
+}
+
 // After a move the license is still that of the old computer, and a backup is needed most.
 func TestBackupIsMadeWithoutALicenseOfAnotherComputer(t *testing.T) {
 	dir := stateDir(t)

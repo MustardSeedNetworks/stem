@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/report"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -186,10 +187,10 @@ func backupChecks(dataDir string, stdout io.Writer) support.Checks {
 			switch {
 			case err != nil:
 				notChecked(license.FileName, err)
+			case storedfile.Later(manager.LoadError()), manager.LoadStatus() == fnd.StatusMalformed:
+				return manager.LoadError()
 			case manager.LoadStatus() == fnd.StatusUnreadable:
 				notChecked(license.FileName, manager.LoadError())
-			case !manager.LoadStatus().Usable():
-				return manager.LoadError()
 			}
 			return nil
 		},
@@ -272,8 +273,11 @@ func runRestore(args []string, stdout io.Writer) error {
 		_, _ = fmt.Fprintln(
 			stdout,
 			"The backup was made without a license: the one on that computer belonged to another "+
-				"computer, or was damaged. A license on this computer stays.",
+				"computer, or was damaged.",
 		)
+	}
+	if restored.KeptLicense {
+		_, _ = fmt.Fprintln(stdout, "The license on this computer stays: the backup holds none that works here.")
 	}
 	if left.SetAside > 0 {
 		_, _ = fmt.Fprintf(stdout, "The backup had no room for %d of the files with \".unread-\" in their names. "+

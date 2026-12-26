@@ -14,6 +14,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
+
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
@@ -210,6 +213,20 @@ func assertNewestRestored(t *testing.T, got, aside map[string]string, leftOut in
 		if _, there := got[file]; there != (number-2 >= leftOut) {
 			t.Errorf("%s restored = %v", file, there)
 		}
+	}
+}
+
+// A license of another computer is left out, and one of a later version is not lost.
+func TestALicenseOfALaterVersionStopsTheBackup(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, managedFiles())
+	checks := backupChecks()
+	checks[license.FileName] = func([]byte) error { return fmt.Errorf("read it: %w", fileformat.ErrNewer) }
+	var archive bytes.Buffer
+	_, err := support.Backup(dir, checks, &archive)
+	if err == nil || archive.Len() != 0 || !strings.Contains(err.Error(), filepath.Join(dir, license.FileName)) ||
+		!strings.Contains(err.Error(), "Make the backup with that version") {
+		t.Errorf("Backup = %v with %d bytes, want it to name the file and the way on", err, archive.Len())
 	}
 }
 

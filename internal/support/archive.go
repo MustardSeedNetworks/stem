@@ -35,6 +35,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -377,7 +378,7 @@ func usable(root *os.Root, dataDir string, names []string, checks Checks) ([]str
 			kept = append(kept, name)
 			continue
 		}
-		if name == license.FileName {
+		if name == license.FileName && !storedfile.Later(err) {
 			noLicense = true
 			continue
 		}
@@ -595,6 +596,9 @@ type Restored struct {
 	Skipped []string
 	// LeftOut is what the backup was made without.
 	LeftOut LeftOut
+	// KeptLicense means this computer's own license stayed: the archive held none that
+	// works here.
+	KeptLicense bool
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
@@ -641,14 +645,14 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 
 	var staged supportbundle.Swap
 	defer staged.Abort()
-	taken, err := stage(r, root, &staged, trust)
+	taken, err := stage(r, root, &staged, trust, ownLicense{here: hasLicense(dataDir), scratch: previous})
 	if err != nil {
 		_ = os.RemoveAll(previous)
 		return Restored{}, err
 	}
 	present := taken.names
-	if taken.leftOut.License {
-		present = append(present, license.FileName) // the one here may be good
+	if taken.keptLicense || taken.leftOut.License {
+		present = append(present, license.FileName)
 	}
 	if removeErr := removeStale(root, &staged, present); removeErr != nil {
 		_ = os.RemoveAll(previous)
@@ -669,7 +673,7 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 	}
 	return Restored{
 		Previous: previous, Pairing: slices.Contains(taken.names, pairing.File),
-		Skipped: taken.skipped, LeftOut: taken.leftOut,
+		Skipped: taken.skipped, LeftOut: taken.leftOut, KeptLicense: taken.keptLicense,
 	}, nil
 }
 
@@ -693,6 +697,10 @@ func asideHere(root *os.Root, name string) (bool, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
+	if err == nil {
+		logging.Info("a set-aside file in the backup has the name of one on this computer, which stays",
+			"event", "restore.set_aside_kept", "name", name)
+	}
 	return err == nil, err
 }
 
@@ -701,16 +709,60 @@ type archived struct {
 	names   []string // taken
 	skipped []string
 	leftOut LeftOut
+	// keptLicense is that the license of this computer stays.
+	keptLicense bool
+}
+
+// errOnlyLicense reports an archive with a license and nothing else, which stays out.
+var errOnlyLicense = errors.New("nothing to restore: the backup holds only a license that does not work here, " +
+	"and this computer's license stays")
+
+// ownLicense is what stage has to know to leave this computer's license alone.
+type ownLicense struct {
+	here    bool   // there is one to keep
+	scratch string // a directory only this account can change, for a look at the archive's
+}
+
+// hasLicense reports a license in dir that belongs to this computer. An expired one does,
+// and so does one that a later version wrote. A damaged one is no loss.
+func hasLicense(dir string) bool {
+	manager, err := license.LoadFromDir(dir)
+	return err == nil && manager.LoadStatus() != fnd.StatusMissing && manager.LoadStatus() != fnd.StatusMalformed
+}
+
+// better returns the content of an archived file to put in the place of what is here. It is
+// nil for a license that gives nothing on this computer, which has its own.
+func (o ownLicense) better(name string, archived io.Reader) (io.Reader, error) {
+	if name != license.FileName || !o.here {
+		return archived, nil
+	}
+	data, err := io.ReadAll(archived) // supportbundle bounds it
+	if err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp(o.scratch, "license-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	if err = os.WriteFile(filepath.Join(dir, license.FileName), data, archiveFileMode); err != nil {
+		return nil, err
+	}
+	manager, err := license.LoadFromDir(dir)
+	if err != nil || !manager.IsActivated() && !manager.IsTrialValid() {
+		return nil, err
+	}
+	return bytes.NewReader(data), nil
 }
 
 // stage reads the archive into swap. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
 // or merely not a stem backup. A pairing file Stem does not know is left out.
 func stage(
-	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options,
+	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options, own ownLicense,
 ) (archived, error) {
 	var found archived
-	begun := false
+	begun, empty := false, ErrEmptyArchive
 	limits := supportbundle.Limits{Entries: maxEntries, EntryBytes: maxEntryBytes, TotalBytes: maxTotalBytes}
 	err := supportbundle.Read(r, limits, func(entry supportbundle.Entry) error {
 		if !begun {
@@ -733,6 +785,10 @@ func stage(
 		if kept, keptErr := asideHere(root, entry.Name); keptErr != nil || kept {
 			return keptErr
 		}
+		if body, readErr = own.better(entry.Name, body); readErr != nil || body == nil {
+			empty = errOnlyLicense
+			return readErr
+		}
 		found.names = append(found.names, entry.Name)
 		return stageFile(root, swap, trust, entry.Name, body)
 	})
@@ -740,8 +796,9 @@ func stage(
 		return archived{}, err
 	}
 	if len(found.names) == 0 {
-		return archived{}, ErrEmptyArchive
+		return archived{}, empty
 	}
+	found.keptLicense = own.here && !slices.Contains(found.names, license.FileName)
 	return found, nil
 }
 
