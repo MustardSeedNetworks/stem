@@ -136,7 +136,7 @@ func newLinkMaster(t *testing.T) *Context {
 }
 
 // logLinkOnFailure shows how the link stood now and how it stands at the end of a test that
-// fails. The pinned neighbour entry has been lost before Configure read it (stem#2813).
+// fails: a lookup that finds no neighbour may have lost it or have read another table.
 func logLinkOnFailure(t *testing.T) {
 	t.Helper()
 	before := linkState()
