@@ -73,10 +73,23 @@ bool is_checksum_error_counter(const char *name)
 
 /* What a driver says that it counts. The kernel shows 0 for a counter it does not have. */
 typedef struct {
-    bool     drops;
-    bool     checksum_errors;
-    uint64_t most_checksum_errors; /* Some drivers count a frame under two names. */
+    bool drops;
+    bool checksum_errors;
 } driver_counts_t;
+
+/* False if there is no room for it. */
+static bool add_checksum_counter(checksum_counts_t *list, const char *port, uint32_t index,
+                                 uint64_t frames)
+{
+    if (list->count == MAX_CHECKSUM_COUNTERS) {
+        return false;
+    }
+    snprintf(list->counters[list->count].port, PORT_NAME_SIZE, "%s", port);
+    list->counters[list->count].index  = index;
+    list->counters[list->count].frames = frames;
+    list->count++;
+    return true;
+}
 
 #if PLATFORM_LINUX
 static bool ask_driver(int fd, const char *interface, void *request)
@@ -86,25 +99,25 @@ static bool ask_driver(int fd, const char *interface, void *request)
     return ioctl(fd, SIOCETHTOOL, &ifr) == 0;
 }
 
-static driver_counts_t look_through(const struct ethtool_gstrings *names,
-                                    const struct ethtool_stats    *values)
+static driver_counts_t look_through(const char *interface, const struct ethtool_gstrings *names,
+                                    const struct ethtool_stats *values, checksum_counts_t *list)
 {
     driver_counts_t counts = {0};
+    bool            room   = true;
     for (uint32_t i = 0; i < names->len; i++) {
         char name[ETH_GSTRING_LEN + 1] = {0};
         memcpy(name, names->data + (size_t)i * ETH_GSTRING_LEN, ETH_GSTRING_LEN);
         counts.drops = counts.drops || is_receive_drop_counter(name);
-        if (is_checksum_error_counter(name)) {
+        if (list && is_checksum_error_counter(name)) {
             counts.checksum_errors = true;
-            if (values->data[i] > counts.most_checksum_errors) {
-                counts.most_checksum_errors = values->data[i];
-            }
+            room = add_checksum_counter(list, interface, i, values->data[i]) && room;
         }
     }
+    counts.checksum_errors = counts.checksum_errors && room;
     return counts;
 }
 
-static driver_counts_t ask_for_counts(int fd, const char *interface)
+static driver_counts_t ask_for_counts(int fd, const char *interface, checksum_counts_t *list)
 {
     driver_counts_t        counts = {0};
     struct ethtool_drvinfo info   = {.cmd = ETHTOOL_GDRVINFO};
@@ -119,7 +132,7 @@ static driver_counts_t ask_for_counts(int fd, const char *interface)
         *values = (struct ethtool_stats){ETHTOOL_GSTATS, most};
         if (ask_driver(fd, interface, names) && ask_driver(fd, interface, values) &&
             names->len <= most && names->len == values->n_stats) {
-            counts = look_through(names, values);
+            counts = look_through(interface, names, values, list);
         }
     }
     free(names);
@@ -127,20 +140,22 @@ static driver_counts_t ask_for_counts(int fd, const char *interface)
     return counts;
 }
 
-static driver_counts_t driver_counts(const char *interface)
+/* Adds the driver's counters of checksum errors to `list`, if there is one. */
+static driver_counts_t driver_counts(const char *interface, checksum_counts_t *list)
 {
     const int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) {
         return (driver_counts_t){0};
     }
-    const driver_counts_t counts = ask_for_counts(fd, interface);
+    const driver_counts_t counts = ask_for_counts(fd, interface, list);
     close(fd);
     return counts;
 }
 #else
-static driver_counts_t driver_counts(const char *interface)
+static driver_counts_t driver_counts(const char *interface, checksum_counts_t *list)
 {
     (void)interface;
+    (void)list;
     return (driver_counts_t){0};
 }
 #endif
@@ -182,10 +197,9 @@ static bool stands_on_a_hidden_port(const char *sysfs, const char *interface)
 
 /* The port asked about and those below it, each once however many others stand on it */
 #define MAX_PORTS 128
-#define NAME_SIZE 16 /* The kernel's own limit */
 
 typedef struct {
-    char   names[MAX_PORTS][NAME_SIZE];
+    char   names[MAX_PORTS][PORT_NAME_SIZE];
     size_t count;
 } port_list_t;
 
@@ -197,10 +211,10 @@ static bool add_port(port_list_t *list, const char *name)
             return true;
         }
     }
-    if (list->count == MAX_PORTS || strlen(name) >= NAME_SIZE) {
+    if (list->count == MAX_PORTS || strlen(name) >= PORT_NAME_SIZE) {
         return false;
     }
-    snprintf(list->names[list->count++], NAME_SIZE, "%s", name);
+    snprintf(list->names[list->count++], PORT_NAME_SIZE, "%s", name);
     return true;
 }
 
@@ -218,7 +232,7 @@ static bool add_lower_ports(port_list_t *list, const char *sysfs, const char *in
     char path[256];
     snprintf(path, sizeof(path), "%s/%s", sysfs, interface);
     struct dirent **entries = NULL;
-    const int       count   = scandir(path, &entries, is_lower_port, NULL);
+    const int       count   = scandir(path, &entries, is_lower_port, alphasort);
     bool            added = count > 0 || (count == 0 && !stands_on_a_hidden_port(sysfs, interface));
     for (int i = 0; i < count; i++) {
         added = add_port(list, entries[i]->d_name + strlen(LOWER_PREFIX)) && added;
@@ -250,7 +264,7 @@ port_count_t port_drops(const char *sysfs, const char *interface)
     for (size_t n = 0; n < list.count; n++) {
         const char *port = list.names[n];
         /* Without a card of its own, the kernel itself counts what it drops at a port. */
-        drops.known = (!is_card(sysfs, port) || driver_counts(port).drops) && drops.known;
+        drops.known = (!is_card(sysfs, port) || driver_counts(port, NULL).drops) && drops.known;
         for (size_t i = 0; i < sizeof(counters) / sizeof(counters[0]); i++) {
             uint64_t value = 0;
             drops.known    = read_counter(sysfs, port, counters[i], &value) && drops.known;
@@ -260,19 +274,43 @@ port_count_t port_drops(const char *sysfs, const char *interface)
     return drops;
 }
 
-port_count_t checksum_errors(const char *sysfs, const char *interface)
+void read_checksum_counts(const char *sysfs, const char *interface, checksum_counts_t *counts)
 {
-    port_list_t  list   = {.count = 0};
-    port_count_t errors = {.known = list_ports(&list, sysfs, interface)};
-    size_t       cards  = 0;
+    port_list_t list  = {.count = 0};
+    size_t      cards = 0;
+    counts->count     = 0;
+    counts->known     = list_ports(&list, sysfs, interface);
     for (size_t n = 0; n < list.count; n++) {
         if (is_card(sysfs, list.names[n])) {
-            const driver_counts_t counts = driver_counts(list.names[n]);
-            errors.known                 = counts.checksum_errors && errors.known;
-            errors.frames += counts.most_checksum_errors;
+            counts->known = driver_counts(list.names[n], counts).checksum_errors && counts->known;
             cards++;
         }
     }
-    errors.known = cards > 0 && errors.known;
+    counts->known = cards > 0 && counts->known;
+}
+
+port_count_t checksum_errors_between(const checksum_counts_t *before,
+                                     const checksum_counts_t *after)
+{
+    const port_count_t not_known = {.known = false};
+    if (!before->known || !after->known || before->count != after->count) {
+        return not_known;
+    }
+    port_count_t errors = {.known = true};
+    uint64_t     most   = 0; /* Of this card */
+    for (uint32_t i = 0; i < after->count; i++) {
+        const uint64_t was = before->counters[i].frames;
+        const uint64_t is  = after->counters[i].frames;
+        if (strcmp(before->counters[i].port, after->counters[i].port) != 0 ||
+            before->counters[i].index != after->counters[i].index || is < was) {
+            return not_known;
+        }
+        if (i > 0 && strcmp(after->counters[i].port, after->counters[i - 1].port) != 0) {
+            errors.frames += most;
+            most = 0;
+        }
+        most = is - was > most ? is - was : most;
+    }
+    errors.frames += most;
     return errors;
 }

@@ -614,7 +614,7 @@ typedef struct {
     uint64_t    values[3];
 } fake_card_t;
 
-static const fake_card_t cards[] = {
+static fake_card_t cards[] = {
     {"card0", 3, {"rx_missed_errors", "rx_crc_errors", "rx_long_length_errors"}, {4, 9, 70}},
     {"card1", 3, {"rx_crc_errors", "rx_crc_errors_phy", "rx_dropped"}, {5, 6, 0}},
     {"silent0", 2, {"rx_packets", "rx_errors"}, {1000, 3}},
@@ -661,37 +661,82 @@ int __wrap_ioctl(int fd, unsigned long op, void *arg)
     return 0;
 }
 
-static void expect_checksum_errors(const char *port, bool known, uint64_t frames)
+static void set_values(size_t card, uint64_t first, uint64_t second, uint64_t third)
 {
-    const port_count_t errors = checksum_errors(sysfs, port);
+    cards[card].values[0] = first;
+    cards[card].values[1] = second;
+    cards[card].values[2] = third;
+}
+
+static checksum_counts_t errors_so_far(const char *port)
+{
+    checksum_counts_t counts;
+    read_checksum_counts(sysfs, port, &counts);
+    return counts;
+}
+
+/* The errors that `port` says it had since `before` */
+static void expect_checksum_errors(const char *port, const checksum_counts_t *before, bool known,
+                                   uint64_t frames)
+{
+    const checksum_counts_t after  = errors_so_far(port);
+    const port_count_t      errors = checksum_errors_between(before, &after);
     expect(port, "checksum errors known", errors.known, known);
     if (known) {
         expect(port, "checksum errors", errors.frames, frames);
     }
 }
 
+static void expect_errors_not_known(const char *port)
+{
+    const checksum_counts_t counts = errors_so_far(port);
+    expect(port, "checksum errors counted", counts.known, false);
+    expect_checksum_errors(port, &counts, false, 0);
+}
+
 /* Only cards have a cable; what stands on them has their errors. */
 static void checksum_errors_of_a_port(void)
 {
+    enum {
+        CARD0,
+        CARD1
+    };
     add_port("card0", "4\n");
     make("card0", "device");
-    expect_checksum_errors("card0", true, 9);
     expect_drops("card0", true, 7);
+    const checksum_counts_t card0 = errors_so_far("card0");
+    expect_checksum_errors("card0", &card0, true, 0);
+    set_values(CARD0, 4, 18, 700);
+    expect_checksum_errors("card0", &card0, true, 9);
+
+    /* The counter that rose is behind the one that did not. */
     add_port("card1", "0\n");
     make("card1", "device");
-    expect_checksum_errors("card1", true, 6);
+    set_values(CARD1, 100, 10, 0);
+    const checksum_counts_t card1 = errors_so_far("card1");
+    set_values(CARD1, 100, 50, 0);
+    expect_checksum_errors("card1", &card1, true, 40);
+    set_values(CARD1, 103, 50, 0);
+    expect_checksum_errors("card1", &card1, true, 40);
+    set_values(CARD1, 99, 50, 0);
+    expect_checksum_errors("card1", &card1, false, 0);
 
-    expect_checksum_errors("virtual2", false, 0);
-    expect_checksum_errors("silent0", false, 0);
-    expect_checksum_errors("none0", false, 0);
+    expect_errors_not_known("virtual2");
+    expect_errors_not_known("silent0");
+    expect_errors_not_known("none0");
+    expect_checksum_errors("card0", &card1, false, 0);
 
     add_port("bond1", "0\n");
     make("bond1", "lower_card0");
     make("bond1", "lower_card1");
     make("bond1", "lower_virtual2");
-    expect_checksum_errors("bond1", true, 15);
+    const checksum_counts_t bond1 = errors_so_far("bond1");
+    set_values(CARD0, 4, 20, 700);
+    set_values(CARD1, 100, 55, 0);
+    expect_checksum_errors("bond1", &bond1, true, 2 + 5);
     make("bond1", "lower_silent0");
-    expect_checksum_errors("bond1", false, 0);
+    expect_checksum_errors("bond1", &bond1, false, 0);
+    expect_errors_not_known("bond1");
 }
 
 static void counters_of_a_port(void)

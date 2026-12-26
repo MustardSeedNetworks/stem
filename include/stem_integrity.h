@@ -65,9 +65,27 @@ int run_integrity_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct
 #define SYSFS_NET "/sys/class/net"
 port_count_t port_drops(const char *sysfs, const char *interface);
 
-/* The frames that arrived at the cards of this port with a wrong checksum since they started.
- * Those cards drop them. Not known if there is no card, or one that does not count them. */
-port_count_t checksum_errors(const char *sysfs, const char *interface);
+/* Each counter of the cards of a port for frames that arrived with a wrong checksum. The cards
+ * drop them. Not known if there is no card, or one that does not count them. */
+#define PORT_NAME_SIZE        16 /* The kernel's own limit */
+#define MAX_CHECKSUM_COUNTERS 128
+typedef struct {
+    bool     known;
+    uint32_t count;
+    struct {
+        char     port[PORT_NAME_SIZE];
+        uint32_t index; /* Among the driver's counters */
+        uint64_t frames;
+    } counters[MAX_CHECKSUM_COUNTERS];
+} checksum_counts_t;
+
+void read_checksum_counts(const char *sysfs, const char *interface, checksum_counts_t *counts);
+
+/* What the cards counted in between, together. A driver may count under two names that do not
+ * agree, as stmmac does for itself and for its hardware: the one that rose the most is right. Not
+ * known if a counter went back, or if they are not the same ones. */
+port_count_t checksum_errors_between(const checksum_counts_t *before,
+                                     const checksum_counts_t *after);
 
 /* Whether a driver's counter of this name is one of received frames with a wrong checksum */
 bool is_checksum_error_counter(const char *name);
