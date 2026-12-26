@@ -163,7 +163,7 @@ func trialFailure(session *refsession.Session, err error) refsession.TrialFailur
 		return refsession.TrialTwoTags
 	case errors.Is(err, dataplane.ErrTagDoesNotFit):
 		return refsession.TrialLink
-	case errors.Is(err, dataplane.ErrCancelled):
+	case errors.Is(err, dataplane.ErrCancelled), errors.Is(err, dataplane.ErrStillRuns): // logged by leaveBehind
 	default:
 		logging.Error("The reflector could not run its half of a two-way test", "event", "reflector.session.failed",
 			"client_ip", session.Peer.String(), "error", err)
