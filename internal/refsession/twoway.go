@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package refsession
+
+import (
+	"context"
+	"time"
+)
+
+// A two-way test loads both directions at once: the test master sends up, and the
+// reflector sends a stream of its own down (include/stem_twoway.h). It goes through
+// trials of other rates, one after another.
+
+// What both ends keep to in every trial.
+const (
+	// TwoWayPort is the reflector's UDP port for these frames, open only during a trial.
+	// The port that it reflects on drops what it does not answer.
+	TwoWayPort = 3843
+	// TwoWayWarmup is how long each end sends before its measured part and after it.
+	TwoWayWarmup = 2 * time.Second
+	// twoWayLate is how long each end waits for the last frames.
+	twoWayLate = 2 * time.Second
+
+	// The frames that have room for their mark, and the longest that Stem sends.
+	minTwoWayFrame = 70
+	maxTwoWayFrame = 9216
+)
+
+// TwoWay is what a two-way test asks for beside [Request.RateMbps], the most that the
+// reflector sends.
+type TwoWay struct {
+	// UpMbps is the most that the test master sends.
+	UpMbps float64 `json:"upMbps"`
+	// FrameSize is of every frame, in bytes, with its checksum.
+	FrameSize int `json:"frameSize"`
+	// Seconds is how long the measured part of a trial is.
+	Seconds int `json:"seconds"`
+}
+
+// trialTakes is how long a trial of w lasts.
+func (w TwoWay) trialTakes() time.Duration {
+	return TwoWayWarmup + time.Duration(w.Seconds)*time.Second + TwoWayWarmup + twoWayLate
+}
+
+// possible is whether at least one trial of w fits into a session of duration.
+func (w TwoWay) possible(duration time.Duration) bool {
+	return w.UpMbps > 0 && w.FrameSize >= minTwoWayFrame && w.FrameSize <= maxTwoWayFrame &&
+		w.Seconds > 0 && time.Duration(w.Seconds) <= duration/time.Second && w.trialTakes() <= duration
+}
+
+// Trial is one trial of a two-way test. Its rates are of frame bits, like the session's.
+type Trial struct {
+	// Number marks the trial's frames, so a session gives each one once, going up from 1.
+	Number   uint32  `json:"number"`
+	UpMbps   float64 `json:"upMbps"`
+	DownMbps float64 `json:"downMbps"`
+}
+
+// TrialCounts is what the reflector sent and received in a trial, or why there is
+// nothing. Loss is one end's Sent against the other's Received.
+type TrialCounts struct {
+	Number  uint32       `json:"number"`
+	Failure TrialFailure `json:"failure,omitempty"`
+
+	Sent uint64 `json:"sent"`
+	// NotSent is due and neither sent nor lost: this computer could not.
+	NotSent uint64 `json:"notSent"`
+	// Uneven is sent ahead of the rate or beside a gap, which can cost as many frames at a
+	// queue or a policer.
+	Uneven  uint64  `json:"uneven"`
+	Seconds float64 `json:"seconds"`
+
+	Received   uint64 `json:"received"`
+	Duplicates uint64 `json:"duplicates"`
+	// Foreign is frames of this test that the other end did not make.
+	Foreign uint64 `json:"foreign"`
+	// Dropped is lost in this computer's own socket.
+	Dropped uint64 `json:"dropped"`
+	// Overlapped is whether the other end's frames were here before this end measured.
+	Overlapped bool `json:"overlapped"`
+}
+
+// TrialFailure is why the reflector has no counts of a trial.
+type TrialFailure string
+
+// The failures, a closed set.
+const (
+	// TrialNoPort is a UDP port that another program holds.
+	TrialNoPort TrialFailure = "port"
+	// TrialNothingArrived is a path that lets none of the test master's frames through: a
+	// firewall, more likely than loss.
+	TrialNothingArrived TrialFailure = "nothing_arrived"
+	// TrialTwoTags is frames that arrive with two VLAN tags, which the reflector cannot send.
+	TrialTwoTags TrialFailure = "two_tags"
+	// TrialFailed is any other fault of the reflector's.
+	TrialFailed TrialFailure = "failed"
+)
+
+// TrialError is a trial the reflector has no counts of.
+type TrialError struct{ Failure TrialFailure }
+
+func (e *TrialError) Error() string {
+	switch e.Failure {
+	case TrialNoPort:
+		return "another program on the reflector holds the UDP port of the two-way test"
+	case TrialNothingArrived:
+		return "none of the test's frames reached the reflector"
+	case TrialTwoTags:
+		return "the test's frames reach the reflector with two VLAN tags"
+	case TrialFailed:
+	}
+	return "the reflector could not run its half of the trial"
+}
+
+// FarEnd runs the reflector's half of a trial. It calls listening once the test master's
+// frames can arrive, and then sends to the session's peer and to nobody else, at no more
+// than the trial's rate. It returns when the trial is over; ctx ends with the session.
+type FarEnd func(ctx context.Context, s *Session, t Trial, listening func()) TrialCounts
+
+// beginTrial starts the reflector's half of the trial in body, unless the session did
+// not ask for it.
+func (s *Session) beginTrial(body []byte) error {
+	var t Trial
+	if err := decodeBody(body, &t); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.why != "" {
+		return errEnded
+	}
+	if s.Request.TwoWay == nil || s.inTrial || t.Number <= s.lastTrial ||
+		t.UpMbps <= 0 || t.UpMbps > s.Request.TwoWay.UpMbps ||
+		t.DownMbps <= 0 || t.DownMbps > s.Request.RateMbps {
+		return errProtocol
+	}
+	s.inTrial, s.lastTrial = true, t.Number
+	s.streams.Go(func() { s.runTrial(t) })
+	return nil
+}
+
+func (s *Session) runTrial(t Trial) {
+	counts := s.farEnd(s.ctx, s, t, func() { _ = s.send(msgListening, trialReady{Number: t.Number}) })
+	counts.Number = t.Number
+	// The test master may start the next trial as soon as it has these.
+	s.mu.Lock()
+	s.inTrial = false
+	over := s.why != "" || s.ctx.Err() != nil
+	s.mu.Unlock()
+	if !over { // One that was cut short has no counts.
+		_ = s.send(msgCounted, counts)
+	}
+}
+
+type trialReady struct {
+	Number uint32 `json:"number"`
+}
+
+// trialAnswer is the reflector's word on a trial: that it listens, or its counts.
+type trialAnswer struct {
+	listening bool
+	counts    TrialCounts
+}
+
+// trialAnswers is how many the reflector can give before the test master takes one.
+const trialAnswers = 2
+
+func readTrialAnswer(kind messageType, body []byte) (trialAnswer, error) {
+	if kind == msgListening {
+		var ready trialReady
+		err := decodeBody(body, &ready)
+		return trialAnswer{listening: true, counts: TrialCounts{Number: ready.Number}}, err
+	}
+	var answer trialAnswer
+	return answer, decodeBody(body, &answer.counts)
+}
+
+// takeTrialAnswer keeps an answer for [Client.trialAnswer], and is false for one that it
+// cannot read or that nobody waits for. It never waits itself: the end of the session comes
+// over the same connection.
+func (c *Client) takeTrialAnswer(kind messageType, body []byte) bool {
+	answer, err := readTrialAnswer(kind, body)
+	if err != nil {
+		return false
+	}
+	select {
+	case c.trials <- answer:
+		return true
+	default:
+		return false
+	}
+}
+
+// StartTrial has the reflector begin its half of t, and returns when it listens. The test
+// master's frames have to follow now: the reflector sends when the first has arrived.
+func (c *Client) StartTrial(ctx context.Context, t Trial) error {
+	if err := c.sendBody(msgTrial, t); err != nil {
+		return err
+	}
+	answer, err := c.trialAnswer(ctx, t.Number)
+	if err != nil {
+		return err
+	}
+	if !answer.listening {
+		return &TrialError{Failure: answer.counts.Failure}
+	}
+	return nil
+}
+
+// TrialCounts waits for the reflector's counts of the trial that [Client.StartTrial]
+// began.
+func (c *Client) TrialCounts(ctx context.Context, number uint32) (TrialCounts, error) {
+	answer, err := c.trialAnswer(ctx, number)
+	if err != nil {
+		return TrialCounts{}, err
+	}
+	if answer.listening {
+		c.end(ReasonRequest)
+		return TrialCounts{}, errProtocol
+	}
+	if answer.counts.Failure != "" {
+		return TrialCounts{}, &TrialError{Failure: answer.counts.Failure}
+	}
+	return answer.counts, nil
+}
+
+// trialAnswer is the next answer. One to another trial, or none before ctx is over, ends
+// the session: what the reflector sends now is not known.
+func (c *Client) trialAnswer(ctx context.Context, number uint32) (trialAnswer, error) {
+	select {
+	case answer := <-c.trials:
+		if c.Why() != "" { // It came with the end, and the end counts.
+			return trialAnswer{}, errEnded
+		}
+		if answer.counts.Number != number {
+			c.end(ReasonRequest)
+			return trialAnswer{}, errProtocol
+		}
+		return answer, nil
+	case <-c.done:
+		return trialAnswer{}, errEnded
+	case <-ctx.Done():
+		c.end(ReasonDisconnect)
+		return trialAnswer{}, ctx.Err()
+	}
+}

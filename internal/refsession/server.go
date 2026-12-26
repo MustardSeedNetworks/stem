@@ -60,13 +60,11 @@ func canPace(rate float64) bool { return rate >= MinRateMbps && !math.IsInf(rate
 
 func (l Limits) check(r Request) (Reason, float64, bool) {
 	switch {
-	case r.Test != TestTCP && r.Test != TestBroadcast,
-		r.Duration <= 0, r.Streams < 0,
-		(r.Test == TestTCP) != (r.Streams > 0), (r.Test == TestBroadcast) != oneHost(r.MAC):
+	case !r.makesSense():
 		return ReasonRequest, 0, false
-	case !canPace(r.RateMbps):
+	case !canPace(r.RateMbps), r.TwoWay != nil && !canPace(r.TwoWay.UpMbps):
 		return ReasonRateLow, MinRateMbps, false
-	case r.RateMbps > l.RateMbps:
+	case r.RateMbps > l.RateMbps, r.TwoWay != nil && r.TwoWay.UpMbps > l.RateMbps:
 		return ReasonRate, l.RateMbps, false
 	case r.Duration > l.Duration:
 		return ReasonDuration, l.Duration.Seconds(), false
@@ -74,6 +72,25 @@ func (l Limits) check(r Request) (Reason, float64, bool) {
 		return ReasonStreams, float64(l.Streams), false
 	default:
 		return "", 0, true
+	}
+}
+
+// makesSense is whether r is for a test there is, with what that test needs and nothing
+// that only another one has.
+func (r Request) makesSense() bool {
+	if r.Duration <= 0 {
+		return false
+	}
+	streams, mac, twoWay := r.Streams != 0, len(r.MAC) != 0, r.TwoWay != nil
+	switch r.Test {
+	case TestTCP:
+		return r.Streams > 0 && !mac && !twoWay
+	case TestBroadcast:
+		return oneHost(r.MAC) && !streams && !twoWay
+	case TestTwoWay:
+		return twoWay && r.TwoWay.possible(r.Duration) && !streams && !mac
+	default:
+		return false
 	}
 }
 
@@ -115,6 +132,7 @@ type Server struct {
 	observer Observer
 	prepare  Prepare
 	stream   Handler
+	farEnd   FarEnd
 	logger   *slog.Logger
 	state    func() State
 
@@ -136,6 +154,8 @@ type ServerConfig struct {
 	// Prepare may be nil: every session within the limits is served.
 	Prepare Prepare
 	Stream  Handler
+	// FarEnd may be nil: a two-way test is then no request this reflector knows.
+	FarEnd FarEnd
 	// Logger, when non-nil, hears that no connection can be accepted for now.
 	Logger *slog.Logger
 	// State is how the reflector is now. The server fills in the pairing's limit and
@@ -146,9 +166,16 @@ type ServerConfig struct {
 // NewServer serves p's test master, one session at a time.
 func NewServer(p *pairing.Pairing, config ServerConfig) *Server {
 	return &Server{
-		pairing: p, limits: config.Limits, observer: config.Observer,
-		prepare: config.Prepare, stream: config.Stream, logger: config.Logger, state: config.State,
-		strangers: &strangers{}, warnAfter: stillEndingAfter,
+		pairing:   p,
+		limits:    config.Limits,
+		observer:  config.Observer,
+		prepare:   config.Prepare,
+		stream:    config.Stream,
+		farEnd:    config.FarEnd,
+		logger:    config.Logger,
+		state:     config.State,
+		strangers: &strangers{},
+		warnAfter: stillEndingAfter,
 	}
 }
 
@@ -274,6 +301,10 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust
 		s.answerCheck(conn)
 		return true
 	}
+	if h.Request.Test == TestTwoWay && s.farEnd == nil {
+		_ = writeMessage(conn, msgRefused, refusal{Reason: ReasonRequest})
+		return true
+	}
 	if why, limit, ok := s.limits.check(h.Request); !ok {
 		_ = writeMessage(conn, msgRefused, refusal{Reason: why, Limit: limit})
 		return true
@@ -310,7 +341,7 @@ func (s *Server) answerCheck(conn net.Conn) {
 		_ = writeMessage(conn, msgRefused, refusal{Reason: ReasonRevoked})
 	case !soon:
 		state := s.state()
-		state.MaxMbps = s.limits.RateMbps
+		state.MaxMbps, state.SendsToo = s.limits.RateMbps, s.farEnd != nil
 		if to, ok := conn.LocalAddr().(*net.TCPAddr); ok {
 			state.Address = to.IP.String()
 		}
@@ -363,7 +394,7 @@ func (s *Server) begin(ctx context.Context, conn net.Conn, peer netip.Addr, r Re
 	now := time.Now()
 	session := &Session{
 		ID: binary.BigEndian.Uint32(id[:]), Key: key, Peer: peer, Request: r, Started: now, Ends: now.Add(r.Duration),
-		conn: conn, tokens: map[token]time.Time{}, ended: make(chan struct{}),
+		conn: conn, tokens: map[token]time.Time{}, ended: make(chan struct{}), farEnd: s.farEnd,
 	}
 	session.ctx, session.cancel = context.WithCancel(ctx)
 	s.current = session

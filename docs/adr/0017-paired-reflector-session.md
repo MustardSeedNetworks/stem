@@ -214,6 +214,35 @@ a pause saves up one second's worth and no more. The time limit is also in the w
 the XDP program's own configuration, so answers end by themselves. If the daemon cannot turn
 them off when the session ends, it stops the reflector.
 
+### Two-way test
+
+A two-way test loads both directions at once, at different rates (D-STEM-179). The test
+master sends up, and the reflector sends a stream of its own down. That is a new power:
+the reflector sends on command, not in answer to a frame. It is held to this:
+
+- **Only in a session**, so only for the paired test master. The request names the most
+  that each side sends, the frame size and the length of a trial. The operator's rate limit
+  holds for each direction. What is above it is refused, not trimmed.
+- **Only to the address the session itself comes from.** No message has a field for an
+  address. The reflector sends nothing until a frame with the session's mark arrives from
+  that address, and takes from it the hardware address, the VLAN tag and the UDP port for
+  its own, so that a router that translates addresses lets them back.
+- **One trial at a time.** Each has a number that the session has not used before, and
+  rates no higher than the request named. Anything else ends the session.
+- **Until the session ends.** Whatever ends it ends the sending, and no other session
+  starts before it has stopped.
+
+Each frame carries its number, its trial and its phase under the mark of the session's key,
+and each direction has its own half of the mark. A frame that a loop or a reflector sends
+back therefore counts for nobody. Each end counts what arrives and the two compare counts,
+so their clocks need not agree.
+
+The frames use UDP port 3843 of the reflector, open only during a trial. The port it
+reflects on drops what it does not answer. A firewall has to let UDP 3843 in; the error
+says so when nothing arrives there.
+
+A reflector that cannot send refuses the request, and says in a check whether it can.
+
 ### What is recorded
 
 Turning pairing on, replacing the code and turning it off go to the audit log with
@@ -236,6 +265,8 @@ with reason `credentials`.
 | The reflector floods the network | rate, duration and stream limits enforced on the reflector |
 | Someone at the reflector's own network sees the secret | it is sent only inside TLS |
 | Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the connection that has come the least far makes room |
+| The reflector is made to send to somebody else | it sends only to the session's own address, after a marked frame came from there; no message names an address |
+| The reflector goes on sending | the session's end stops it; one trial at a time, at agreed rates |
 | The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
 
 An attacker on the same segment can still repeat a broadcast frame they saw. The

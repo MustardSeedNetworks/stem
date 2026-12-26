@@ -24,6 +24,11 @@ func FuzzReadMessage(f *testing.F) {
 	f.Add([]byte{byte(msgHello), 0, 2, '{', '}'})
 	f.Add([]byte{byte(msgGoodbye), 0xff, 0xff})
 	f.Add([]byte{0, 0, 0})
+	twoWay, encodeErr := json.Marshal(hello{Request: twoWayRequest()})
+	if encodeErr != nil {
+		f.Fatal(encodeErr)
+	}
+	f.Add(append([]byte{byte(msgHello), 0, byte(len(twoWay))}, twoWay...))
 	f.Fuzz(func(t *testing.T, sent []byte) {
 		r := bytes.NewReader(sent)
 		kind, body, err := readMessage(r)
@@ -37,10 +42,12 @@ func FuzzReadMessage(f *testing.F) {
 		if decodeBody(body, &h) != nil {
 			return
 		}
-		limits := Limits{RateMbps: 1000, Duration: 1, Streams: 1}
+		limits := Limits{RateMbps: 1000, Duration: time.Minute, Streams: 1}
 		if _, _, ok := limits.check(h.Request); ok &&
 			(h.Request.RateMbps > limits.RateMbps || h.Request.Duration > limits.Duration ||
 				h.Request.Streams > limits.Streams || h.Request.RateMbps <= 0 ||
+				(h.Request.Test == TestTwoWay) != (h.Request.TwoWay != nil) ||
+				(h.Request.TwoWay != nil && (h.Request.TwoWay.UpMbps > limits.RateMbps || h.Request.TwoWay.UpMbps <= 0)) ||
 				(h.Request.Test == TestBroadcast && h.Request.MAC[0]&1 != 0)) {
 			t.Fatalf("a request above the limits passed: %+v", h.Request)
 		}
@@ -54,6 +61,53 @@ func TestALongHelloFits(t *testing.T) {
 	}})
 	if err != nil || len(body) > maxBodySize {
 		t.Errorf("%d bytes (%v), the limit is %d", len(body), err, maxBodySize)
+	}
+}
+
+func twoWayRequest() Request {
+	return Request{
+		Test: TestTwoWay, Duration: time.Minute, RateMbps: 100,
+		TwoWay: &TwoWay{UpMbps: 20, FrameSize: 1518, Seconds: 5},
+	}
+}
+
+// The reflector's counts of the longest trial fit in a message.
+func TestLongCountsFit(t *testing.T) {
+	const most = 1<<64 - 1
+	body, err := json.Marshal(TrialCounts{
+		Number: 1<<32 - 1, Failure: TrialNothingArrived, Sent: most, NotSent: most, Uneven: most,
+		Seconds: 1.0 / 3, Received: most, Duplicates: most, Foreign: most, Dropped: most, Overlapped: true,
+	})
+	if err != nil || len(body) > maxBodySize {
+		t.Errorf("%d bytes (%v), the limit is %d", len(body), err, maxBodySize)
+	}
+}
+
+// The test master takes no answer that it cannot read, and keeps no more than a trial has.
+func TestAnswersNobodyWaitsForAreNotKept(t *testing.T) {
+	c := Client{trials: make(chan trialAnswer, trialAnswers)}
+	if c.takeTrialAnswer(msgCounted, []byte(`{"sent":-1}`)) {
+		t.Error("counts below zero were taken")
+	}
+	for range trialAnswers {
+		if !c.takeTrialAnswer(msgListening, []byte(`{"number":1}`)) {
+			t.Fatal("an answer was not taken")
+		}
+	}
+	if c.takeTrialAnswer(msgCounted, []byte(`{"number":1}`)) {
+		t.Error("one answer more than a trial has was taken")
+	}
+}
+
+// Counts that lie ready when the session ends are of a trial that may have been cut short.
+func TestTheEndOfTheSessionOutweighsAnAnswer(t *testing.T) {
+	for range 50 { // A select takes either of two that are ready.
+		c := Client{trials: make(chan trialAnswer, trialAnswers), done: make(chan struct{}), why: ReasonRevoked}
+		close(c.done)
+		c.trials <- trialAnswer{counts: TrialCounts{Number: 1}}
+		if got, err := c.TrialCounts(t.Context(), 1); err == nil {
+			t.Fatalf("a session that was revoked has the counts %+v", got)
+		}
 	}
 }
 
@@ -95,6 +149,7 @@ func FuzzControl(f *testing.F) {
 	f.Add(true, append(message(msgToken, "{}"), message(msgGoodbye, "{}")...))
 	f.Add(true, bytes.Repeat(message(msgToken, "{}"), 3))
 	f.Add(true, message(msgWelcome, `{"sessionId":1}`))
+	f.Add(true, message(msgTrial, `{"number":1,"upMbps":1,"downMbps":1}`))
 	f.Fuzz(func(t *testing.T, greets bool, said []byte) {
 		if bytes.Contains(said, greeting.Bytes()) {
 			return

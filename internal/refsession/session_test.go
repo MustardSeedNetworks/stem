@@ -122,6 +122,12 @@ func serveOn(
 	t *testing.T, ln net.Listener, limits refsession.Limits, prepare refsession.Prepare,
 ) *reflector {
 	t.Helper()
+	return serveWith(t, ln, refsession.ServerConfig{Limits: limits, Prepare: prepare})
+}
+
+// serveWith serves config, with the rest of it filled in.
+func serveWith(t *testing.T, ln net.Listener, config refsession.ServerConfig) *reflector {
+	t.Helper()
 	store := newStore(t)
 	paired, code, err := store.Create(ln.Addr().String(), 0)
 	if err != nil {
@@ -129,18 +135,17 @@ func serveOn(
 	}
 	j := &journal{ended: make(chan refsession.Reason, 8), hung: make(chan string, 8)}
 	// The stream handler sends back what it gets, and counts it.
-	echo := func(_ context.Context, s *refsession.Session, stream net.Conn) {
+	config.Stream = func(_ context.Context, s *refsession.Session, stream net.Conn) {
 		n, _ := io.Copy(stream, stream)
 		s.Received.Add(uint64(n))
 	}
-	server := refsession.NewServer(paired, refsession.ServerConfig{
-		Limits: limits, Observer: j, Prepare: prepare, Stream: echo,
-		State: func() refsession.State {
-			return refsession.State{
-				Running: true, LinkMbps: 2500, Profile: "custom", Filter: "y1564", Port: 4000, OUI: "00:11:22",
-			}
-		},
-	})
+	config.Observer = j
+	config.State = func() refsession.State {
+		return refsession.State{
+			Running: true, LinkMbps: 2500, Profile: "custom", Filter: "y1564", Port: 4000, OUI: "00:11:22",
+		}
+	}
+	server := refsession.NewServer(paired, config)
 	server.WarnAfterForTest(warnAfter)
 	served := make(chan error, 1)
 	ctx, cancel := context.WithCancel(context.Background())
