@@ -170,7 +170,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -249,7 +249,7 @@ jobs:
         # metapackages) — only the packages not already in the image are
         # installed here.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           packages: libbpf-dev libelf-dev libxdp-dev zlib1g-dev
           no-install-recommends: 'true'
@@ -300,7 +300,7 @@ jobs:
           install -m 0755 "$cosign_dir/cosign-linux-amd64" /usr/local/bin/cosign
 
       - name: Retry signing when Sigstore answers slowly
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       # Anything that is not a pushed, non-dry-run tag is a snapshot. See the
       # publish predicate below: the two conditions are exact complements, so
@@ -322,7 +322,7 @@ jobs:
           echo "workspace clean"
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           checks: release-go
 
@@ -349,7 +349,7 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           checks: release-go
           args: dist
@@ -437,7 +437,7 @@ jobs:
 
       # The inputs match ci.yml's Windows installer job, which proves them.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           product-name: Stem
           version: ${{ steps.exe.outputs.version }}
@@ -669,7 +669,7 @@ jobs:
 
       - name: Retry signing when Sigstore answers slowly
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: SBOM, sign, and publish the .pkg and the .msi
         if: ${{ github.event_name == 'push' && !inputs.dry_run }}
@@ -761,7 +761,7 @@ jobs:
 
       - name: Generate SLSA build-provenance attestation
         id: attest
-        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           subject-checksums: subjects.txt
 
@@ -780,7 +780,7 @@ jobs:
       # Fails when a breaking change is not on the page, which leaves the
       # release a draft.
       - name: Write the release page
-        uses: MustardSeedNetworks/.github/.github/actions/release-page@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/release-page@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           tag: ${{ github.ref_name }}
 
@@ -797,7 +797,7 @@ jobs:
     permissions:
       contents: write       # GitHub shows a draft only to a token that can write
       id-token: write       # names the commit of the called workflow
-    uses: MustardSeedNetworks/.github/.github/workflows/release-gate.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/release-gate.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       product: stem
       tag: ${{ github.ref_name }}
@@ -838,7 +838,7 @@ jobs:
       # Last step on purpose: publishing makes the release immutable. Only the
       # files that the acceptance run tested are published.
       - name: Publish the tested release
-        uses: MustardSeedNetworks/.github/.github/actions/publish-tested-release@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/publish-tested-release@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           tag: ${{ github.ref_name }}
           assets: ${{ needs.acceptance.outputs.assets }}

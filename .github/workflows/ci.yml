@@ -89,7 +89,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       full: ${{ inputs.full == true }}
       filters: |
@@ -205,7 +205,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: Install dependencies
         run: npm ci --prefix ui
@@ -248,7 +248,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       windows-on-pull-request: ${{ fromJSON(needs.changes.outputs.filters).windows_go == 'true' }}
       setup-node: true
@@ -329,7 +329,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       ui-artifact: backend-ui-dist
       skip-network-tests: false
@@ -352,7 +352,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       timeout-minutes: 15
       test-command: |
@@ -380,7 +380,7 @@ jobs:
         # explicitly: ubuntu-latest is 26.04, which packages them but no
         # longer preinstalls them.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           # gcc-14 is required for -std=c23: gcc-13 only knows -std=c2x,
           # and rejecting that flag is what made the compile database
@@ -621,7 +621,7 @@ jobs:
         # timeout: 2 x (270 s update + 600 s install + 30 s) + 10 s wait =
         # 1810 s, so 31 minutes.
         timeout-minutes: 31
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           packages: cppcheck libbpf-dev libxdp-dev clang-18 llvm-18 libclang-rt-18-dev
           no-install-recommends: true
@@ -714,7 +714,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 
@@ -727,7 +727,7 @@ jobs:
     if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       snapshot-dir: e2e-visual/__screenshots__
@@ -742,7 +742,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       gosec: true
 
@@ -767,7 +767,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -798,7 +798,7 @@ jobs:
       # copy for the fleet. The secret scan covers only the commits this run
       # tests, so an unmerged branch with a finding cannot fail every other PR.
       - name: Fleet checks
-        uses: MustardSeedNetworks/.github/.github/actions/short-checks@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/short-checks@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           gitleaks-config-test: scripts/tests/gitleaks-config-test.sh
           workflow-lint: ${{ needs.changes.outputs.ci_infra }}
@@ -828,7 +828,7 @@ jobs:
       # pin to run the same copy locally.
       - name: Shared repo checks
         if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true') }}
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           checks: >-
             banned-vocabulary component-variants file-size filename-policy
@@ -890,7 +890,7 @@ jobs:
       # so the PR stays red with a stale failure (stem#1582).
       - name: An untagged release must list every commit it would ship
         if: ${{ !cancelled() && github.event_name == 'merge_group' }}
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           checks: release-notes
 
@@ -976,7 +976,7 @@ jobs:
       # fallback sites and a version assertion that was wrong in all three
       # repos. See scripts/i18n/README.md and
       # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         if: ${{ !cancelled() && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true') }}
 
       - name: Install frontend dependencies
@@ -991,7 +991,7 @@ jobs:
 
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
         if: ${{ !cancelled() && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true') }}
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
 
   # ============================================================================
@@ -1053,7 +1053,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: Download frontend build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1164,7 +1164,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: Download frontend build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1238,7 +1238,7 @@ jobs:
           echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: Download frontend build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1286,7 +1286,7 @@ jobs:
 
       # The inputs match release.yml's windows-msi job.
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           product-name: Stem
           version: ${{ env.EXPECTED_VERSION }}
@@ -1309,7 +1309,7 @@ jobs:
           output: stem-windows-amd64.msi
 
       - name: Build a newer MSI to upgrade to
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           product-name: Stem
           version: '255.0.0'
@@ -1348,7 +1348,7 @@ jobs:
           go test -c -o update/updatepolicy.test.exe ./internal/updatepolicy
 
       - name: Build the MSI to update from
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           product-name: Stem
           version: 0.0.1
@@ -1371,7 +1371,7 @@ jobs:
           output: stem-0.0.1.msi
 
       - name: Build the MSI to update to
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           product-name: Stem
           version: 0.0.2
@@ -1423,7 +1423,7 @@ jobs:
           name: windows-packages
 
       - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           part: ${{ matrix.part }}
           msi: stem-windows-amd64.msi
@@ -1735,7 +1735,7 @@ jobs:
       needs.build-ui.result == 'success'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       # A pull request that changes the UI outside the full_ci paths runs the
       # smoke tests alone; the merge queue always runs every shard.
@@ -1837,14 +1837,14 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: Install the dataplane's build dependencies
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
 
@@ -1900,11 +1900,11 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
 
       - name: Install the dataplane's build dependencies
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
 
@@ -1956,7 +1956,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       base-url: https://localhost:8444
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -2005,7 +2005,7 @@ jobs:
         # rejects the -std=c23 the Makefile and this benchmark use. Same reason
         # c-lint installs it.
         timeout-minutes: 10
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           packages: gcc-14
 
@@ -2065,7 +2065,7 @@ jobs:
   # severity, several of which encode deliberate decisions.
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     permissions:
       security-events: read
 
@@ -2076,7 +2076,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     secrets:
       APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
       APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
@@ -2162,7 +2162,7 @@ jobs:
       # that rewrites the screenshots does not compare them, so it never counts.
       - name: Mark the full suite's result
         if: ${{ !cancelled() && inputs.update-snapshots != true && (needs.changes.outputs.full == 'true' || inputs.nightly == true) }}
-        uses: MustardSeedNetworks/.github/.github/actions/full-suite@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        uses: MustardSeedNetworks/.github/.github/actions/full-suite@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
         with:
           result: ${{ job.status }}
 
@@ -2174,7 +2174,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: MustardSeedNetworks/.github/.github/workflows/nightly-issue.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    uses: MustardSeedNetworks/.github/.github/workflows/nightly-issue.yml@ad1d898be85e55d36804f3a31345306b09fbe518 # v2.0.0
     with:
       result: ${{ needs.ci-complete.result }}
       full: ${{ needs.changes.outputs.full == 'true' }}
