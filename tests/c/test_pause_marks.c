@@ -41,6 +41,8 @@ static uint64_t send_ns;         /* What this computer needs to send a frame */
 static double   drain_fps;       /* What the device forwards; 0 for all of it */
 static double   buffer_frames;
 static unsigned lost_behind_pct; /* What gets lost at random behind the device */
+static unsigned lost_first_pct;  /* And of the first burst alone */
+static unsigned pause_from;      /* The first trial that pauses again and again */
 static uint32_t dice;
 static bool     drops_own; /* Whether this computer drops frames of a long burst it receives */
 static uint64_t own_drops;
@@ -85,9 +87,11 @@ static double burst_by_hand(void)
     double   f       = 0.999;
     unsigned longest = 0;
     for (unsigned b = 0; b < burst_count; b++) {
-        if (bursts[b].lost > 0 && bursts[b].sent > longest) {
+        if (bursts[b].lost > 0 && bursts[b].sent >= longest) {
+            const double back =
+                fmin(0.9999, (double)(bursts[b].sent - bursts[b].lost + 1) / bursts[b].sent);
+            f       = bursts[b].sent > longest ? back : fmax(f, back);
             longest = bursts[b].sent;
-            f       = fmin(0.9999, (double)(bursts[b].sent - bursts[b].lost + 1) / bursts[b].sent);
         }
     }
     /* The clocks: 0.02 % of the time is no pause, or with a limit one more. */
@@ -166,7 +170,8 @@ static bool device_forwards(void)
     }
     buffered += 1;
     dice = dice * 1664525U + 1013904223U;
-    return (dice >> 16) % 100 >= lost_behind_pct;
+    return (dice >> 16) % 100 >=
+           (trials == 1 ? fmax(lost_first_pct, lost_behind_pct) : lost_behind_pct);
 }
 
 static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
@@ -202,7 +207,7 @@ static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
 
 static void pause_when_due(void)
 {
-    if (pause_at_ns > 0 && clock_ns >= pause_at_ns) {
+    if (pause_at_ns > 0 && clock_ns >= pause_at_ns && trials >= pause_from) {
         /* Pauses that fell in the rest between two bursts are over. */
         const uint64_t late_ns = pause_every_ns > 0 ? (clock_ns - pause_at_ns) % pause_every_ns : 0;
         clock_ns += late_ns < pause_ns ? pause_ns - late_ns : 0;
@@ -295,6 +300,8 @@ static void undisturbed(void)
     pause_in_ns         = 0;
     pause_ns            = PAUSE_NS;
     lost_behind_pct     = 0;
+    lost_first_pct      = 0;
+    pause_from          = 0;
     drops_own           = false;
     card_silent         = false;
     ring_frames         = 0;
@@ -577,6 +584,7 @@ static void test_back_to_back(void)
                      100 * shares[j], (double)pause_ns / 1e6, (double)pause_every_ns / 1e6);
             const burst_result_t r = back_to_back(name);
             EXPECT(name, !r.generator_limited && r.trials == 3 && r.early_loss == 0);
+            EXPECT(name, r.trials_without == 0);
             EXPECT(name, r.mean_burst >= pauses[i].least[j] && r.max_burst <= 1200);
             EXPECT(name, r.lower_bound || r.min_burst >= 1160);
             /* What the clock leaves in doubt is taken off, never added. */
@@ -608,6 +616,53 @@ static void test_back_to_back_with_other_loss(void)
             EXPECT(name, r.early_loss > 0 && r.early_loss < r.max_burst / 2);
         }
     }
+}
+
+/* A switch that is still learning where to send, or a link that drops out, can lose any part
+ * of the first burst. That makes the device look slow, and a pause cheap, for that burst
+ * alone. */
+static void test_back_to_back_with_an_odd_first_burst(void)
+{
+    static const double   shares[] = {0.5, 0.9, 0.958};
+    static const unsigned lost[]   = {20, 60, 100};
+    for (size_t i = 0; i < sizeof(shares) / sizeof(shares[0]); i++) {
+        for (size_t j = 0; j < sizeof(lost) / sizeof(lost[0]); j++) {
+            undisturbed();
+            device_takes(1200, shares[i]);
+            lost_first_pct = lost[j];
+            pause_every_ns = SECOND_NS / 20;
+            pause_ns       = SECOND_NS / 2000;
+            char name[96];
+            snprintf(name, sizeof(name), "burst, device at %.1f %%, %u %% of the first lost",
+                     100 * shares[i], lost[j]);
+            const burst_result_t r       = back_to_back(name);
+            const double         by_hand = burst_by_hand();
+            EXPECT(name, r.trials == 3 && r.min_burst > 0 && r.max_burst <= 1200);
+            EXPECT(name,
+                   (double)r.max_burst <= by_hand && (double)r.max_burst >= 0.99 * by_hand - 10);
+        }
+    }
+    /* A cable that lost frames of the first burst returns the second one whole. */
+    undisturbed();
+    device_takes(1e6, 0.5);
+    lost_first_pct         = 60;
+    const burst_result_t r = back_to_back("burst, cable, 60 % of the first lost");
+    EXPECT("an odd first burst on a cable", !r.lower_bound && r.min_burst == r.longest_tried);
+    EXPECT("an odd first burst on a cable", r.early_loss > 0);
+}
+
+/* This computer gets busy after the first trial, and the second one proves next to nothing.
+ * The figure is that of the first alone, and the result says so. */
+static void test_back_to_back_ends_early(void)
+{
+    undisturbed();
+    device_takes(1200, 0.958);
+    pause_from             = 15;
+    pause_every_ns         = SECOND_NS / 1000;
+    pause_ns               = SECOND_NS / 1000;
+    const burst_result_t r = back_to_back("burst, busy after the first trial");
+    EXPECT("busy later", !r.generator_limited && r.lower_bound && r.max_burst <= 1200);
+    EXPECT("busy later", r.trials == 1 && r.trials_without == 2);
 }
 
 /* Two clocks may differ by 0.01 %, so that a device falls behind very slowly. A pause then
@@ -670,6 +725,10 @@ static void test_back_to_back_by_another_clock(void)
                     } else if (p == 0) {
                         EXPECT(name, !r.lower_bound && r.min_burst == r.longest_tried);
                         EXPECT(name, r.bursts_resent == 0);
+                    } else {
+                        /* Behind a pause, a cable looks like a device just below line rate. */
+                        EXPECT(name, r.lower_bound && !r.near_line_rate);
+                        EXPECT(name, r.max_burst < r.longest_tried);
                     }
                 }
             }
@@ -769,6 +828,7 @@ static void test_slow_computer(void)
         snprintf(name, sizeof(name), "burst, %.0f %% too slow", 100 * (slower[i] - 1));
         const burst_result_t r = back_to_back(name);
         EXPECT(name, r.generator_limited && r.trials == 0 && r.mean_burst == 0);
+        EXPECT(name, r.trials_without == 3);
         EXPECT(name, r.line_share_pct > 50 && r.line_share_pct < 100 / slower[i]);
     }
 }
@@ -804,6 +864,8 @@ int main(void)
     test_one_pause_in_a_burst();
     test_back_to_back();
     test_back_to_back_with_other_loss();
+    test_back_to_back_with_an_odd_first_burst();
+    test_back_to_back_ends_early();
     test_back_to_back_near_line_rate();
     test_back_to_back_with_own_drops();
     test_back_to_back_by_another_clock();

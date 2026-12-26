@@ -195,6 +195,7 @@
   "no": "No",
   "none": "–",
   "noneFound": "None found",
+  "countOf": "{{count}} of {{of}}",
   "notMeasured": "Not measured",
   "notRecorded": "Not recorded",
   "notShown": "Not {{what}}",

@@ -33,6 +33,7 @@ func (c *Context) RunBackToBackTest(trials uint32) (*BackToBackResultCLI, error)
 		MaxBurstFrames:     uint64(r.max_burst),
 		LongestTriedFrames: uint64(r.longest_tried),
 		Trials:             uint32(r.trials),
+		TrialsWithout:      uint32(r.trials_without),
 		FramesSent:         uint64(r.frames_sent),
 		FramesReceived:     uint64(r.frames_recv),
 		HostDrops:          uint64(r.host_drops),

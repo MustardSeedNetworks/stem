@@ -522,10 +522,12 @@ type BackToBackResultCLI struct {
 	MaxBurstFrames     uint64  `json:"maxBurstFrames"`
 	LongestTriedFrames uint64  `json:"longestTriedFrames"` // two seconds at line rate; a mean of this is a lower bound
 	Trials             uint32  `json:"trials"`
-	FramesSent         uint64  `json:"framesSent"`
-	FramesReceived     uint64  `json:"framesReceived"`
-	HostDrops          uint64  `json:"hostDrops"`        // lost in this computer's own socket
-	GeneratorLimited   bool    `json:"generatorLimited"` // pauses left next to nothing of what came back whole
+	// TrialsWithout is how many of the trials asked for gave no figure: the test ends with the first.
+	TrialsWithout    uint32 `json:"trialsWithout"`
+	FramesSent       uint64 `json:"framesSent"`
+	FramesReceived   uint64 `json:"framesReceived"`
+	HostDrops        uint64 `json:"hostDrops"`        // lost in this computer's own socket
+	GeneratorLimited bool   `json:"generatorLimited"` // pauses left next to nothing of what came back whole
 	// LowerBound says that the figures are at least so many frames: more came back, but
 	// this computer's pauses had helped the device.
 	LowerBound bool `json:"lowerBound"`

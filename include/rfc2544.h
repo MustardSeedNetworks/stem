@@ -192,8 +192,9 @@ typedef struct {
     double   mean_burst; /* Over the trials; the figure the RFC reports */
     uint64_t min_burst;
     uint64_t max_burst;
-    uint64_t longest_tried; /* 2 s at line rate; a mean of this is a lower bound */
+    uint64_t longest_tried;  /* 2 s at line rate; a mean of this is a lower bound */
     uint32_t trials;
+    uint32_t trials_without; /* The first that gave no figure, and those not run after it */
     uint64_t frames_sent;
     uint64_t frames_recv;
     uint64_t host_drops;        /* Lost in the test master's own socket */
