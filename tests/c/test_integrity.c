@@ -52,8 +52,8 @@ typedef enum {
     DROPS_AND_FLIPS,
     REPEATS,
     ADDS_OTHER_TRAFFIC,
-    CHANGES_ONE_BIT,       /* of a number, and later frames come back twice or not at all */
-    HOLDS_A_WARM_UP_FRAME, /* until the measured part, and changes both copies */
+    CHANGES_ONE_BIT,      /* of a number, and later frames come back twice or not at all */
+    HOLDS_WARM_UP_FRAMES, /* until the measured part, two of them changed */
 } fault_t;
 
 static fault_t  fault;
@@ -66,7 +66,7 @@ static uint32_t changed_bit; /* Of the first number, or from 32 on of the second
 static bool     twice;       /* What the path changed comes back twice */
 static uint64_t line_rate = 10000000;
 static bool     stalls;      /* This computer, for 50 ms now and then */
-static packet_t held;
+static packet_t held[3];
 /* The trial takes the count of drops when its measured part begins and when it ends. */
 static bool measuring;
 
@@ -166,15 +166,23 @@ static int path_send(worker_ctx_t *wctx, packet_t *pkts, int count)
             (fault == CHANGES_ONE_BIT && place == 5)) {
             continue;
         }
-        if (fault == HOLDS_A_WARM_UP_FRAME && acted == 0) {
-            held = copied(&pkts[i]);
-            held.data[PATTERN] ^= 0xff;
-            comes_back(copied(&held));
+        if (fault == HOLDS_WARM_UP_FRAMES && !measuring && acted < 3) {
+            packet_t *late = &held[acted];
+            *late          = copied(&pkts[i]);
+            if (acted == 1) {
+                late->data[PATTERN] ^= 0xff;
+            } else if (acted == 2) {
+                late->data[PAYLOAD + NUMBER] ^= 0x80;
+            }
+            comes_back(copied(late));
             acted++;
-        } else if (held.data && measuring) {
-            comes_back(held);
-            held.data = NULL;
-            acted++;
+        }
+        for (size_t n = 0; measuring && n < 3; n++) {
+            if (held[n].data) {
+                comes_back(held[n]);
+                held[n].data = NULL;
+                acted++;
+            }
         }
         packet_t back = copied(&pkts[i]);
         if (fault == ADDS_OTHER_TRAFFIC && place == 3) {
@@ -186,7 +194,7 @@ static int path_send(worker_ctx_t *wctx, packet_t *pkts, int count)
                 other.data[23] = 6; /* TCP, between the same ports */
             }
             comes_back(other);
-        } else if (place == 3 && fault != HOLDS_A_WARM_UP_FRAME) {
+        } else if (place == 3 && fault != HOLDS_WARM_UP_FRAMES) {
             act(&back);
             if (fault == REPEATS || twice) {
                 comes_back(copied(&back));
@@ -414,14 +422,20 @@ static void which_number_is_right(void)
     }
 }
 
-static void a_late_warm_up_frame(void)
+/* The numbers start again after the warm-up, while its last frames are still on their way. */
+static void late_warm_up_frames(void)
 {
     warm_up_sec                = 1;
-    const integrity_result_t r = trial("lo", HOLDS_A_WARM_UP_FRAME, 512);
+    const integrity_result_t r = trial("lo", HOLDS_WARM_UP_FRAMES, 512);
     warm_up_sec                = 0;
-    expect("held from the warm-up", "held and let go", acted, 2);
+    expect("held from the warm-up", "held and let go", acted, 6);
     expect("held from the warm-up", "arrived", r.arrived, r.sent);
+    expect("held from the warm-up", "duplicates", r.duplicates, 0);
     expect("held from the warm-up", "changed", r.changed, 0);
+    expect("held from the warm-up", "unreadable", r.unreadable, 0);
+    expect("held from the warm-up", "wrong bits", r.bits_wrong, 0);
+    expect("held from the warm-up", "bits compared", r.bits_compared,
+           r.sent * (512 - 4 - PAYLOAD) * 8);
 }
 
 static void sizes(void)
@@ -634,7 +648,7 @@ int main(void)
     any_bit_of_a_number();
     which_number_is_right();
     a_long_trial();
-    a_late_warm_up_frame();
+    late_warm_up_frames();
     sizes();
     lost_frames();
     drops_during_a_trial();
