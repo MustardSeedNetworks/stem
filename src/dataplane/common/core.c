@@ -1539,7 +1539,9 @@ int run_integrity_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct
     if (ret < 0) {
         return ret;
     }
-    const own_drops_t before = port_drops(SYSFS_NET, ctx->config.interface);
+    const port_count_t before = port_drops(SYSFS_NET, ctx->config.interface);
+    checksum_counts_t  errors_before;
+    read_checksum_counts(SYSFS_NET, ctx->config.interface, &errors_before);
 
     const imix_config_t fixed = {.entry_count = 1, .entries = {{frame_size, 1}}};
     const uint32_t    headers = FRAME_PAYLOAD_OFFSET + (ctx->way.vlan_tag != 0 ? VLAN_HDR_LEN : 0);
@@ -1567,11 +1569,14 @@ int run_integrity_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct
     if (result->missing > 0) {
         nanosleep(&(struct timespec){.tv_sec = CARD_COUNTS_AFTER_SEC}, NULL);
     }
-    own_drops_t own = drops_between(before, port_drops(SYSFS_NET, ctx->config.interface));
-    own.known       = own.known && trial.socket_drops != KERNEL_DROPS_UNKNOWN;
+    port_count_t own = counted_between(before, port_drops(SYSFS_NET, ctx->config.interface));
+    own.known        = own.known && trial.socket_drops != KERNEL_DROPS_UNKNOWN;
     own.frames += kernel_drops_or_none(trial.socket_drops);
-    result->dropped_here = own.frames;
-    result->loss         = judge_loss(result->missing, own, &result->lost);
+    checksum_counts_t errors_after;
+    read_checksum_counts(SYSFS_NET, ctx->config.interface, &errors_after);
+    result->checksum_errors = checksum_errors_between(&errors_before, &errors_after);
+    result->dropped_here    = own;
+    result->loss            = judge_loss(result->missing, own, &result->lost);
     return 0;
 }
 

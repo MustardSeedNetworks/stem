@@ -758,6 +758,11 @@ func (c *Context) RunCustomStreamTest(_ *TrafficGenConfig) (*TrafficGenResult, e
 	return nil, ErrNotSupported
 }
 
+// RunIntegrityTrial compares what comes back with what was sent (stub).
+func (c *Context) RunIntegrityTrial(_ *IntegrityConfig) (*IntegrityResult, error) {
+	return nil, ErrNotSupported
+}
+
 // GetLineRate returns the line rate for an interface (stub).
 func GetLineRate(_ string) uint64 {
 	return 0

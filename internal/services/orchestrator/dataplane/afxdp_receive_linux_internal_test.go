@@ -100,16 +100,21 @@ func addVethPair(t *testing.T, queues int) {
 		_ = exec.Command("ip", "link", "del", vethMaster).Run()
 		_ = exec.Command("ip", "link", "del", vethReflector).Run()
 	})
-	// Without IPv6 the link carries only the test's own frames, so a reflector
-	// count can be compared with the test master's exactly.
-	for _, iface := range []string{vethMaster, vethReflector} {
-		if err := os.WriteFile("/proc/sys/net/ipv6/conf/"+iface+"/disable_ipv6", []byte("1"), 0); err != nil {
-			t.Fatalf("disable IPv6 on %s: %v", iface, err)
-		}
-	}
+	turnOffIPv6(t, vethMaster, vethReflector)
 	ip(t, "addr", "add", masterIP+"/24", "dev", vethMaster)
 	ip(t, "link", "set", vethMaster, "up")
 	ip(t, "link", "set", vethReflector, "up")
+}
+
+// turnOffIPv6 leaves only the test's own frames on a link, so that counts can be compared
+// exactly.
+func turnOffIPv6(t *testing.T, ports ...string) {
+	t.Helper()
+	for _, port := range ports {
+		if err := os.WriteFile("/proc/sys/net/ipv6/conf/"+port+"/disable_ipv6", []byte("1"), 0); err != nil {
+			t.Fatalf("disable IPv6 on %s: %v", port, err)
+		}
+	}
 }
 
 // newLinkMaster returns a test master context on the veth pair. The reflector

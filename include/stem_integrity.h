@@ -20,6 +20,12 @@
 /* The shortest that leaves the pattern room to tell a right number from a wrong one */
 #define INTEGRITY_MIN_FRAME_SIZE 128U
 
+/* The frames that a port has counted, if it can say */
+typedef struct {
+    bool     known;
+    uint64_t frames;
+} port_count_t;
+
 /* What the frames that did not come back say about the link */
 typedef enum {
     LOSS_NONE,
@@ -40,10 +46,13 @@ typedef struct {
     uint64_t bits_wrong;
 
     uint64_t       missing;
-    uint64_t       dropped_here; /* That this computer can have dropped; other traffic counts too */
+    port_count_t   dropped_here; /* That this computer can have dropped; other traffic counts too */
     uint64_t       lost;
     loss_verdict_t loss;
-    double         elapsed_sec;
+    /* With a wrong checksum at this computer's card, of all its traffic: damaged on the last
+     * cable. Not known where no card counts them. */
+    port_count_t checksum_errors;
+    double       elapsed_sec;
 } integrity_result_t;
 
 /* Sends frames with the pattern at rate_pct of the line and compares what the reflector sends
@@ -51,25 +60,44 @@ typedef struct {
 int run_integrity_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, double rate_pct,
                         uint32_t duration_sec, uint32_t warmup_sec, integrity_result_t *result);
 
-/* What a computer dropped itself, if it can say */
-typedef struct {
-    bool     known;
-    uint64_t frames;
-} own_drops_t;
-
 /* The frames that the card and the kernel in front of the sockets have dropped since they
  * started, of all the port's traffic. `sysfs` is SYSFS_NET but in a test. */
 #define SYSFS_NET "/sys/class/net"
-own_drops_t port_drops(const char *sysfs, const char *interface);
+port_count_t port_drops(const char *sysfs, const char *interface);
+
+/* Each counter of the cards of a port for frames that arrived with a wrong checksum. The cards
+ * drop them. Not known if there is no card, or one that does not count them. */
+#define PORT_NAME_SIZE        16 /* The kernel's own limit */
+#define MAX_CHECKSUM_COUNTERS 128
+typedef struct {
+    bool     known;
+    uint32_t count;
+    struct {
+        char     port[PORT_NAME_SIZE];
+        uint32_t index; /* Among the driver's counters */
+        uint64_t frames;
+    } counters[MAX_CHECKSUM_COUNTERS];
+} checksum_counts_t;
+
+void read_checksum_counts(const char *sysfs, const char *interface, checksum_counts_t *counts);
+
+/* What the cards counted in between, together. A driver may count under two names that do not
+ * agree, as stmmac does for itself and for its hardware: the one that rose the most is right. Not
+ * known if a counter went back, or if they are not the same ones. */
+port_count_t checksum_errors_between(const checksum_counts_t *before,
+                                     const checksum_counts_t *after);
+
+/* Whether a driver's counter of this name is one of received frames with a wrong checksum */
+bool is_checksum_error_counter(const char *name);
 
 /* Whether a driver's counter of this name is one of frames that the card had no room for */
 bool is_receive_drop_counter(const char *name);
 
 /* Not known if the counters went back in between, as they do when a card is set up again. */
-own_drops_t drops_between(own_drops_t before, own_drops_t after);
+port_count_t counted_between(port_count_t before, port_count_t after);
 
 /* `missing` frames did not come back. How many of them were lost on the way? */
-loss_verdict_t judge_loss(uint64_t missing, own_drops_t own, uint64_t *lost);
+loss_verdict_t judge_loss(uint64_t missing, port_count_t own, uint64_t *lost);
 
 /* For the trial itself (core.c) */
 
