@@ -171,10 +171,10 @@ inglés, `TEST_METHODS.md`, es el original.
   % y el 100 % de la tasa de línea, o si se perdieron tramas fuera de los búferes del
   dispositivo. No se detecta una pausa de la propia tarjeta de red. Una ráfaga puede
   salir hasta un 0,04 % más lenta que la línea, medida con el reloj de la línea: un 0,02
-  % por los relojes y otro 0,02 % que Stem se mantiene por debajo de la tasa de línea si
-  la tarjeta de red no informa de lo que ha enviado. Por eso, cuando una ráfaga de 2 s
-  volvió completa, el límite del dispositivo puede ser menor que esa ráfaga, hasta en un
-  0,04 % ÷ (1 − f).
+  % por los relojes y otro 0,02 % porque Stem envía con ese margen por debajo de la tasa
+  de línea si la tarjeta de red no informa de lo que ha enviado. Por eso, cuando una
+  ráfaga de 2 s volvió completa, el límite del dispositivo puede ser menor que esa
+  ráfaga, hasta en un 0,04 % ÷ (1 − f).
 - **Standard:** RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor
   predeterminado es 3.
 
