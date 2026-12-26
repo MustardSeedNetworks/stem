@@ -29,7 +29,7 @@ func TestUndoneUpdateLogLines(t *testing.T) {
 	for _, tc := range []struct{ line, want string }{
 		{"Starting on https://127.0.0.1:8444", "Starting on https://127.0.0.1:8444"},
 		{`time=2026-12-24T09:05:27.807Z level=INFO msg="Auto-selected network interface" component=stem interface=en0 score=10`, `time=2026-12-24T09:05:27.807Z level=INFO msg="Auto-selected network interface" component=stem interface=en0 score=10`},
-		{`time=2026-12-24T09:05:27.807Z level=INFO msg="Starting The Stem web server" component=stem address=https://127.0.0.1:8444 version=v0.55.0`, `time=2026-12-24T09:05:27.807Z level=INFO msg="Starting The Stem web server" component=stem address=https://127.0.0.1:8444 version=v0.55.0`},
+		{`time=2026-12-24T09:05:27.807Z level=INFO msg="Starting Stem web server" component=stem address=https://127.0.0.1:8444 version=v0.55.0`, `time=2026-12-24T09:05:27.807Z level=INFO msg="Starting Stem web server" component=stem address=https://127.0.0.1:8444 version=v0.55.0`},
 		{`time=2026-12-24T09:05:27.807Z level=INFO msg="Starting HTTPS server" component=stem addr=127.0.0.1:8444 cert_file=/var/lib/stem/certs/server.crt`, `time=2026-12-24T09:05:27.807Z level=INFO msg="Starting HTTPS server" component=stem addr=127.0.0.1:8444 cert_file=/var/lib/stem/certs/server.crt`},
 		{`time=2026-12-24T09:05:27.807Z level=INFO msg="Shutdown signal received, initiating graceful shutdown..." component=stem`, `time=2026-12-24T09:05:27.807Z level=INFO msg="Shutdown signal received, initiating graceful shutdown..." component=stem`},
 		{`time=2026-12-24T09:05:27.807Z level=INFO msg="Server shutdown complete" component=stem`, `time=2026-12-24T09:05:27.807Z level=INFO msg="Server shutdown complete" component=stem`},
