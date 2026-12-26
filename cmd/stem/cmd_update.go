@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/support"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
@@ -166,8 +168,11 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 	if err != nil {
 		return update.CLI{}, err
 	}
+	product := updatepolicy.Product()
+	// Stem writes its log itself there, where launchd does not know of it.
+	product.ServiceLog = filepath.Join(dataDir, "logs", "stem.log")
 	return update.CLI{
-		Product:       updatepolicy.Product(),
+		Product:       product,
 		Running:       version.GetVersion(),
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
@@ -177,6 +182,7 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Log:           slog.Default(),
 		Out:           out,
+		Redact:        support.NewRedactor(),
 		Messages: update.Messages{
 			RunActive:       "a test or reflector run is active; stop it from the web UI and run the update again",
 			ReplaceSettings: "run `stem update --mode off|check|automatic` or choose a mode in Settings > Updates.",

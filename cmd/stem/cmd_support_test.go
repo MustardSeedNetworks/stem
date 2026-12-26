@@ -23,6 +23,8 @@ const (
 	sentinelKey   = "SENTINEL-KEY-cc33"
 	sentinelEnv   = "SENTINEL-ENV-dd44"
 	sentinelLog   = "SENTINEL-LOG-ee55"
+
+	sentinelUndoneLog = "SENTINEL-UNDONE-ff66"
 )
 
 func readBundle(t *testing.T, path string) map[string]string {
@@ -89,7 +91,7 @@ func TestSupportBundleCmd(t *testing.T) {
 	for name, body := range files {
 		everything.WriteString(name + "\n" + body + "\n")
 	}
-	for _, sentinel := range []string{sentinelHash, sentinelToken, sentinelKey, sentinelEnv, sentinelLog} {
+	for _, sentinel := range []string{sentinelHash, sentinelToken, sentinelKey, sentinelEnv, sentinelLog, sentinelUndoneLog} {
 		if strings.Contains(everything.String(), sentinel) {
 			t.Errorf("the bundle carries %q", sentinel)
 		}

@@ -38,6 +38,7 @@
 //   - PUT  /api/v1/update/settings - Set the update mode: off, check, or automatic
 //   - POST /api/v1/update/check - Look for a newer release now
 //   - GET  /api/v1/update/changelog - Release notes of the newer release found
+//   - GET  /api/v1/update/undone/log - What a release whose update was undone logged last (never an API token)
 //   - POST /api/v1/update/install - Install the newest release (password step-up)
 //   - POST /api/v1/update/rollback - Restore the release and state from before the last update (password step-up)
 //

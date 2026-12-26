@@ -40,6 +40,7 @@ function state(overrides: Partial<UpdateState> = {}): UpdateState {
     lastAttempt: null,
     cutShort: false,
     rollback: null,
+    undone: null,
     pendingAction: null,
     runActive: false,
     waitingFor: null,

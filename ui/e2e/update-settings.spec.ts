@@ -80,6 +80,7 @@ const offState = {
   availability: null,
   lastAttempt: null,
   rollback: null,
+  undone: null,
   pendingAction: null,
   runActive: false,
   waitingFor: null,

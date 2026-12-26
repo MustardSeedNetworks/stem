@@ -872,6 +872,13 @@ never waits for a run: stop the reflector first, with **Stop Reflector** on the
 Reflector page or Ctrl+C where `stem reflect` runs. An automatic run does not
 reinstall a release that was rolled back; Install does.
 
+Automatic updates also leave a release alone whose update failed and was undone:
+for seven days, or, if it did not get done with its start, until a newer release
+is out. Install still tries it at once. `update-undone-log.json` in the data
+directory holds up to five of the last lines that release logged (not on
+Windows). Backups and support bundles leave it out; do not send it to anyone who
+may not install updates.
+
 The same mode from a script on the host:
 
 ```bash

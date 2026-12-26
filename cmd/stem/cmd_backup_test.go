@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 )
@@ -40,6 +41,11 @@ func stateDir(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range update.NeverExported() {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(sentinelUndoneLog), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

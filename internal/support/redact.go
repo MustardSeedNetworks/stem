@@ -19,12 +19,12 @@ var apiTokenShape = regexp.MustCompile(regexp.QuoteMeta(apitoken.Prefix) + `[0-9
 // reflector that made it keeps only the secret's hash.
 var pairingCodeShape = regexp.MustCompile(regexp.QuoteMeta(pairing.CodePrefix) + `[0-9A-Za-z_-]+`)
 
-// bundleRedactor is the shared redactor plus the names stem's bundle
+// NewRedactor is the shared redactor plus the names stem's bundle
 // scrubber removed beyond the shared vocabulary: password hashes and salts,
 // licence keys, alert receivers and webhooks, any "pass", "key" or "private"
 // name, and what stem's logger also named (auth, client_id). The credentials that
 // Stem makes and cannot look for by value are found by their shape.
-func bundleRedactor() *redact.Redactor {
+func NewRedactor() *redact.Redactor {
 	return redact.New(redact.Options{
 		Names: []string{
 			"pass", "hash", "salt", "key", "license", "receiver", "hook", "auth", "client_id", "private",
@@ -38,7 +38,7 @@ func bundleRedactor() *redact.Redactor {
 // like a word is removed by value rather than by pattern, then everything
 // still shaped like one.
 func ScrubText(text string, secrets []string) string {
-	return bundleRedactor().String(redact.Values(text, secrets))
+	return NewRedactor().String(redact.Values(text, secrets))
 }
 
 // RedactJSON returns data with its credentials replaced by the placeholder,
@@ -55,5 +55,5 @@ func RedactJSON(data []byte, everyString bool) ([]byte, []string, error) {
 	if everyString {
 		secret = func(string) bool { return true }
 	}
-	return bundleRedactor().JSON(data, secret)
+	return NewRedactor().JSON(data, secret)
 }

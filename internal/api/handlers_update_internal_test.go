@@ -11,6 +11,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -20,7 +22,9 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
+	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
 // fakeReleases is a release source that counts every request, so a test can
@@ -514,5 +518,124 @@ func TestUpdateCheckerWaitsForSetup(t *testing.T) {
 	_, _ = checker.Check(t.Context())
 	if n := src.requests.Load(); n != 0 {
 		t.Fatalf("unclaimed daemon made %d release requests", n)
+	}
+}
+
+// plantUndone puts what the updater leaves in the data directory there: the
+// record of an update it undid, and the log lines of the same time.
+func plantUndone(t *testing.T, s *Server, release string, cause update.Cause, until time.Time) {
+	t.Helper()
+	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	record := update.UndoneUpdate{Version: release, At: at, Reason: "it did not come up", Cause: cause, Until: until}
+	for name, v := range map[string]any{
+		update.UndoneName:    record,
+		update.UndoneLogName: map[string]any{"at": at, "lines": []string{"opening the database", "<b>out of memory</b>"}},
+	} {
+		data, err := json.Marshal(v)
+		if err == nil {
+			err = os.WriteFile(filepath.Join(s.dataDir, name), data, 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func runningVersion(t *testing.T, v string) {
+	t.Helper()
+	t.Cleanup(version.SetForTesting(v, version.Commit, version.BuildTime, version.UIBuildHash))
+}
+
+func TestUpdateStateShowsAnUndoneRelease(t *testing.T) {
+	runningVersion(t, "v0.45.1")
+	ahead, passed := time.Now().Add(48*time.Hour).UTC(), time.Now().Add(-time.Minute).UTC()
+	for name, tc := range map[string]struct {
+		mode    string
+		release string
+		cause   update.Cause
+		until   time.Time
+		want    *UndoneUpdate
+	}{
+		"waits for a newer release": {
+			mode: "automatic", release: "0.46.0", cause: update.CauseStartLimit,
+			want: &UndoneUpdate{Version: "0.46.0", Cause: "start_limit", Held: true},
+		},
+		"waits until a date": {
+			mode: "check", release: "0.46.0", cause: update.CauseCutShort, until: ahead,
+			want: &UndoneUpdate{Version: "0.46.0", Cause: "cut_short", Held: true, Until: &ahead},
+		},
+		"is tried again": {
+			mode: "automatic", release: "0.46.0", cause: update.CauseFailed, until: passed,
+			want: &UndoneUpdate{Version: "0.46.0", Cause: "failed", Until: &passed},
+		},
+		"updates are off": {
+			mode: "off", release: "0.46.0", cause: update.CauseFailed, until: ahead,
+			want: &UndoneUpdate{Version: "0.46.0", Cause: "failed"},
+		},
+		"this version runs now": {mode: "automatic", release: "0.45.1", cause: update.CauseFailed, until: ahead},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, bearer, _ := updateServer(t)
+			plantUndone(t, s, tc.release, tc.cause, tc.until)
+			w := send(t, s, http.MethodPut, "/api/v1/update/settings", bearer, `{"mode":"`+tc.mode+`"}`, nil)
+			got := decodeUpdateState(t, w, http.StatusOK).Undone
+			if strings.Contains(w.Body.String(), "out of memory") {
+				t.Errorf("the state carries log lines: %s", w.Body.String())
+			}
+			if got != nil {
+				if got.At.IsZero() {
+					t.Error("no time given")
+				}
+				got.At = time.Time{}
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("undone = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// The log lines go to who may install: the signed-in administrator. An API
+// token gets none, whatever it may read elsewhere.
+func TestUpdateUndoneLogIsForTheAdministrator(t *testing.T) {
+	const path = "/api/v1/update/undone/log"
+	runningVersion(t, "v0.45.1")
+	s, bearer, _ := updateServer(t)
+	if w := send(t, s, http.MethodGet, path, bearer, "", nil); w.Code != http.StatusOK ||
+		strings.TrimSpace(w.Body.String()) != `{"lines":[]}` {
+		t.Errorf("with nothing undone: %d %s", w.Code, w.Body.String())
+	}
+	plantUndone(t, s, "0.46.0", update.CauseStartSilent, time.Time{})
+
+	refused := func(who, credential string, want int) {
+		t.Helper()
+		w := send(t, s, http.MethodGet, path, credential, "", nil)
+		if w.Code != want || strings.Contains(w.Body.String(), "out of memory") {
+			t.Errorf("read by %s: %d %s, want %d and no line", who, w.Code, w.Body.String(), want)
+		}
+	}
+	refused("nobody", "", http.StatusUnauthorized)
+	for _, scope := range []apitoken.Scope{apitoken.Read, apitoken.Run} {
+		secret, _, err := s.apiTokens.Create(string(scope), scope, time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused("an API token that may "+string(scope), secret, http.StatusForbidden)
+	}
+
+	w := send(t, s, http.MethodGet, path, bearer, "", nil)
+	var got UpdateUndoneLog
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{
+		"opening the database",
+		"<b>out of memory</b>",
+	}; w.Code != http.StatusOK ||
+		!slices.Equal(got.Lines, want) {
+		t.Errorf("read by the administrator: %d %q, want %q", w.Code, got.Lines, want)
+	}
+	if got := w.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
 	}
 }
