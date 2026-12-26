@@ -3,7 +3,7 @@
     "message": "La prueba falló.",
     "hint": "Consulte los resultados de los pasos y busque la causa en el registro del servicio (`stem logs`)."
   },
-  "internal_fault": {
+  "run_internal_fault": {
     "message": "La ejecución se detuvo por un fallo interno de Stem.",
     "hint": "Repita la prueba una vez. Si vuelve a fallar, ejecute `stem support-bundle` e informe del fallo."
   },

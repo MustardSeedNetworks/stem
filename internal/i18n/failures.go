@@ -59,7 +59,7 @@ type Plain string
 // The failures without values.
 const (
 	TestFailed         Plain = "test_failed"
-	InternalFault      Plain = "internal_fault"
+	RunInternalFault   Plain = "run_internal_fault"
 	CriteriaNotMet     Plain = "criteria_not_met"
 	NothingSent        Plain = "nothing_sent"
 	NoReturn           Plain = "no_return"

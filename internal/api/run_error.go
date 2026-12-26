@@ -35,7 +35,7 @@ type runFailure struct {
 // level is how the failure is logged. A reflector that does not answer or a missed
 // criterion is a result; an error is a fault of Stem, or a cause it does not know.
 func (r runFailure) level() slog.Level {
-	if r.Failure != nil && (r.Failure.Is(i18n.TestFailed) || r.Failure.Is(i18n.InternalFault)) {
+	if r.Failure != nil && (r.Failure.Is(i18n.TestFailed) || r.Failure.Is(i18n.RunInternalFault)) {
 		return slog.LevelError
 	}
 	return slog.LevelWarn

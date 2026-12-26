@@ -3,7 +3,7 @@
     "message": "The test failed.",
     "hint": "Check the step results, and the daemon log (`stem logs`) for the cause."
   },
-  "internal_fault": {
+  "run_internal_fault": {
     "message": "The run stopped on an internal fault in Stem.",
     "hint": "Retry once. If it fails again, run `stem support-bundle` and report it."
   },
