@@ -175,7 +175,7 @@ describe('interfaces and connection', () => {
   });
 
   it('drops the connection when the interface list cannot load', async () => {
-    routes['/api/v1/interfaces'] = () => json(500, { error: 'boom' });
+    routes['/api/v1/interfaces'] = () => json(500, { message: 'boom' });
 
     const { result } = mount();
 
@@ -209,7 +209,7 @@ describe('interfaces and connection', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());
     const { result } = await mountConnected();
-    routes['/api/v1/interfaces'] = () => json(500, { error: 'boom' });
+    routes['/api/v1/interfaces'] = () => json(500, { message: 'boom' });
     act(() => result.current.refetchInterfaces());
     await waitFor(() => expect(result.current.connected).toBe(false));
 
