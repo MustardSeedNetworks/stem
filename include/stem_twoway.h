@@ -55,7 +55,8 @@ typedef struct {
 /* The far end waits for the test master's first frame of this trial and takes from it what
  * its own frames need to go back the same way: the MAC address, the VLAN tag and the UDP
  * port, which a router on the way may have changed. Frames from any address but the one
- * given to rfc2544_set_peer are ignored. -ETIMEDOUT if none comes. */
+ * given to rfc2544_set_peer are ignored, and so are those after the master's warm-up.
+ * -ETIMEDOUT if none comes within timeout_ms: past the warm-up no trial can begin. */
 int twoway_await_master(rfc2544_ctx_t *ctx, uint32_t number, uint32_t timeout_ms);
 
 /* Runs this end's half of one trial. -ECANCELED if it was stopped: there is no result. */

@@ -19,6 +19,8 @@
 #define RX_BATCH 64
 
 /* Where an untagged IPv4 frame without options has its addresses, ports and payload */
+#define MAC_LEN               6
+#define SOURCE_MAC_OFFSET     6
 #define IP_SOURCE_OFFSET      26
 #define IP_DESTINATION_OFFSET 30
 #define UDP_SOURCE_OFFSET     34
@@ -127,17 +129,26 @@ static bool read_id(const rfc2544_ctx_t *ctx, twoway_direction_t direction, cons
     return true;
 }
 
+/* The mark does not cover the way a frame came: a device on it may change that. So this end
+ * sends only to one interface, never to a group, on a VLAN and a port that exist. */
+static bool can_go_back(const uint8_t *frame, vlan_tag_t tag)
+{
+    static const uint8_t nobody[MAC_LEN];
+    const uint8_t       *mac = frame + SOURCE_MAC_OFFSET;
+    return (mac[0] & 1) == 0 && memcmp(mac, nobody, MAC_LEN) != 0 &&
+           (tag & VLAN_ID_MASK) <= VLAN_ID_MAX && port_at(frame + UDP_SOURCE_OFFSET) != 0;
+}
+
 static void learn_way(rfc2544_ctx_t *ctx, const uint8_t *frame, vlan_tag_t tag)
 {
-    enum {
-        SOURCE_MAC = 6
-    };
-    memcpy(ctx->way.remote_mac, frame + SOURCE_MAC, sizeof(ctx->way.remote_mac));
+    memcpy(ctx->way.remote_mac, frame + SOURCE_MAC_OFFSET, MAC_LEN);
     ctx->way.vlan_tag = tag;
     ctx->remote_port  = port_at(frame + UDP_SOURCE_OFFSET);
 }
 
-/* 1 if the way was learned from this frame, 0 if it is not the master's, or an error. */
+/* 1 if the way was learned from this frame, 0 if it starts nothing, or an error. A frame of an
+ * earlier trial starts nothing, and neither does one of a later phase: the master would measure
+ * without this end's load on the path. */
 static int learn_from(rfc2544_ctx_t *ctx, uint32_t number, const packet_t *pkt)
 {
     uint32_t       len;
@@ -145,7 +156,7 @@ static int learn_from(rfc2544_ctx_t *ctx, uint32_t number, const packet_t *pkt)
     frame_id_t     id;
     const uint8_t *frame = without_tags(pkt, &len, &tags);
     if (!from_peer(ctx, frame, len) || !read_id(ctx, TWOWAY_UP, frame, len, &id) ||
-        id.trial != number) {
+        id.trial != number || id.phase != PHASE_WARMUP || !can_go_back(frame, tags.outer)) {
         return 0;
     }
     if (tags.inner != 0) {

@@ -301,6 +301,32 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
     expect("receive drops", out.receive_drops, c->drops);
 }
 
+/* Marked as the master's, but altered on the way: where they lead, nobody or everybody is. */
+static void check_ways_that_lead_nowhere(rfc2544_ctx_t *ctx)
+{
+    static const struct {
+        const char *name;
+        uint8_t     at;
+        uint8_t     bytes[6];
+        uint8_t     count;
+        vlan_tag_t  tag;
+    } altered[] = {
+        {"from everybody", 6, {0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, 6, 0},
+        {"from a group", 6, {1, 0, 0x5e, 0, 0, 1}, 6, 0},
+        {"from nobody", 6, {0}, 6, 0},
+        {"from port 0", 34, {0}, 2, 0},
+        {"on VLAN 4095", 6, {2, 0, 0, 0, 0, 9}, 6, 0x81000fffU},
+    };
+    for (size_t i = 0; i < sizeof(altered) / sizeof(altered[0]); i++) {
+        uint8_t frame[PACKET_LEN];
+        build(frame, peer_ip, TWOWAY_UP, 0, TRIAL, 0, key);
+        memcpy(frame + altered[i].at, altered[i].bytes, altered[i].count);
+        arrive(frame, sizeof(frame), altered[i].tag);
+        expect(altered[i].name, (uint64_t)-twoway_await_master(ctx, TRIAL, 50), ETIMEDOUT);
+    }
+    expect("port still unchanged", ctx->remote_port, 1);
+}
+
 static void check_way_back(rfc2544_ctx_t *ctx)
 {
     now_running             = NULL;
@@ -308,7 +334,9 @@ static void check_way_back(rfc2544_ctx_t *ctx)
     uint8_t       frame[PACKET_LEN];
     expect("peer set", (uint64_t)rfc2544_set_peer(ctx, nobody, own_ip, peer_ip, OWN_PORT, 1), 0);
 
+    const uint64_t began = clock_ns;
     expect("nothing came", (uint64_t)-twoway_await_master(ctx, TRIAL, 50), ETIMEDOUT);
+    expect("ms waited", (clock_ns - began) / 1000000, 50);
     build(frame, stranger_ip, TWOWAY_UP, 0, TRIAL, 0, key);
     arrive(frame, sizeof(frame), 0);
     build(frame, peer_ip, TWOWAY_UP, 0, TRIAL, 0, wrong_key);
@@ -317,8 +345,13 @@ static void check_way_back(rfc2544_ctx_t *ctx)
     arrive(frame, sizeof(frame), 0);
     build(frame, peer_ip, TWOWAY_UP, 0, TRIAL - 1, 0, key);
     arrive(frame, sizeof(frame), 0);
+    for (uint8_t phase = 1; phase <= 3; phase++) {
+        build(frame, peer_ip, TWOWAY_UP, 0, TRIAL, phase, key);
+        arrive(frame, sizeof(frame), 0);
+    }
     expect("only others came", (uint64_t)-twoway_await_master(ctx, TRIAL, 50), ETIMEDOUT);
     expect("port unchanged", ctx->remote_port, 1);
+    check_ways_that_lead_nowhere(ctx);
 
     build(frame, peer_ip, TWOWAY_UP, 0, TRIAL, 0, key);
     arrive(frame, sizeof(frame), OWN_TAG);
