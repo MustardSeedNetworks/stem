@@ -58,6 +58,13 @@ func everyReason() []i18n.Why {
 			*way.BufferLimit(65536, 125000),
 			*way.Held(i18n.TCPBufferHeld, 98, 125000),
 			*way.Held(i18n.TCPReceiverHeld, 90, 31250),
+			way.Lost(12.5, 0.1, 100),
+			way.SentLess(61.2, 100),
+			way.TwoWay(i18n.TwoWayNothing),
+			way.TwoWay(i18n.TwoWayBursts),
+			way.TwoWay(i18n.TwoWayReceiverDropped),
+			way.TwoWay(i18n.TwoWayDropsUnknown),
+			way.TwoWay(i18n.TwoWayAlone),
 		)
 	}
 	for _, plain := range []i18n.PlainReason{
@@ -65,7 +72,7 @@ func everyReason() []i18n.Why {
 		i18n.BurstLostInClocks,
 		i18n.NothingReturned, i18n.BroadcastUnheard, i18n.NoPassingRate, i18n.LossTooHigh, i18n.HostLostAll,
 		i18n.HostBehind, i18n.HostTooSlow, i18n.RecoveryPaused, i18n.NoOverload, i18n.NoReset, i18n.NotResumed, i18n.NoTagCompared,
-		i18n.NoDSCPCompared, i18n.TCPNoData, i18n.TCPNoLimits, i18n.RunCancelled, i18n.RunRoleChanged,
+		i18n.NoDSCPCompared, i18n.TCPNoData, i18n.TCPNoLimits, i18n.TwoWayUnsteady, i18n.TwoWayNoTime, i18n.RunCancelled, i18n.RunRoleChanged,
 		i18n.RunStemStopped, i18n.RunProbeGivenUp, i18n.RunTokenRevoked, i18n.RunTokenExpired,
 		i18n.CampaignCancelled, i18n.CampaignTestStopped, i18n.CampaignRevoked, i18n.CampaignExpired,
 		i18n.CampaignStemStopped, i18n.CampaignNotQuiet, i18n.CampaignFault,
@@ -80,7 +87,7 @@ func everyReason() []i18n.Why {
 // carries and no others.
 func TestEveryReasonHasItsText(t *testing.T) {
 	codes := declaredCodes(t, "reasons.go", "ReasonCode", "PlainReason")
-	for _, code := range declaredCodes(t, "reasons.go", "TCPReason") {
+	for _, code := range declaredCodes(t, "reasons.go", "TCPReason", "TwoWayReason") {
 		codes = append(codes, code+string(i18n.Up), code+string(i18n.Down))
 	}
 	slices.Sort(codes)

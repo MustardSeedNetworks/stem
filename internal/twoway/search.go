@@ -81,6 +81,8 @@ type Outcome struct {
 	// Doubt is why there is no result, and About the directions that it is about.
 	Doubt Doubt
 	About [2]bool
+	// Doubted is the last trial of a test without a result.
+	Doubted *Trial
 	// Trials is how many were run, repeated ones too.
 	Trials int
 }
@@ -116,7 +118,7 @@ func Run(ctx context.Context, test Test, run Runner) (*Outcome, error) {
 		}
 	}
 	if !s.over() {
-		s.out.Doubt, s.out.About = Unsteady, [2]bool{true, true}
+		s.out.Doubt, s.out.About, s.out.Doubted = Unsteady, [2]bool{true, true}, s.last.trial
 	}
 	return &s.out, nil
 }
@@ -139,7 +141,10 @@ type judged struct {
 
 // over is whether there is nothing more to try.
 func (s *search) over() bool {
-	if s.out.Doubt == "" && s.last.held[Up] && s.last.held[Down] {
+	switch {
+	case s.out.Doubt != "":
+		s.out.Doubted = s.last.trial
+	case s.last.held[Up] && s.last.held[Down]:
 		s.out.Held = s.last.trial
 	}
 	return s.out.Doubt != "" || s.out.Held != nil || s.out.Nothing[Up] || s.out.Nothing[Down]

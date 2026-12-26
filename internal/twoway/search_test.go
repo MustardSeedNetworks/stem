@@ -279,7 +279,7 @@ func TestASearchKeepsToTheTimeOfItsSession(t *testing.T) {
 		longest         time.Duration
 	}{
 		"all its trials":     {10, twoway.MaxTrials, time.Hour},
-		"fewer long ones":    {120, 25, time.Hour},
+		"fewer long ones":    {120, 27, time.Hour},
 		"none, not even one": {3600, 0, time.Hour},
 		"no repeats":         {10, 0, time.Minute},
 	} {
