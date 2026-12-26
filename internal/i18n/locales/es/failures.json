@@ -160,11 +160,11 @@
     "hint": "Repita la prueba. Si vuelve a ocurrir, ejecute `stem support-bundle` e informe del fallo."
   },
   "two_way_sends_nothing": {
-    "message": "Este reflector no puede enviar un flujo propio, que la prueba en los dos sentidos necesita.",
+    "message": "Este reflector no puede enviar un flujo propio, que la prueba bidireccional necesita.",
     "hint": "Actualice Stem en el reflector o haga la prueba con un reflector en Linux."
   },
   "two_way_port_held": {
-    "message": "Otro programa del reflector ocupa el puerto UDP {{port}}, que la prueba en los dos sentidos necesita.",
+    "message": "Otro programa del reflector ocupa el puerto UDP {{port}}, que la prueba bidireccional necesita.",
     "hint": "Detenga ese programa o haga la prueba con otro reflector."
   },
   "two_way_not_reached": {

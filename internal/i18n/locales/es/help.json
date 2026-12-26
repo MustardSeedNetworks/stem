@@ -519,9 +519,9 @@
         }
       },
       "twoWay": {
-        "upMbpsHelp": "La tasa a la que envía este equipo. Cuenta tramas enteras, sin preámbulo ni separación.",
+        "upMbpsHelp": "La tasa a la que envía este equipo. Cuenta tramas enteras, sin el preámbulo ni el espacio entre tramas.",
         "downMbpsHelp": "La tasa a la que envía el reflector, al mismo tiempo. El reflector rechaza más de lo que admite su propio enlace.",
-        "maxLossHelp": "Una pérdida mayor en este sentido hace fallar la prueba.",
+        "maxLossHelp": "Si la pérdida en este sentido es mayor, la prueba falla.",
         "frameSizeHelp": "Un mismo tamaño para los dos sentidos.",
         "durationHelp": "Cuánto se mide en cada ensayo. Una prueba lleva uno o varios ensayos."
       },

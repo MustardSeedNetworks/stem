@@ -301,9 +301,9 @@
       }
     },
     "twoWay": {
-      "title": "Throughput en los Dos Sentidos",
+      "title": "Throughput Bidireccional",
       "throughput": {
-        "name": "Throughput en los Dos Sentidos, Reflector Emparejado",
+        "name": "Throughput Bidireccional, Reflector Emparejado",
         "desc": "Los dos sentidos a la vez, cada uno con su tasa",
         "tooltip": "Cargar los dos sentidos de una ruta al mismo tiempo, por ejemplo 100 Mbps de subida y 20 Mbps de bajada. Necesita un reflector emparejado y el puerto UDP 3843 abierto en todos los cortafuegos de la ruta."
       }
@@ -528,7 +528,7 @@
       "toReflector": "Hacia el reflector",
       "fromReflector": "Desde el reflector",
       "trials": "Ensayos",
-      "atMost": "Un sentido que pierde demasiado se prueba de nuevo con tasas menores. Una prueba puede llevar, por tanto, muchos ensayos y hasta una hora.",
+      "atMost": "Un sentido que pierde demasiado se prueba de nuevo con tasas menores. Por eso, una prueba puede necesitar muchos ensayos y durar hasta una hora.",
       "upMbps": "Tasa hacia el reflector (Mbps)",
       "downMbps": "Tasa desde el reflector (Mbps)",
       "maxLossUpPct": "Pérdida permitida hacia el reflector (%)",

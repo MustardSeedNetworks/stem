@@ -5,7 +5,7 @@
 
 
 Prueba | Dato principal | Resultado
-Throughput en los dos sentidos | 100,00 Mbit/s hacia el reflector y 20,00 Mbit/s desde él | APROBADO
+Throughput bidireccional | 100,00 Mbit/s hacia el reflector y 20,00 Mbit/s desde él | APROBADO
 
 ## Datos del trabajo
 Cliente: Example Clinic
@@ -27,7 +27,7 @@ Certificado del reflector: 0A:1B:2C:3D
 Versión de Stem: 0.55.0, commit 0000000
 ID de la ejecución: run-1
 
-## Throughput en los dos sentidos
+## Throughput bidireccional
 [pass] APROBADO
 Método: Tramas UDP en los dos sentidos a la vez, cada uno con su propia tasa: este equipo hacia un reflector emparejado, y el reflector un flujo propio de vuelta. Ninguno devuelve las tramas del otro.
 Aprobado o fallido: Se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido pierde claramente más con ellas. La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara. Un ensayo así se repite hasta tres veces.
@@ -49,7 +49,7 @@ Tasa objetivo | 100,00 Mbit/s | 20,00 Mbit/s
 Tasa enviada | 100,00 Mbit/s | 20,00 Mbit/s
 Tasa que llegó | 100,00 Mbit/s | 20,00 Mbit/s
 Tramas enviadas | 494.071 | 98.814
-Tramas previstas y no enviadas, porque el emisor era demasiado lento | 0 | 0
+Tramas previstas que no se enviaron porque el emisor era demasiado lento | 0 | 0
 Tramas que llegaron | 494.071 | 98.814
 Pérdida | 0 % | 0 %
 Tramas que descartó el propio equipo receptor, en todo el ensayo | 0 | 0
@@ -59,11 +59,11 @@ Las tasas son tasas de información: bits de trama, sin preámbulo ni separació
 La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.
 
 ## Lo que estas pruebas no demuestran
-Throughput en los dos sentidos: No es el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas.
+Throughput bidireccional: No es el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas.
 
 UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 
-Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta. Throughput en los dos sentidos cuenta la pérdida de cada sentido por separado y no da ningún retardo.
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta. Throughput bidireccional cuenta la pérdida de cada sentido por separado y no da ningún retardo.
 
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
