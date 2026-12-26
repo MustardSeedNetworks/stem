@@ -342,7 +342,14 @@ func TestLogsFollow(t *testing.T) {
 
 			eventually(t, "the first lines", func() bool { return out.String() == "old 1\nold 2\n" })
 			tc.act(t, path)
-			eventually(t, "the followed output", func() bool { return out.String() == tc.want })
+			eventually(t, "the followed output", func() bool {
+				select {
+				case err := <-done:
+					t.Fatalf("the follower ended: %v, output %q", err, out.String())
+				default:
+				}
+				return out.String() == tc.want
+			})
 
 			cancel()
 			if err := <-done; err != nil {
