@@ -1996,6 +1996,13 @@ jobs:
             exit 1
           fi
 
+      - name: Restore a backup as root in the folder of another account
+        run: |
+          set -o pipefail
+          sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -v -count=1 \
+            -run '^TestRestoreAsRoot' ./internal/support | tee restore-as-root.log
+          grep -q -e '^--- PASS: TestRestoreAsRoot' restore-as-root.log
+
       # The reset test cannot be judged on a runner that is too slow to find a rate, and
       # says so. The full runs on main go on until it was measured once: a failure ends
       # that, and so does never getting a measurement.

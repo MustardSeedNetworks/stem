@@ -25,6 +25,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -157,7 +158,7 @@ func TestBackupAndRestoreCarryTheCredentialStore(t *testing.T) {
 		t.Fatalf("Backup: %v", err)
 	}
 	target := t.TempDir()
-	if _, err := support.Restore(&archive, target, time.Now()); err != nil {
+	if _, err := support.Restore(&archive, target, time.Now(), license.LoadFromDir); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
 

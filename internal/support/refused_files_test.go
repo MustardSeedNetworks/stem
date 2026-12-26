@@ -87,7 +87,7 @@ func TestRunsAndCampaignsThatCannotBeReadAreLeftOutAndCounted(t *testing.T) {
 			t.Errorf("the backup carries %s", name)
 		}
 	}
-	restored, err := support.Restore(bytes.NewReader(content), target, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(content), target, restoreTime(), license.LoadFromDir)
 	if err != nil || restored.LeftOut != want {
 		t.Fatalf("Restore says %+v, %v; want %+v", restored.LeftOut, err, want)
 	}
@@ -142,7 +142,7 @@ func TestABackupCarriesTheSettingsThatWereSetAside(t *testing.T) {
 			t.Errorf("the backup carries %s", name)
 		}
 	}
-	restored, err := support.Restore(bytes.NewReader(archive), target, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive), target, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestABackupIsNeverMoreThanARestoreTakes(t *testing.T) {
 			if err != nil || left.SetAside != tc.leftOut {
 				t.Fatalf("Backup left out %+v, %v; want %d", left, err, tc.leftOut)
 			}
-			restored, err := support.Restore(&archive, target, restoreTime())
+			restored, err := support.Restore(&archive, target, restoreTime(), license.LoadFromDir)
 			if err != nil || restored.LeftOut != left {
 				t.Fatalf("Restore says %+v, %v; want %+v", restored.LeftOut, err, left)
 			}
@@ -292,7 +292,7 @@ func TestTheDescriptorIsInNoBackupAndStays(t *testing.T) {
 	writeTree(t, source, managedFiles())
 	writeTree(t, source, leftAlone())
 	writeTree(t, target, map[string]string{"cli/daemon.json": "of this computer"})
-	restored, err := support.Restore(bytes.NewReader(backupOf(t, source)), target, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(backupOf(t, source)), target, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatal(err)
 	}

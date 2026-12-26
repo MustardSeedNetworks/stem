@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -29,7 +30,7 @@ func TestARestoredSecretIsClosedToOtherUsers(t *testing.T) {
 	archive := backupOf(t, full)
 	letUsersRead(t, dir)
 
-	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatal(err)
 	}

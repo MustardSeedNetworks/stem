@@ -251,7 +251,7 @@ func runRestore(args []string, stdout io.Writer) error {
 	defer func() { _ = archive.Close() }()
 
 	dataDir := daemonconn.ServiceDataDir()
-	restored, err := support.Restore(archive, dataDir, time.Now())
+	restored, err := support.Restore(archive, dataDir, time.Now(), readLicenseIn)
 	if err != nil {
 		return err
 	}
@@ -278,6 +278,13 @@ func runRestore(args []string, stdout io.Writer) error {
 	}
 	if restored.KeptLicense {
 		_, _ = fmt.Fprintln(stdout, "The license on this computer stays: the backup holds none that works here.")
+	}
+	if restored.ReplacedLicense {
+		_, _ = fmt.Fprintf(
+			stdout,
+			"The license in the backup replaced the one on this computer. The old one is in %s.\n",
+			restored.Previous,
+		)
 	}
 	if left.SetAside > 0 {
 		_, _ = fmt.Fprintf(stdout, "The backup had no room for %d of the files with \".unread-\" in their names. "+

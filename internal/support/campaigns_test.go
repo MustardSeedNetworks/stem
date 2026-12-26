@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -63,7 +64,7 @@ func TestCampaignsSurviveABackupAndRestore(t *testing.T) {
 	if _, err := support.Backup(source, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+	if _, err := support.Restore(&archive, target, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatal(err)
 	}
 	restored := openCampaigns(t, target)
@@ -86,7 +87,7 @@ func TestARestoreLeavesPlannedCampaignsOut(t *testing.T) {
 		tarEntry{name: "campaigns/PLANTED.json", body: `{"id":"PLANTED","status":"scheduled"}`},
 		tarEntry{name: "campaigns/ENDED.json", body: `{"id":"ENDED","status":"cancelled"}`},
 	)
-	if _, err := support.Restore(bytes.NewReader(archive), target, restoreTime()); err != nil {
+	if _, err := support.Restore(bytes.NewReader(archive), target, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(target, campaign.DirName, "PLANTED.json")); !errors.Is(err, fs.ErrNotExist) {

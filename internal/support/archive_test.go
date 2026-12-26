@@ -247,7 +247,7 @@ func TestRestoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestRestoreRefusesHalfReplacedState(t *testing.T) {
 	writeTree(t, dir, map[string]string{update.MixedName: "{}"})
 	before := readTree(t, dir)
 
-	_, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	_, err := support.Restore(bytes.NewReader(archive), dir, restoreTime(), license.LoadFromDir)
 	if !errors.Is(err, update.ErrStateMixed) {
 		t.Fatalf("Restore = %v, want ErrStateMixed", err)
 	}
@@ -324,8 +324,7 @@ func TestRestoreRefusesAnUnfinishedUpdate(t *testing.T) {
 	if _, err := support.Restore(
 		bytes.NewReader(archive),
 		dir,
-		restoreTime(),
-	); !errors.Is(
+		restoreTime(), license.LoadFromDir); !errors.Is(
 		err,
 		updatepolicy.ErrUnfinished,
 	) {
@@ -342,7 +341,7 @@ func TestTwoRestoresInOneSecondKeepBothPreviousStates(t *testing.T) {
 	}
 	var kept []string
 	for range 2 {
-		restored, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+		restored, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime(), license.LoadFromDir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -375,7 +374,7 @@ func TestRestoreAddsTheRunsOfTheBackup(t *testing.T) {
 		"runs/stem-0d-1.json": "measured since",
 		"runs/stem-0a-1.json": "the same run",
 	})
-	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+	if _, err := support.Restore(&archive, target, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
@@ -407,7 +406,7 @@ func TestAFullRunHistoryCanBeRestored(t *testing.T) {
 	if _, err := support.Backup(source, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+	if _, err := support.Restore(&archive, target, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatal(err)
 	}
 	got := readTree(t, target)
@@ -430,7 +429,7 @@ func TestABackupWithoutRunsLeavesTheRunsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTree(t, target, map[string]string{"runs/stem-0d-1.json": "measured here"})
-	if _, err := support.Restore(&archive, target, restoreTime()); err != nil {
+	if _, err := support.Restore(&archive, target, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatal(err)
 	}
 	if got := readTree(t, target)["runs/stem-0d-1.json"]; got != "measured here" {
@@ -473,7 +472,7 @@ func TestRestoreBringsTheLicenseBack(t *testing.T) {
 	if err = os.Mkdir(empty, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = support.Restore(bytes.NewReader(archive), empty, restoreTime()); err != nil {
+	if _, err = support.Restore(bytes.NewReader(archive), empty, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
 
@@ -512,11 +511,18 @@ func TestRestoreKeepsTheLicenseOfThisComputer(t *testing.T) {
 			if !tc.kept {
 				want = readTree(t, source)[license.FileName]
 			}
-			restored, err := support.Restore(bytes.NewReader(backupOf(t, source)), dir, restoreTime())
+			restored, err := support.Restore(
+				bytes.NewReader(backupOf(t, source)),
+				dir,
+				restoreTime(),
+				license.LoadFromDir,
+			)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := readTree(t, dir)[license.FileName]; restored.KeptLicense != tc.kept || got != want {
+			if got := readTree(t, dir)[license.FileName]; restored.KeptLicense != tc.kept ||
+				restored.ReplacedLicense == tc.kept ||
+				got != want {
 				t.Errorf("kept = %v, want %v; the right file is there: %v", restored.KeptLicense, tc.kept, got == want)
 			}
 			if left, _ := filepath.Glob(filepath.Join(restored.Previous, "license-*")); len(left) > 0 {
@@ -547,7 +553,7 @@ func TestRestoreOfALicenseOnlySaysThatItStaysOut(t *testing.T) {
 	foreignLicense(t, source)
 	trialFrom(t, dir, 1)
 	before := readTree(t, dir)[license.FileName]
-	_, err := support.Restore(bytes.NewReader(backupOf(t, source)), dir, restoreTime())
+	_, err := support.Restore(bytes.NewReader(backupOf(t, source)), dir, restoreTime(), license.LoadFromDir)
 	if err == nil || !strings.Contains(err.Error(), "this computer's license stays") {
 		t.Errorf("Restore = %v, want it to say that the license stays", err)
 	}
@@ -574,7 +580,7 @@ func TestRestoredFilesAreOwnerOnly(t *testing.T) {
 		}
 	}
 
-	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive), dir, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
@@ -603,7 +609,7 @@ func TestRestoreRefusesWhileTheDaemonRuns(t *testing.T) {
 	}
 	defer func() { _ = lock.Release() }()
 
-	_, err = support.Restore(bytes.NewReader(archive), dir, restoreTime())
+	_, err = support.Restore(bytes.NewReader(archive), dir, restoreTime(), license.LoadFromDir)
 	if !errors.Is(err, support.ErrDaemonRunning) {
 		t.Fatalf("Restore = %v, want ErrDaemonRunning", err)
 	}
@@ -618,7 +624,7 @@ func TestRestoreRefusesWhileTheDaemonRuns(t *testing.T) {
 func TestRestoreNeedsTheDataDirectory(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing")
 
-	if _, err := support.Restore(bytes.NewReader(nil), missing, restoreTime()); err == nil {
+	if _, err := support.Restore(bytes.NewReader(nil), missing, restoreTime(), license.LoadFromDir); err == nil {
 		t.Fatal("Restore created a data directory that was not there")
 	}
 	if _, err := os.Stat(missing); err == nil {
@@ -733,7 +739,7 @@ func TestRestoreRefusesAnUnsafeArchiveAndChangesNothing(t *testing.T) {
 			}
 			writeTree(t, dir, map[string]string{"auth/credentials.sealed": "current"})
 
-			_, err := support.Restore(bytes.NewReader(tc.archive), dir, restoreTime())
+			_, err := support.Restore(bytes.NewReader(tc.archive), dir, restoreTime(), license.LoadFromDir)
 			if err == nil {
 				t.Fatal("Restore accepted the archive")
 			}
@@ -800,7 +806,7 @@ func TestRestoreRefusesADataDirectoryThatIsALink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := support.Restore(bytes.NewReader(archive), link, restoreTime()); err == nil {
+	if _, err := support.Restore(bytes.NewReader(archive), link, restoreTime(), license.LoadFromDir); err == nil {
 		t.Fatal("Restore followed a symlinked data directory")
 	}
 	if got := readTree(t, target)["auth/credentials.sealed"]; got != "current" {
@@ -822,7 +828,7 @@ func TestRestoreRefusesAManagedFileThatIsALink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := support.Restore(bytes.NewReader(archive), dir, restoreTime()); err == nil {
+	if _, err := support.Restore(bytes.NewReader(archive), dir, restoreTime(), license.LoadFromDir); err == nil {
 		t.Fatal("Restore replaced a link")
 	}
 	if got, _ := os.ReadFile(outside); string(got) != "outside" {
@@ -838,7 +844,7 @@ func TestRestoreRefusesALinkedCertsDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := support.Restore(bytes.NewReader(archive), dir, restoreTime()); err == nil {
+	if _, err := support.Restore(bytes.NewReader(archive), dir, restoreTime(), license.LoadFromDir); err == nil {
 		t.Fatal("Restore wrote through a linked certs directory")
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
@@ -865,7 +871,7 @@ func TestARestoreLeavesOutAnUnknownPairingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := realTempDir(t)
-	restored, err := support.Restore(&archive, target, restoreTime())
+	restored, err := support.Restore(&archive, target, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -902,7 +908,7 @@ func TestARestoreLeavesNoPairingOfADeviceItReplaced(t *testing.T) {
 	}
 	source, x := pairedWith("X")
 	target, _ := pairedWith("Y")
-	restored, err := support.Restore(bytes.NewReader(backupOf(t, source)), target, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(backupOf(t, source)), target, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -924,7 +930,7 @@ func TestARestoredPairingWorksAndSaysWhereItCameFrom(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored, err := support.Restore(bytes.NewReader(backupOf(t, first)), second, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(backupOf(t, first)), second, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatal(err)
 	}

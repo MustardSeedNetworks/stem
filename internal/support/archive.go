@@ -599,6 +599,9 @@ type Restored struct {
 	// KeptLicense means this computer's own license stayed: the archive held none that
 	// works here.
 	KeptLicense bool
+	// ReplacedLicense means the archive's license took the place of another one that
+	// belongs to this computer.
+	ReplacedLicense bool
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
@@ -613,7 +616,7 @@ type Restored struct {
 // any live file is touched, and the staged files replace the live ones as one
 // change that is undone if any step fails. The previous state is copied beside
 // the data directory first.
-func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
+func Restore(r io.Reader, dataDir string, now time.Time, load LoadLicense) (Restored, error) {
 	root, err := openDataDir(dataDir)
 	if err != nil {
 		return Restored{}, fmt.Errorf("%w: restore into the directory the service uses", err)
@@ -645,7 +648,12 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 
 	var staged supportbundle.Swap
 	defer staged.Abort()
-	taken, err := stage(r, root, &staged, trust, ownLicense{here: hasLicense(dataDir), scratch: previous})
+	own, err := readOwnLicense(root, dataDir, previous, load)
+	if err != nil {
+		_ = os.RemoveAll(previous)
+		return Restored{}, err
+	}
+	taken, err := stage(r, root, &staged, trust, own)
 	if err != nil {
 		_ = os.RemoveAll(previous)
 		return Restored{}, err
@@ -673,7 +681,7 @@ func Restore(r io.Reader, dataDir string, now time.Time) (Restored, error) {
 	}
 	return Restored{
 		Previous: previous, Pairing: slices.Contains(taken.names, pairing.File),
-		Skipped: taken.skipped, LeftOut: taken.leftOut, KeptLicense: taken.keptLicense,
+		Skipped: taken.skipped, LeftOut: taken.leftOut, KeptLicense: taken.keptLicense, ReplacedLicense: own.replaced,
 	}, nil
 }
 
@@ -717,49 +725,83 @@ type archived struct {
 var errOnlyLicense = errors.New("nothing to restore: the backup holds only a license that does not work here, " +
 	"and this computer's license stays")
 
+// LoadLicense reads the license in dir with the trust that the data directory needs: root
+// has to trust the service account there. It must not write.
+type LoadLicense func(dir string) (*license.Manager, error)
+
 // ownLicense is what stage has to know to leave this computer's license alone.
 type ownLicense struct {
-	here    bool   // there is one to keep
+	file    []byte // nil if there is none to keep
+	load    LoadLicense
 	scratch string // a directory only this account can change, for a look at the archive's
+	// replaced is that the archive's, which works here and is another one, takes its place.
+	replaced bool
 }
 
-// hasLicense reports a license in dir that belongs to this computer. An expired one does,
-// and so does one that a later version wrote. A damaged one is no loss.
-func hasLicense(dir string) bool {
-	manager, err := license.LoadFromDir(dir)
-	return err == nil && manager.LoadStatus() != fnd.StatusMissing && manager.LoadStatus() != fnd.StatusMalformed
+// readOwnLicense finds a license that belongs to this computer. An expired one does, and so
+// does one that a later version wrote. A damaged one is no loss.
+func readOwnLicense(root *os.Root, dataDir, scratch string, load LoadLicense) (*ownLicense, error) {
+	own := &ownLicense{load: load, scratch: scratch}
+	manager, err := load(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("check the license on this computer: %w", err)
+	}
+	if status := manager.LoadStatus(); status == fnd.StatusMissing || status == fnd.StatusMalformed {
+		return own, nil
+	}
+	own.file, err = readForBackup(root, license.FileName)
+	if errors.Is(err, fs.ErrNotExist) { // the manager could not look into the directory
+		return own, nil
+	}
+	return own, err
 }
 
-// better returns the content of an archived file to put in the place of what is here. It is
-// nil for a license that gives nothing on this computer, which has its own.
-func (o ownLicense) better(name string, archived io.Reader) (io.Reader, error) {
-	if name != license.FileName || !o.here {
-		return archived, nil
+// better returns the content of an archived file to put in the place of what is here. It
+// reports false for a license that gives nothing on this computer, which has its own.
+func (o *ownLicense) better(name string, archived io.Reader) (io.Reader, bool, error) {
+	if name != license.FileName || o.file == nil {
+		return archived, true, nil
 	}
 	data, err := io.ReadAll(archived) // supportbundle bounds it
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	if !bytes.Equal(data, o.file) {
+		if o.replaced, err = o.works(data); err != nil {
+			return nil, false, fmt.Errorf("could not check the license in the backup: %w", err)
+		}
+		if !o.replaced {
+			return nil, false, nil
+		}
+	}
+	return bytes.NewReader(data), true, nil
+}
+
+// works reports whether the license file data gives anything on this computer.
+func (o *ownLicense) works(data []byte) (bool, error) {
 	dir, err := os.MkdirTemp(o.scratch, "license-")
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	if err = os.WriteFile(filepath.Join(dir, license.FileName), data, archiveFileMode); err != nil {
-		return nil, err
+		return false, err
 	}
-	manager, err := license.LoadFromDir(dir)
-	if err != nil || !manager.IsActivated() && !manager.IsTrialValid() {
-		return nil, err
+	manager, err := o.load(dir)
+	if err != nil {
+		return false, err
 	}
-	return bytes.NewReader(data), nil
+	if manager.LoadStatus() == fnd.StatusUnreadable && !storedfile.Later(manager.LoadError()) {
+		return false, manager.LoadError()
+	}
+	return manager.IsActivated() || manager.IsTrialValid(), nil
 }
 
 // stage reads the archive into swap. A member
 // that is not part of a stem backup refuses the archive, whether it is hostile
 // or merely not a stem backup. A pairing file Stem does not know is left out.
 func stage(
-	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options, own ownLicense,
+	r io.Reader, root *os.Root, swap *supportbundle.Swap, trust securedir.Options, own *ownLicense,
 ) (archived, error) {
 	var found archived
 	begun, empty := false, ErrEmptyArchive
@@ -785,9 +827,10 @@ func stage(
 		if kept, keptErr := asideHere(root, entry.Name); keptErr != nil || kept {
 			return keptErr
 		}
-		if body, readErr = own.better(entry.Name, body); readErr != nil || body == nil {
+		body, better, licenseErr := own.better(entry.Name, body)
+		if licenseErr != nil || !better {
 			empty = errOnlyLicense
-			return readErr
+			return licenseErr
 		}
 		found.names = append(found.names, entry.Name)
 		return stageFile(root, swap, trust, entry.Name, body)
@@ -798,7 +841,7 @@ func stage(
 	if len(found.names) == 0 {
 		return archived{}, empty
 	}
-	found.keptLicense = own.here && !slices.Contains(found.names, license.FileName)
+	found.keptLicense = own.file != nil && !slices.Contains(found.names, license.FileName)
 	return found, nil
 }
 

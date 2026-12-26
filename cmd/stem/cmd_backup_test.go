@@ -276,7 +276,8 @@ func TestBackupTakesAnExpiredLicense(t *testing.T) {
 	if err := backupCmd([]string{"-o", archive}, &stdout, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(archiveEntries(t, archive), license.FileName) || strings.Contains(stdout.String(), "The license") {
+	if !slices.Contains(archiveEntries(t, archive), license.FileName) ||
+		strings.Contains(stdout.String(), "The license") {
 		t.Errorf("the license is not in the backup, or it says something about it:\n%s", stdout.String())
 	}
 }
