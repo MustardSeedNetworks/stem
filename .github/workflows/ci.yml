@@ -1499,6 +1499,7 @@ jobs:
       # that the service refuses. setup reset, which the MSI runs, repairs files
       # that are open to another account, and keeps the certificate that browsers trust.
       - name: Stem run by hand leaves the service's directories alone
+        if: matrix.part == 'install'
         shell: pwsh
         run: |
           $stem = 'C:\Program Files\Stem\stem.exe'
@@ -1524,7 +1525,7 @@ jobs:
             }
           }
 
-          $served = (Invoke-RestMethod -Uri $url).tlsFingerprint
+          $served = (Invoke-RestMethod -Uri $url -MaximumRetryCount 30 -RetryIntervalSec 1).tlsFingerprint
           Test-Refused 'running service' $dir @{}
           & $stem service stop
           if ((Get-Service -Name Stem).Status -ne 'Stopped') { throw "service did not stop" }
