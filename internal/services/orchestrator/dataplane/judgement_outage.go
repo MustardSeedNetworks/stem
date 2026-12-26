@@ -21,6 +21,10 @@ func (r *BackToBackResultCLI) Judge() modtypes.Judgement {
 		return modtypes.Inconclusive(i18n.BurstAt(r.LineSharePct))
 	case r.HostDrops > 0:
 		return hostDropped(r.HostDrops)
+	case r.EarlyLossFrame > 0:
+		return modtypes.Inconclusive(i18n.BurstLostEarly(r.EarlyLossFrame, r.MaxBurstFrames))
+	case r.NearLineRate:
+		return modtypes.Inconclusive(i18n.BurstHiddenByClocks(r.MeanBurstFrames))
 	case r.LowerBound:
 		return modtypes.Inconclusive(i18n.BurstAtLeast(r.MeanBurstFrames))
 	case r.BurstsResent > 0:

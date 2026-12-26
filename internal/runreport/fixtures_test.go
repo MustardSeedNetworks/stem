@@ -384,6 +384,22 @@ func fixtures() map[string][]measured {
 				LowerBound: true, LineSharePct: 97.2, BurstsResent: 43,
 			})},
 		}},
+		"rfc2544_back_to_back_near_line_rate": {{
+			testType: "rfc2544_back_to_back", config: repeated,
+			sizes: []sized{size(1518, &dp.BackToBackResultCLI{
+				FrameSize: 1518, MeanBurstFrames: 941, MinBurstFrames: 941, MaxBurstFrames: 941,
+				LongestTriedFrames: 162548, Trials: 3, FramesSent: 981733, FramesReceived: 980749,
+				LowerBound: true, NearLineRate: true, LineSharePct: 100,
+			})},
+		}},
+		"rfc2544_back_to_back_early_loss": {{
+			testType: "rfc2544_back_to_back", config: repeated,
+			sizes: []sized{size(1518, &dp.BackToBackResultCLI{
+				FrameSize: 1518, MeanBurstFrames: 59, MinBurstFrames: 17, MaxBurstFrames: 124,
+				LongestTriedFrames: 162548, Trials: 3, FramesSent: 975288, FramesReceived: 965535,
+				LineSharePct: 100, EarlyLossFrame: 3,
+			})},
+		}},
 		"rfc2544_system_recovery": {{
 			testType: "rfc2544_system_recovery", config: repeated,
 			sizes: []sized{size(1518, &dp.RecoveryResultCLI{

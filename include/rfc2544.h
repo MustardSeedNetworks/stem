@@ -197,10 +197,12 @@ typedef struct {
     uint64_t frames_sent;
     uint64_t frames_recv;
     uint64_t host_drops;        /* Lost in the test master's own socket */
-    bool     generator_limited; /* Not even a short burst went out without a gap */
-    bool     lower_bound;       /* A longer burst never went out without one */
+    bool     generator_limited; /* Pauses left next to nothing of what came back whole */
+    bool     lower_bound;       /* They left less of it than the device returned */
+    bool     near_line_rate;    /* Not they but the difference between two clocks did */
     double   line_share_pct;    /* How near line rate the first burst with a gap came */
     uint32_t bursts_resent;     /* Sent again because the test master paused in them */
+    uint64_t early_loss; /* Another burst lost this frame, long before max_burst; 0 if none did */
 } burst_result_t;
 
 /* System recovery (section 26.5): from the instant the rate drops to the last

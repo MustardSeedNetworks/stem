@@ -524,13 +524,19 @@ type BackToBackResultCLI struct {
 	FramesSent         uint64  `json:"framesSent"`
 	FramesReceived     uint64  `json:"framesReceived"`
 	HostDrops          uint64  `json:"hostDrops"`        // lost in this computer's own socket
-	GeneratorLimited   bool    `json:"generatorLimited"` // not even a short burst went out without a gap
-	// LowerBound says that the figures are at least so many frames: this computer could
-	// not send a longer burst without a gap.
-	LowerBound   bool    `json:"lowerBound"`
+	GeneratorLimited   bool    `json:"generatorLimited"` // pauses left next to nothing of what came back whole
+	// LowerBound says that the figures are at least so many frames: more came back, but
+	// this computer's pauses had helped the device.
+	LowerBound bool `json:"lowerBound"`
+	// NearLineRate says that no pause but the difference between two clocks caused that: the
+	// device forwards so close to line rate that its limit cannot be told.
+	NearLineRate bool    `json:"nearLineRate"`
 	LineSharePct float64 `json:"lineSharePct"`
 	// BurstsResent counts bursts sent again because this computer paused in them.
 	BurstsResent uint32 `json:"burstsResent"`
+	// EarlyLossFrame is the number, from 1, of a frame that another burst lost long before
+	// MaxBurstFrames. Something other than a full buffer lost it. It is 0 if there is none.
+	EarlyLossFrame uint64 `json:"earlyLossFrame"`
 	// Method says what was sent and what the figures are.
 	Method string `json:"method"`
 }

@@ -423,6 +423,7 @@ typedef struct {
     uint64_t last_tx_ns;            /* Send time of that frame */
     bool     settled_any;
     uint64_t frames_lost;
+    uint64_t first_lost;      /* If any was: the number of the first */
     uint64_t unreturned;      /* Sent after the last frame to come back */
     uint64_t last_lost_tx_ns; /* Send time of the last frame lost before one came back */
     uint64_t longest_ns;      /* Longest time between frames with others lost between them */
@@ -463,11 +464,21 @@ typedef struct {
     uint64_t frames_sent;
     uint64_t frames_returned;
     uint64_t host_drops;
+    uint64_t first_lost;     /* If any was: how many came back before it */
     double   line_share_pct; /* How near line rate the burst went out */
-    bool     spaced_out;     /* Too slowly to be back to back */
+    uint64_t proven;         /* If it came back whole: so many would have without any pause */
+    uint64_t forgiving;      /* The same if the clocks explain all the idle time they can */
 } burst_outcome_t;
 
-int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_outcome_t *outcome);
+/* What a burst that came back whole is worth less, in frames. */
+typedef struct {
+    double of_pause;  /* For each frame that a pause left out */
+    double of_clocks; /* Added for each that the line could carry; below 0 to take off */
+    double forgiven;  /* Added in its place to tell pauses from the clocks */
+} burst_cost_t;
+
+int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_cost_t cost,
+              burst_outcome_t *outcome);
 
 /*
  * A service's CIR is an information rate: the bits of its frames, from the first
@@ -678,9 +689,6 @@ static inline host_delay_t host_delay(const poll_gaps_t *gaps, const standing_wa
             ((double)(gaps->shortest_sending_ns + gaps->shortest_ns) + card->least_ns) / 1e6,
     };
 }
-
-/* How close the search for the longest burst comes to it. */
-#define BURST_SEARCH_SHARE 0.01
 
 /* The next send slots of a paced stream, and the frames for them */
 struct pacing_ctx;

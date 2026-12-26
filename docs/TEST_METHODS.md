@@ -130,16 +130,28 @@ test type has no section, or when a section's verdict does not match the code
 - **Sends:** bursts at line rate with the smallest gaps, up to two seconds of
   line rate, with a rest after each so the device can empty its buffers.
 - **Measures:** the longest burst that comes back whole.
-- **Formula:** the mean over the trials of a search that ends within 1 %.
-- **Verdict:** none. RFC 2544 sets no limit. A burst the computer paused in is sent
-  again, up to three times. If every try had a pause, one that lost frames counts as
-  too long, and one that came back whole proves nothing: the test goes on with a
-  shorter burst, and the result is a lower bound. Inconclusive without a figure when
-  not even a short burst went out without a pause.
-- **Not:** the device's buffer size, which also depends on how fast it forwards. A
-  pause of this computer of up to 1 % of the burst is not noticed. For a device that
-  forwards almost at line rate, the longest burst can then read too high, also where
-  the result says "at least".
+- **Formula:** the mean over the trials of a search that ends within 1 %. A pause of
+  this computer helps the device, because its buffers empty meanwhile. Only bursts
+  that came back whole count. The figure is the longest part of one, less
+  pause × f ÷ (1 − f) for each pause in that part. f comes from another burst, the
+  longest one that lost frames: it is the share of it that came back, counting one
+  of the lost frames as returned, and at most 99.99 %. If no burst lost frames, f is
+  99.9 %. The clocks of this computer and of the network card may differ by up to
+  0.02 %. If no burst lost frames, that share of the time is not counted as a pause. If
+  one did, 0.02 % × f ÷ (1 − f) is taken off the figure, at most 20 %.
+- **Verdict:** none. RFC 2544 sets no limit. If pauses take more than 2 % off a burst,
+  it is sent again, up to three times. If they still do, the result is a lower bound.
+  A device above about 99 % of line rate gets a lower bound only, because the difference
+  between the two clocks hides its limit. With a network card that does not report what it
+  has sent, that begins at about 98 %. In these cases the burst is not sent
+  again.
+  Inconclusive without a figure when they leave next to nothing. If a burst lost a frame
+  before half the length of one that came back whole, the result says that the figure is
+  not the size of the buffers.
+- **Not:** the device's buffer size, which also depends on how fast it forwards. If this
+  computer paused, the figure can read too high for a device whose forwarding rate
+  changes during a burst or lies between 99.9 % and 100 % of line rate, or if frames were
+  lost outside the device's buffers. A pause in the network card itself is not noticed.
 - **Standard:** RFC 2544 section 26.4, which recommends 50 trials; the default
   is 3.
 

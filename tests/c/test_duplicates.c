@@ -151,7 +151,7 @@ static void every_stream(void)
     expect_loss("run_outage_stream", ret, stream.frames_sent, stream.frames_returned);
 
     burst_outcome_t burst;
-    ret = run_burst(ctx, 512, 1000, &burst);
+    ret = run_burst(ctx, 512, 1000, (burst_cost_t){.of_pause = 1}, &burst);
     expect_loss("run_burst", ret, burst.frames_sent, burst.frames_returned);
     rfc2544_cleanup(ctx);
 

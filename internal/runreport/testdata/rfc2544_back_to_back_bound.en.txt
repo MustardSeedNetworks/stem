@@ -1,5 +1,5 @@
 # Network test report
-[inconclusive] INCONCLUSIVE | RFC 2544 back-to-back frames: The device's longest burst is at least 934 frames; this computer could not send a longer burst without a gap. It may be too busy: close other programs or use a faster computer, then run the test again.
+[inconclusive] INCONCLUSIVE | RFC 2544 back-to-back frames: The device's longest burst is at least 934 frames; this computer paused during longer bursts, and a pause helps the device, so they prove no more. This computer may be too busy: close other programs or use a faster computer, then run the test again.
 
 ## Summary
 
@@ -29,9 +29,9 @@ Run ID: run-1
 The far end's link speed was not checked.
 
 ## RFC 2544 back-to-back frames
-[inconclusive] INCONCLUSIVE | The device's longest burst is at least 934 frames; this computer could not send a longer burst without a gap. It may be too busy: close other programs or use a faster computer, then run the test again.
+[inconclusive] INCONCLUSIVE | The device's longest burst is at least 934 frames; this computer paused during longer bursts, and a pause helps the device, so they prove no more. This computer may be too busy: close other programs or use a faster computer, then run the test again.
 Method: Bursts at line rate with the smallest gaps, up to two seconds of line rate, with a rest after each so the device can empty its buffers.
-Pass or fail: None. RFC 2544 sets no limit. A burst the computer paused in is sent again, up to three times. If every try had a pause, one that lost frames counts as too long, and one that came back whole proves nothing: the test goes on with a shorter burst, and the result is a lower bound. Inconclusive without a figure when not even a short burst went out without a pause.
+Pass or fail: None. RFC 2544 sets no limit. If pauses take more than 2 % off a burst, it is sent again, up to three times. If they still do, the result is a lower bound. A device above about 99 % of line rate gets a lower bound only, because the difference between the two clocks hides its limit. With a network card that does not report what it has sent, that begins at about 98 %. In these cases the burst is not sent again. Inconclusive without a figure when they leave next to nothing. If a burst lost a frame before half the length of one that came back whole, the result says that the figure is not the size of the buffers.
 Standard: RFC 2544 section 26.4, which recommends 50 trials; the default is 3.
 Trials: 3
 Packet path in the test computer: XDP (native, zero-copy)
@@ -41,7 +41,7 @@ Frame size | Mean burst, frames | Shortest | Longest | Trials | Frames sent | Fr
 1518 bytes | ≥ 934 | ≥ 934 | ≥ 935 | 3 | 1,406,210 | 1,402,330
 
 ## What these tests do not show
-RFC 2544 back-to-back frames: Not the device's buffer size, which also depends on how fast it forwards. A pause of this computer of up to 1 % of the burst is not noticed. For a device that forwards almost at line rate, the longest burst can then read too high, also where the result says "at least".
+RFC 2544 back-to-back frames: Not the device's buffer size, which also depends on how fast it forwards. If this computer paused, the figure can read too high for a device whose forwarding rate changes during a burst or lies between 99.9 % and 100 % of line rate, or if frames were lost outside the device's buffers. A pause in the network card itself is not noticed.
 
 UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
@@ -50,7 +50,7 @@ Every delay is a round trip, and every loss may be on the way out or on the way 
 ## Signature
 Signed by: The computer that holds the run record
 Key fingerprint (SHA-256): AA:BB:CC
-Run record (SHA-256): 7d464f15ee6630afeebbdab9f0592e70fffba3e0c9f6c5c120aa18160c1a06cc
+Run record (SHA-256): 23e26ff88522aa12f23bf2fc29c3c8e643a47d430ce2db68a11afbe622724dea
 To check this file: stem report verify FILE
 
 The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.

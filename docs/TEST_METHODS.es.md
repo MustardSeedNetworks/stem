@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: bd674cefc18195ef8021524b954cfa38951f4b285ca3d093e7607020b7c7ea60 -->
+     English SHA-256: 98a7895a7a9cb039b9c3721b4fe4f18b68617eb47b151853f2b3e18009520acf -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -146,16 +146,30 @@ inglés, `TEST_METHODS.md`, es el original.
   dispositivo pueda vaciar sus búferes.
 - **Measures:** la ráfaga más larga que vuelve completa.
 - **Formula:** la media, entre los ensayos, de una búsqueda que termina dentro del
-  1 %.
-- **Verdict:** ninguno. RFC 2544 no fija ningún límite. Una ráfaga en la que el equipo
-  se detuvo se envía de nuevo, hasta tres veces. Si se detuvo en todos los intentos, una
-  que perdió tramas cuenta como demasiado larga y una que volvió completa no demuestra
-  nada: la prueba sigue con una ráfaga más corta y el resultado es un límite inferior.
-  Queda sin veredicto y sin cifra cuando ni siquiera una ráfaga corta salió sin pausas.
+  1 %. Una pausa de este equipo ayuda al dispositivo, porque sus búferes se vacían
+  mientras tanto. Solo cuentan las ráfagas que volvieron completas. La cifra es la parte
+  más larga de una de ellas, menos pausa × f ÷ (1 − f) por cada pausa que contiene esa
+  parte. f procede de otra ráfaga, la más larga que perdió tramas: es la proporción de ella
+  que volvió, contando como devuelta una de las tramas perdidas y con un máximo del
+  99,99 %. Si ninguna ráfaga perdió tramas, f es el 99,9 %. Los relojes de este equipo
+  y de la tarjeta de red pueden diferir hasta en un 0,02 %. Si ninguna ráfaga perdió tramas, esa
+  proporción del tiempo no se cuenta como pausa. Si alguna las perdió, se resta de la cifra
+  0,02 % × f ÷ (1 − f), con un máximo del 20 %.
+- **Verdict:** ninguno. RFC 2544 no fija ningún límite. Si las pausas restan más del 2 %
+  a una ráfaga, esta se envía de nuevo, hasta tres veces. Si aun así restan más, el
+  resultado es un límite inferior. Con un dispositivo que reenvía a más del 99 % de la
+  tasa de línea, aproximadamente, el resultado es solo un límite inferior, porque la
+  diferencia entre los dos relojes oculta el límite real. Con una tarjeta de red que no
+  informa de lo que ha enviado, esto ocurre ya a partir del 98 %, aproximadamente. En
+  estos casos, la ráfaga no se envía de nuevo. Queda sin veredicto y sin cifra cuando las
+  pausas no dejan casi nada de la ráfaga. Si una ráfaga perdió una trama antes de llegar a
+  la mitad de la longitud de otra que volvió completa, el resultado dice que la cifra no
+  es el tamaño de los búferes.
 - **Not:** el tamaño de los búferes del dispositivo, que también depende de la rapidez
-  con que reenvía. No se detecta una pausa de este equipo de hasta el 1 % de la ráfaga.
-  Con un dispositivo que reenvía casi a la tasa de línea, la ráfaga más larga puede
-  resultar entonces demasiado alta, también cuando el resultado dice «al menos».
+  con que reenvía. Si este equipo hizo pausas, la cifra puede resultar demasiado alta con
+  un dispositivo cuya tasa de reenvío cambia durante una ráfaga o está entre el 99,9 % y
+  el 100 % de la tasa de línea, o si se perdieron tramas fuera de los búferes del
+  dispositivo. No se detecta una pausa de la propia tarjeta de red.
 - **Standard:** RFC 2544, sección 26.4, que recomienda 50 ensayos; el valor
   predeterminado es 3.
 

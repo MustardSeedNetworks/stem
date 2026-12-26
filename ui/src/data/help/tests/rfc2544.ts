@@ -209,12 +209,10 @@ through the network?" It creates a stress curve showing when loss starts happeni
     summary: 'Finds the longest burst of frames that comes back without loss.',
     techDesc: `Sends a burst at line rate with the smallest gaps, lets the device empty its buffers,
 and searches for the longest burst that comes back whole, up to two seconds of line rate.
-The result is the mean over the trials. If this computer pauses in every try at a long
-burst, the result is a lower bound from shorter ones. If it cannot send even a short burst
-without a pause, the result says so and gives no burst for the device.
-A pause of this computer of up to 1% of the burst is not noticed. For a device that
-forwards almost at line rate, the longest burst can then read too high, also where the
-result says "at least".`,
+The result is the mean over the trials. A pause of this computer helps the device, whose
+buffers empty meanwhile. So the test counts only the frames that would have come back
+without the pauses, and reports "at least" so many if that is clearly less than the burst.
+If next to nothing is left, the result says so and gives no burst for the device.`,
     laymanDesc: 'Finds how big a burst of data the equipment can take before it drops some of it.',
     whenNotToUse: '• On a port faster than the computer can fill',
     parameters: [],

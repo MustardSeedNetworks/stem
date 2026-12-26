@@ -206,7 +206,7 @@ static void every_stream(rfc2544_ctx_t *ctx)
 
     burst_outcome_t burst;
     frame_size = 512;
-    ret        = run_burst(ctx, frame_size, 50, &burst);
+    ret        = run_burst(ctx, frame_size, 50, (burst_cost_t){.of_pause = 1}, &burst);
     expect(ctx, "run_burst", ret, burst.frames_sent, burst.frames_returned);
 
     y1564_service_t service = {.service_id = 1, .frame_size = frame_size, .enabled = true};
