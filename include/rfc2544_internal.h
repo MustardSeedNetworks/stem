@@ -260,10 +260,19 @@ typedef struct {
                                   full line whose card does not say what it has sent */
     latency_stats_t latency;
     /* What this computer may have added to the figures itself (host_explains). */
-    uint64_t     host_frames;     /* Sent ahead of the rate, or dropped by its own socket */
-    uint64_t     frames_not_sent; /* Due, and neither sent nor lost */
+    uint64_t     host_frames;         /* Sent ahead of the rate, or dropped by its own socket */
+    bool         host_frames_unknown; /* Its socket would not say */
+    uint64_t     frames_not_sent;     /* Due, and neither sent nor lost */
     host_delay_t host_delay;
 } trial_result_t;
+
+/* What a platform's take_kernel_drops returns when it cannot read the count */
+#define KERNEL_DROPS_UNKNOWN UINT64_MAX
+
+static inline uint64_t kernel_drops_or_none(uint64_t drops)
+{
+    return drops == KERNEL_DROPS_UNKNOWN ? 0 : drops;
+}
 
 /**
  * Run a single trial at the specified rate

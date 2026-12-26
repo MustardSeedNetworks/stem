@@ -197,6 +197,8 @@ ifeq ($(UNAME),Linux)
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_duplicates tests/c/test_duplicates.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
+	$(CC) $(CFLAGS) -o bin/test_integrity tests/c/test_integrity.c \
+		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_vlan_marks tests/c/test_vlan_marks.c \
 		$(C_TEST_DATAPLANE_OBJS) $(C_FAKE_CLOCK_WRAPS) $(C_LDFLAGS) -lbpf
 	$(CC) $(CFLAGS) -o bin/test_dscp tests/c/test_dscp.c \
@@ -342,6 +344,8 @@ ifeq ($(UNAME),Linux)
 		-pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_duplicates_asan \
 		tests/c/test_duplicates.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
+	$(CC) $(C_SAN_CFLAGS) -o bin/test_integrity_asan \
+		tests/c/test_integrity.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_vlan_marks_asan \
 		tests/c/test_vlan_marks.c $(C_TEST_DATAPLANE_SRCS) $(C_FAKE_CLOCK_WRAPS) -pthread -lm -lbpf
 	$(CC) $(C_SAN_CFLAGS) -o bin/test_dscp_asan \
@@ -427,6 +431,7 @@ ifeq ($(UNAME),Linux)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_above_cir_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_y1564_services_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_duplicates_asan
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_integrity_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_vlan_marks_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_dscp_asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./bin/test_outage_asan

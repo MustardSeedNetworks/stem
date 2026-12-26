@@ -206,7 +206,7 @@ static uint64_t packet_take_kernel_drops(worker_ctx_t *wctx)
     struct tpacket_stats st   = {0};
     socklen_t            len  = sizeof(st);
     if (getsockopt(pctx->sock_fd, SOL_PACKET, PACKET_STATISTICS, &st, &len) < 0) {
-        return 0;
+        return KERNEL_DROPS_UNKNOWN;
     }
     return st.tp_drops;
 }
