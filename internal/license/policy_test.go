@@ -3,7 +3,9 @@
 package license_test
 
 import (
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -60,6 +62,30 @@ func TestTheKeysOnSale(t *testing.T) {
 				t.Errorf("Activate = %+v, in force %s", res, license.EffectiveTier(mgr))
 			}
 		})
+	}
+}
+
+// TestAKeyOfAnEarlierSigningKey: neither entering such a key nor a license file
+// that holds one gives anything, and a new key puts it right.
+func TestAKeyOfAnEarlierSigningKey(t *testing.T) {
+	t.Parallel()
+	earlier, current, dir := licensetest.NewIssuer(t), licensetest.NewIssuer(t), t.TempDir()
+	old := earlier.Key(t, license.TierProfessional, time.Time{})
+	if res := earlier.Manager(t, dir).Activate(old); !res.Success {
+		t.Fatalf("while it was valid: %+v", res)
+	}
+	mgr := current.Manager(t, dir)
+	reject, ok := errors.AsType[*fnd.RejectError](mgr.LoadError())
+	if mgr.LoadStatus().Usable() || license.EffectiveTier(mgr) != license.TierReflector ||
+		!ok || !strings.HasPrefix(reject.Hint(), "Enter a new license key.") {
+		t.Errorf("the license file: %s, in force %s, %v", mgr.LoadStatus(), license.EffectiveTier(mgr), mgr.LoadError())
+	}
+	if res := mgr.Activate(old); res.Success || res.Reason != fnd.ReasonBadSignature {
+		t.Errorf("entered again: %+v", res)
+	}
+	if res := mgr.Activate(current.Key(t, license.TierProfessional, time.Time{})); !res.Success ||
+		license.EffectiveTier(mgr) != license.TierProfessional {
+		t.Errorf("a new key: %+v, in force %s", res, license.EffectiveTier(mgr))
 	}
 }
 
