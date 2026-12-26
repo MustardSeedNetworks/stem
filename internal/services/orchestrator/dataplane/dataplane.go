@@ -370,6 +370,10 @@ func (c *Context) testError(test string, ret C.int) error {
 	switch {
 	case c.ctx != nil && bool(C.rfc2544_is_cancelled(c.ctx)):
 		return fmt.Errorf("%s: %w", test, ErrCancelled)
+	case c.ctx != nil && bool(C.rfc2544_port_gone(c.ctx)): // Its program went with it.
+		return fmt.Errorf("%s: %w", test, ErrPortGone)
+	case c.ctx != nil && bool(C.rfc2544_program_removed(c.ctx)):
+		return fmt.Errorf("%s: %w", test, ErrProgramRemoved)
 	case ret < 0:
 		return fmt.Errorf("%s failed: %d", test, ret)
 	default:

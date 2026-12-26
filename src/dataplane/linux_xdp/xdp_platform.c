@@ -297,19 +297,21 @@ static int xdp_fail(rfc2544_ctx_t *ctx, stem_xdp_stage_t stage, int ret)
     return ret;
 }
 
-/* Whether the program is still on the port, where it can also be taken off from outside, and
- * serves this test. */
+/* Whether the program is still on the port: root can take it off from outside. */
+static bool is_attached(const stem_xsk_prog_t *prog, int if_index)
+{
+    struct bpf_link_info info = {0};
+    uint32_t             len  = sizeof(info);
+    return bpf_obj_get_info_by_fd(prog->link_fd, &info, &len) == 0 &&
+           info.type == BPF_LINK_TYPE_XDP && info.xdp.ifindex == (uint32_t)if_index;
+}
+
+/* Whether the program is still on the port and serves this test. */
 static bool kept_program_fits(const rfc2544_kept_program_t *kept, int if_index, uint32_t queues,
                               uint16_t udp_port)
 {
-    if (kept->prog.link_fd < 0 || kept->if_index != if_index || kept->queues != queues ||
-        kept->udp_port != udp_port) {
-        return false;
-    }
-    struct bpf_link_info info = {0};
-    uint32_t             len  = sizeof(info);
-    return bpf_obj_get_info_by_fd(kept->prog.link_fd, &info, &len) == 0 &&
-           info.type == BPF_LINK_TYPE_XDP && info.xdp.ifindex == (uint32_t)if_index;
+    return kept->prog.link_fd >= 0 && kept->if_index == if_index && kept->queues == queues &&
+           kept->udp_port == udp_port && is_attached(&kept->prog, if_index);
 }
 
 static int place_program(rfc2544_ctx_t *ctx, platform_ctx_t *pctx, uint32_t queues)
@@ -801,6 +803,15 @@ const void *get_dataplane_xdp_platform_ops(void)
     return &xdp_ops;
 }
 
+bool rfc2544_program_removed(const rfc2544_ctx_t *ctx)
+{
+    if (!ctx->workers || (const void *)ctx->platform != &xdp_ops) {
+        return false;
+    }
+    const platform_ctx_t *pctx = ctx->workers[0].pctx;
+    return !is_attached(&pctx->xsk_prog, pctx->if_index);
+}
+
 rfc2544_kept_program_t *rfc2544_kept_program_new(void)
 {
     rfc2544_kept_program_t *kept = calloc(1, sizeof(*kept));
@@ -842,6 +853,12 @@ rfc2544_kept_program_t *rfc2544_kept_program_hold(rfc2544_kept_program_t *kept)
 void rfc2544_kept_program_release(rfc2544_kept_program_t *kept)
 {
     (void)kept;
+}
+
+bool rfc2544_program_removed(const rfc2544_ctx_t *ctx)
+{
+    (void)ctx;
+    return false;
 }
 
 #endif /* HAVE_AF_XDP */

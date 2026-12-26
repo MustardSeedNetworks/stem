@@ -18,6 +18,13 @@ import (
 // measured by then is not a result.
 var ErrCancelled = errors.New("the test was cancelled")
 
+// ErrPortGone reports a test whose port disappeared from this computer.
+var ErrPortGone = errors.New("the port disappeared during the test")
+
+// ErrProgramRemoved reports a test whose XDP program was taken off the port from outside.
+// The replies since then went to the operating system, so they are missing from the count.
+var ErrProgramRemoved = errors.New("the XDP program was taken off the port during the test")
+
 // Limits the dataplane applies itself, which no test configuration changes.
 // TestDataplaneLimitsMatchTheHeader holds them to rfc2544.h.
 const (

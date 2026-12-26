@@ -92,6 +92,7 @@ struct rfc2544_ctx {
 
     /* Interface info */
     char     interface[64];
+    unsigned if_index; /* The kernel gives a port that is plugged in again another one */
     uint64_t line_rate;
     uint8_t  local_mac[6];
     uint8_t  remote_mac[6];
@@ -149,6 +150,11 @@ rfc2544_kept_program_t *rfc2544_kept_program_hold(rfc2544_kept_program_t *kept);
 void                    rfc2544_kept_program_release(rfc2544_kept_program_t *kept);
 /* Has the tests to come use it; NULL gives each a program of its own. */
 void rfc2544_keep_program(rfc2544_ctx_t *ctx, rfc2544_kept_program_t *kept);
+/* Whether the test that is open had its XDP program taken off from outside. The replies then
+ * go to the operating system, and what was counted is not the device's doing. */
+bool rfc2544_program_removed(const rfc2544_ctx_t *ctx);
+/* Whether the port has disappeared, as a USB adapter does that is unplugged. */
+bool rfc2544_port_gone(const rfc2544_ctx_t *ctx);
 
 int rfc2544_set_peer(rfc2544_ctx_t *ctx, const uint8_t *remote_mac, const uint8_t *local_ip,
                      const uint8_t *remote_ip, uint16_t source_port, uint16_t remote_port);

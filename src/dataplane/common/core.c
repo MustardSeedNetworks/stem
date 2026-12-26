@@ -20,6 +20,7 @@
 
 #include <arpa/inet.h>
 
+#include <net/if.h>
 #include <pthread.h>
 #include <unistd.h>
 
@@ -34,7 +35,6 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 
-#include <net/if.h>
 #endif
 
 rfc2544_config_t *rfc2544_config_alloc_default(void)
@@ -434,6 +434,21 @@ void rfc2544_get_ports(const rfc2544_ctx_t *ctx, uint16_t *source_port, uint16_t
     }
 }
 
+bool rfc2544_port_gone(const rfc2544_ctx_t *ctx)
+{
+    char name[IF_NAMESIZE];
+    return ctx->if_index != 0 && !if_indextoname(ctx->if_index, name) && errno == ENXIO;
+}
+
+/* How long a test that sends a number of frames waits to send before it looks for the port. */
+#define SEND_WAIT_NS 100000000ULL
+
+/* Whether waiting to send is in vain: nothing went out since last_sent_ns, and nothing will. */
+static bool cannot_send(const rfc2544_ctx_t *ctx, uint64_t last_sent_ns)
+{
+    return get_timestamp_ns() - last_sent_ns > SEND_WAIT_NS && rfc2544_port_gone(ctx);
+}
+
 bool rfc2544_is_cancelled(const rfc2544_ctx_t *ctx)
 {
     return ctx ? ctx->cancel_requested : true;
@@ -478,6 +493,7 @@ int rfc2544_init(rfc2544_ctx_t **ctx_out, const char *interface)
 
     strncpy(ctx->interface, interface, sizeof(ctx->interface) - 1);
     strncpy(ctx->config.interface, interface, sizeof(ctx->config.interface) - 1);
+    ctx->if_index = if_nametoindex(interface);
 
     /* Initialize defaults */
     rfc2544_default_config(&ctx->config);
@@ -1824,12 +1840,21 @@ int run_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames, burst_ou
         return ret;
     }
 
+    uint64_t last_sent_ns = get_timestamp_ns();
     while (out->frames_sent < frames && !ctx->cancel_requested) {
         const uint64_t left = frames - out->frames_sent;
         uint64_t       tx_ns;
-        const uint32_t due = claim_burst(ctx, &ctx->workers[0], s.pacer, &tx_ns);
-        out->frames_sent += numbered_stream_send(ctx, &s, out->frames_sent,
-                                                 due < left ? due : (uint32_t)left, tx_ns);
+        const uint32_t due  = claim_burst(ctx, &ctx->workers[0], s.pacer, &tx_ns);
+        const uint64_t sent = numbered_stream_send(ctx, &s, out->frames_sent,
+                                                   due < left ? due : (uint32_t)left, tx_ns);
+        out->frames_sent += sent;
+        if (sent > 0) {
+            last_sent_ns = tx_ns;
+        } else if (cannot_send(ctx, last_sent_ns)) {
+            /* A missing port ends the test, however long the burst had paused until then. */
+            numbered_stream_close(&s);
+            return -ENODEV;
+        }
         /* A sleep until the next slot ends too late, and a full line leaves no time to
          * make that up. */
         do {
@@ -1952,6 +1977,10 @@ int run_probe_trial(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t count, uin
             break;
         }
         if (sent == 0) {
+            if (cannot_send(ctx, start_ns + packets_sent * interval_ns)) {
+                ret = -ENODEV;
+                break;
+            }
             /* TX ring full: reap replies and try the same probe again. */
             trial_receive_measured(ctx, wctx, rx_pkts, &rx);
             continue;

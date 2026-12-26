@@ -61,6 +61,8 @@ const (
 	NoBroadcast        Plain = "no_broadcast"
 	NotPromiscuous     Plain = "not_promiscuous"
 	LinkDropped        Plain = "link_dropped"
+	PortGone           Plain = "port_gone"
+	ProgramRemoved     Plain = "program_removed"
 	DeviceChanged      Plain = "device_changed"
 	NoIPv4             Plain = "no_ipv4"
 	Refused            Plain = "refused"

@@ -171,6 +171,14 @@
     "message": "El enlace de este equipo no volvió después de que Stem cambiara un ajuste de su tarjeta de red.",
     "hint": "Compruebe el cable y el puerto al que está conectado y repita la prueba."
   },
+  "port_gone": {
+    "message": "La prueba no se pudo medir: el puerto de este equipo desapareció durante la prueba.",
+    "hint": "Si el puerto es un adaptador USB, compruebe que esté bien conectado. Si no lo es, compruebe si la interfaz se eliminó de este equipo. Después, repita las pruebas."
+  },
+  "program_removed": {
+    "message": "La prueba no se pudo medir por una causa en este equipo: el programa XDP de Stem fue retirado del puerto durante la prueba.",
+    "hint": "El resultado no dice nada sobre el dispositivo. Averigüe si otro programa u otro administrador de este equipo retira programas XDP y repita las pruebas."
+  },
   "no_link": {
     "message": "El puerto de este equipo seguía sin enlace después de {{seconds}} s, así que la siguiente prueba no empezó.",
     "hint": "Compruebe el cable y el puerto al que está conectado y repita las pruebas."
