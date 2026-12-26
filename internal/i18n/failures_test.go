@@ -33,6 +33,7 @@ func everyFailure() []i18n.Failure {
 		i18n.NotReachedAt("192.0.2.10:3842").OnVLAN(100),
 		i18n.NoInterfaceOnVLAN("eth0", 100),
 		i18n.OverRate(100),
+		i18n.UnderRate(0.001),
 		i18n.OverLink(2500),
 		i18n.OverTime(2.5),
 		i18n.OverBroadcastTrial(180, 2),
@@ -164,6 +165,10 @@ func TestAFailureIsWordedInTheLanguage(t *testing.T) {
 		"a large number": {
 			i18n.OverRate(10000), language.Spanish,
 			"Esta prueba envía a la tasa de línea y el reflector permite 10000 Mbps.",
+		},
+		"a small number": {
+			i18n.UnderRate(0.001), language.Spanish,
+			"La tasa de la ruta está por debajo de 0,001 Mbps, la más baja a la que puede enviar el reflector.",
 		},
 		"a port is not grouped": {
 			i18n.AnswersOnPort(40000, 3842), language.AmericanEnglish,

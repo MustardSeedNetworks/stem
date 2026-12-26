@@ -30,6 +30,7 @@ const (
 	NotReachedVLAN     Code = "not_reached_vlan"
 	NoVLANInterface    Code = "no_vlan_interface"
 	RefusedRate        Code = "refused_rate"
+	RefusedRateLow     Code = "refused_rate_low"
 	RefusedLink        Code = "refused_link"
 	RefusedDuration    Code = "refused_duration"
 	RefusedStreams     Code = "refused_streams"
@@ -129,6 +130,11 @@ func NoInterfaceOnVLAN(port string, id uint16) Failure {
 // OverRate is a reflector that allows no more than mbps.
 func OverRate(mbps float64) Failure {
 	return Failure{RefusedRate, map[string]any{"limit": mbps}}
+}
+
+// UnderRate is a reflector that needs at least mbps.
+func UnderRate(mbps float64) Failure {
+	return Failure{RefusedRateLow, map[string]any{"limit": mbps}}
 }
 
 // OverLink is a reflector whose link carries no more than mbps.

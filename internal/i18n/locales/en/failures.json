@@ -91,6 +91,10 @@
     "message": "This test sends at line rate, and the reflector allows {{limit, number(useGrouping: false)}} Mbps.",
     "hint": "Make a new pairing code on the reflector with a higher rate limit, or none."
   },
+  "refused_rate_low": {
+    "message": "The path's rate is below {{limit, number(useGrouping: false; maximumFractionDigits: 3)}} Mbps, the lowest the reflector can send at.",
+    "hint": "Enter the rate of the slowest link on the path, or 0 for the line rate."
+  },
   "refused_link": {
     "message": "This test sends more than the reflector's {{limit, number(useGrouping: false)}} Mbps link carries.",
     "hint": "Enter {{limit, number(useGrouping: false)}} Mbps as the speed of this computer's interface, or as the path's rate in a TCP test, then run it again."
