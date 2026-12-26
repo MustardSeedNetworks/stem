@@ -106,14 +106,14 @@ func getLatencyTerms() map[string]GlossaryEntry {
 			FullName:  "Network Latency",
 			TechDef:   "The time delay for a packet to travel from source to destination, usually measured in milliseconds or microseconds",
 			LaymanDef: "The 'lag' - how long it takes for data to get from here to there. Lower is better for video calls and gaming",
-			Related:   []string{"rtt", "jitter", "delay"},
+			Related:   []string{"rtt", "jitter"},
 		},
 		"rtt": {
 			Term:      "RTT",
 			FullName:  "Round-Trip Time",
 			TechDef:   "Total time for a packet to travel to a destination and back, including processing delays",
 			LaymanDef: "Time for a message to go there and come back - what you see when you ping something",
-			Related:   []string{TermLatency, "ping"},
+			Related:   []string{TermLatency},
 		},
 		"jitter": {
 			Term:      "Jitter",
@@ -147,7 +147,7 @@ func getLossTerms() map[string]GlossaryEntry {
 			FullName:  "Packet Loss Rate",
 			TechDef:   "The percentage of packets that fail to reach their destination",
 			LaymanDef: "Lost messages - like letters that never arrive. Even 0.1% loss can cause problems for video calls",
-			Related:   []string{"flr", TestTypeFrameLoss},
+			Related:   []string{"flr"},
 		},
 		"flr": {
 			Term:      "FLR",
@@ -188,7 +188,7 @@ func getProtocolTerms() map[string]GlossaryEntry {
 			FullName:  "Internet Protocol",
 			TechDef:   "The principal protocol for routing packets across network boundaries (Layer 3)",
 			LaymanDef: "The addressing system of the internet - how devices find each other",
-			Related:   []string{"tcp", "udp", "routing"},
+			Related:   []string{"tcp", "udp", "router"},
 		},
 		"vlan": {
 			Term:      "VLAN",
@@ -269,14 +269,14 @@ func getEquipmentTerms() map[string]GlossaryEntry {
 			FullName:  "Network Switch",
 			TechDef:   "A Layer 2 device that forwards frames based on MAC addresses",
 			LaymanDef: "A device that connects multiple computers on a network and directs traffic to the right destination",
-			Related:   []string{"router", "bridge"},
+			Related:   []string{"router", "layer2"},
 		},
 		"router": {
 			Term:      "Router",
 			FullName:  "Network Router",
 			TechDef:   "A Layer 3 device that forwards packets between different networks based on IP addresses",
 			LaymanDef: "A device that connects different networks and decides where to send data - like a traffic controller",
-			Related:   []string{"switch", "gateway"},
+			Related:   []string{"switch", "layer3"},
 		},
 		"reflector": {
 			Term:      "Reflector",
@@ -284,6 +284,13 @@ func getEquipmentTerms() map[string]GlossaryEntry {
 			TechDef:   "A device or function that returns received test packets to their source for round-trip measurements",
 			LaymanDef: "A device that bounces test packets back - like a mirror for network traffic",
 			Related:   []string{"loopback"},
+		},
+		"loopback": {
+			Term:      "Loopback",
+			FullName:  "Network Loopback",
+			TechDef:   "Interface or mechanism that returns traffic to its source",
+			LaymanDef: "Sending traffic back to where it came from for testing",
+			Related:   []string{"reflector"},
 		},
 	}
 }
@@ -357,7 +364,7 @@ func getFramePacketTerms() map[string]GlossaryEntry {
 			FullName:  "Network Packet",
 			TechDef:   "A Layer 3 data unit containing IP addresses and payload",
 			LaymanDef: "A package of data with internet addresses - what travels across the internet",
-			Related:   []string{"frame", "segment"},
+			Related:   []string{"frame", "layer3"},
 		},
 		"mtu": {
 			Term:      "MTU",
@@ -446,7 +453,7 @@ func getTSNTerms() map[string]GlossaryEntry {
 			FullName:  "Precision Time Protocol",
 			TechDef:   "IEEE 1588 protocol for precise clock synchronization, achieving sub-microsecond accuracy",
 			LaymanDef: "A way to synchronize clocks across a network to nanosecond precision - essential for TSN",
-			Related:   []string{CatTSN, "ntp"},
+			Related:   []string{CatTSN},
 		},
 	}
 }
@@ -466,7 +473,7 @@ func getLayerTerms() map[string]GlossaryEntry {
 			FullName:  "Network Layer",
 			TechDef:   "OSI model layer handling IP addressing and routing",
 			LaymanDef: "The network level that deals with IP addresses and routing between networks",
-			Related:   []string{"layer2", "ip", "routing"},
+			Related:   []string{"layer2", "ip", "router"},
 		},
 	}
 }

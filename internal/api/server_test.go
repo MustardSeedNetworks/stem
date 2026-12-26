@@ -244,12 +244,6 @@ func TestHandleTestStartUnauthorized(t *testing.T) {
 	}
 }
 
-func TestHandleTestStartNoInterface(t *testing.T) {
-	// This test relies on no interface being selected.
-	// In environments with auto-selected interface, this may not apply.
-	t.Skip("This test requires explicit interface clearing which is internal state")
-}
-
 func TestHandleSettingsGet(t *testing.T) {
 	s := setupTestServer(t)
 

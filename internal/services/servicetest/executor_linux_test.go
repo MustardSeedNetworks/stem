@@ -4,23 +4,32 @@ package servicetest_test
 
 import (
 	"os"
+	"os/exec"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/reflector/config"
+	reflectordp "github.com/MustardSeedNetworks/stem/internal/reflector/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 // Y.1564 through the executor the daemon runs, against a real reflector
 // (#1411). Every daemon Y.1564 run used to fail -22 before sending a frame, and
 // no test could see it: the C tests prepared their contexts by hand.
 //
-// It needs a reflector to answer and CAP_NET_RAW, so it runs only when pointed
-// at one:
-//
-//	STEM_Y1564_INTERFACE=eth0 STEM_Y1564_PEER=172.18.0.2 \
-//	  go test -run Y1564Reflected ./internal/services/servicetest/
+// The reflector answers at the other end of a virtual link, which only root can
+// make: CI's root job runs these.
 const (
+	masterIface    = "stmsvc0"
+	reflectorIface = "stmsvc1"
+	reflectorMAC   = "02:57:45:4d:01:02"
+	masterIP       = "10.251.33.1"
+	reflectorIP    = "10.251.33.2"
+
 	reflectorPort = 3842
 	cirMbps       = 10.0
 	frameSize     = 512
@@ -28,16 +37,53 @@ const (
 	wireOverhead = 20
 )
 
+func ip(t *testing.T, args ...string) {
+	t.Helper()
+	if out, err := exec.CommandContext(t.Context(), "ip", args...).CombinedOutput(); err != nil {
+		t.Fatalf("ip %v: %v\n%s", args, err, out)
+	}
+}
+
+// linkReflector starts a reflector at the far end of a new virtual link. It has no
+// address there, so its neighbour entry is made by hand.
+func linkReflector(t *testing.T) {
+	t.Helper()
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to create a veth pair")
+	}
+	ip(t, "link", "add", masterIface, "address", "02:57:45:4d:01:01",
+		"type", "veth", "peer", "name", reflectorIface, "address", reflectorMAC)
+	t.Cleanup(func() { _ = exec.Command("ip", "link", "del", masterIface).Run() })
+	ip(t, "addr", "add", masterIP+"/24", "dev", masterIface)
+	ip(t, "link", "set", masterIface, "up")
+	ip(t, "link", "set", reflectorIface, "up")
+	ip(t, "neigh", "replace", reflectorIP, "lladdr", reflectorMAC, "dev", masterIface, "nud", "permanent")
+
+	reflector, err := reflectordp.New(&config.Config{
+		Interface:       reflectorIface,
+		SignatureFilter: "all",
+		Filtering:       config.FilterConfig{Port: reflectorPort},
+		Reflection:      config.ReflectConfig{Mode: "all"},
+		ForceAFPacket:   true,
+		Tags:            vlantags.New(t.TempDir(), securedir.Options{}),
+	})
+	if err != nil {
+		t.Fatalf("reflector: %v", err)
+	}
+	t.Cleanup(reflector.Close)
+	if err = reflector.Start(); err != nil {
+		t.Fatalf("start reflector: %v", err)
+	}
+	t.Cleanup(reflector.Stop)
+}
+
 func reflectedConfig(t *testing.T, params map[string]any) (string, *modtypes.TestConfig) {
 	t.Helper()
-	iface, peer := os.Getenv("STEM_Y1564_INTERFACE"), os.Getenv("STEM_Y1564_PEER")
-	if iface == "" || peer == "" {
-		t.Skip("set STEM_Y1564_INTERFACE and STEM_Y1564_PEER to run Y.1564 against a reflector")
-	}
+	linkReflector(t)
 	params["cir"] = cirMbps
-	return iface, &modtypes.TestConfig{
-		Interface: iface,
-		Peer:      peer,
+	return masterIface, &modtypes.TestConfig{
+		Interface: masterIface,
+		Peer:      reflectorIP,
 		PeerPort:  reflectorPort,
 		FrameSize: frameSize,
 		Params:    params,

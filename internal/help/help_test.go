@@ -794,10 +794,6 @@ func TestTestCategoryMatchesActualCategory(t *testing.T) {
 }
 
 func TestGlossaryRelatedTermsExist(t *testing.T) {
-	// Skip: Some related terms are intentional forward references to terms
-	// that could be added later. The test validates this is not an oversight.
-	t.Skip("Skipping: Some glossary related terms are planned for future addition")
-
 	glossary := help.GetGlossary()
 
 	for term, entry := range glossary {
