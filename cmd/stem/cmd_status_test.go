@@ -14,11 +14,14 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn/daemonconntest"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 // daemonStub is a TLS server standing in for the daemon, with the certificate
@@ -285,6 +288,28 @@ func TestStatusWithoutADescriptorIsNotRunningAndDialsNothing(t *testing.T) {
 	_, _, runErr := runStatus(t)
 	if got := exitCodeOf(runErr); got != statusNotRunning {
 		t.Fatalf("exit status = %d, want %d", got, statusNotRunning)
+	}
+}
+
+func TestStatusSaysThatAnEarlierReleaseIsPutBack(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("STEM_DATA_DIR", dir)
+	if err := update.SaveStatus(dir, update.Status{
+		At: time.Now(), Outcome: update.OutcomeUnsettled, From: "0.61.0", To: "0.60.0",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stdout, _, err := runStatus(t)
+	if got := exitCodeOf(err); got != statusNotRunning {
+		t.Fatalf("exit status = %d, want %d", got, statusNotRunning)
+	}
+	for _, want := range []string{
+		"Status: not running", "Stem 0.60.0 is being put back.",
+		updatepolicy.FinishCommand(runtime.GOOS) + " finishes it",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout %q lacks %q", stdout, want)
+		}
 	}
 }
 

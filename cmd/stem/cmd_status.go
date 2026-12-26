@@ -10,11 +10,15 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"runtime"
 	"slices"
+
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
 const statusCommandName = "status"
@@ -132,7 +136,9 @@ func checkStatus(ctx context.Context, apiURL, caCert string) (statusReport, int)
 	case !found:
 		return statusReport{
 			State: stateNotRunning,
-			Error: "no daemon has published a descriptor on this host (name one with --api and --cacert)",
+			Error: orPuttingBack(
+				"no daemon has published a descriptor on this host (name one with --api and --cacert)",
+			),
 		}, statusNotRunning
 	}
 	report := statusReport{URL: target.URL}
@@ -142,6 +148,9 @@ func checkStatus(ctx context.Context, apiURL, caCert string) (statusReport, int)
 	case errors.Is(err, daemonclient.ErrUnreachable):
 		report.State = stateNotRunning
 		report.Error = err.Error()
+		if apiURL == "" {
+			report.Error = orPuttingBack(report.Error)
+		}
 		return report, statusNotRunning
 	case err != nil:
 		report.State = stateError
@@ -164,6 +173,26 @@ func checkStatus(ctx context.Context, apiURL, caCert string) (statusReport, int)
 	}
 	report.State = stateRunning
 	return report, exitOK
+}
+
+// orPuttingBack is why no daemon answers on this host: an update or a rollback is
+// putting an earlier release back, which keeps the service down. Otherwise it is
+// reason, also when this account may not read the outcome.
+func orPuttingBack(reason string) string {
+	dataDir, err := updateDataDir()
+	if err != nil {
+		return reason
+	}
+	last, _, err := update.LoadStatus(dataDir)
+	if err != nil {
+		return reason
+	}
+	version, back := last.PuttingBack()
+	if !back {
+		return reason
+	}
+	return fmt.Sprintf("Stem %s is being put back. The service is down meanwhile, for minutes if there is much data. "+
+		"If that was cut short, %s finishes it.", version, updatepolicy.FinishCommand(runtime.GOOS))
 }
 
 // statusTarget picks the daemon to ask: the one --api names, else the one this
