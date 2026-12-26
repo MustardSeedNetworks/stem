@@ -4,6 +4,7 @@ package refsession
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -78,8 +79,9 @@ type TrialCounts struct {
 	Duplicates uint64 `json:"duplicates"`
 	// Foreign is frames of this test that the other end did not make.
 	Foreign uint64 `json:"foreign"`
-	// Dropped is lost in this computer's own socket.
-	Dropped uint64 `json:"dropped"`
+	// Dropped is lost in this computer's own socket, or nil when it cannot say: loss is then
+	// not known to be the network's. A message without it is refused.
+	Dropped *uint64 `json:"dropped"`
 	// Overlapped is whether the other end's frames were here before this end measured.
 	Overlapped bool `json:"overlapped"`
 }
@@ -201,8 +203,20 @@ func readTrialAnswer(kind messageType, body []byte) (trialAnswer, error) {
 		err := decodeBody(body, &ready)
 		return trialAnswer{listening: true, counts: TrialCounts{Number: ready.Number}}, err
 	}
-	var answer trialAnswer
-	return answer, decodeBody(body, &answer.counts)
+	var said struct {
+		TrialCounts
+
+		Dropped json.RawMessage `json:"dropped"`
+	}
+	if err := decodeBody(body, &said); err != nil {
+		return trialAnswer{}, err
+	}
+	// Decoded at once, a count that is missing would read as one that is not known.
+	if said.Dropped == nil {
+		return trialAnswer{}, errProtocol
+	}
+	answer := trialAnswer{counts: said.TrialCounts}
+	return answer, decodeBody(said.Dropped, &answer.counts.Dropped)
 }
 
 // takeTrialAnswer keeps an answer for [Client.trialAnswer], and is false for one that it

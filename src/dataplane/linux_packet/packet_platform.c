@@ -198,6 +198,12 @@ static void packet_cleanup(worker_ctx_t *wctx)
     wctx->pctx = NULL;
 }
 
+int packet_cut_off(const worker_ctx_t *wctx, int instead)
+{
+    const platform_ctx_t *pctx = wctx->pctx;
+    return dup2(instead, pctx->sock_fd) < 0 ? -errno : 0;
+}
+
 /* Frames the kernel dropped for want of receive buffer since the last call:
  * PACKET_STATISTICS resets on every read. */
 static uint64_t packet_take_kernel_drops(worker_ctx_t *wctx)
