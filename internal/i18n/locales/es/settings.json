@@ -115,6 +115,21 @@
       "unsettled": "Una actualización a {{to}} está en curso desde {{at}}.",
       "not_taken": "La última solicitud de actualización se descartó, {{at}}: nada en este equipo la recogió en 10 minutos. Puede volver a solicitarla aquí."
     },
+    "undone": {
+      "title": "La actualización a {{version}} se deshizo el {{time}}",
+      "cause": {
+        "start_limit": "{{version}} seguía actualizando su base de datos después de 30 minutos, así que Stem volvió a la versión de antes, con sus datos. {{version}} no tenía ningún fallo: la base de datos es grande. Instálela a mano, donde nada limita el tiempo: detenga el servicio, instale el paquete, inicie Stem y espere a que termine.",
+        "start_silent": "{{version}} dejó de avanzar mientras actualizaba su base de datos, así que Stem volvió a la versión de antes, con sus datos.",
+        "cut_short": "La actualización se interrumpió antes de que {{version}} estuviera en marcha, por un corte de luz por ejemplo, así que Stem volvió a la versión de antes, con sus datos.",
+        "failed": "{{version}} no se inició como debía, así que Stem volvió a la versión de antes, con sus datos."
+      },
+      "waitsForNewer": "Las actualizaciones automáticas omiten {{version}} hasta que salga una versión más reciente, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
+      "waitsUntil": "Las actualizaciones automáticas omiten {{version}} hasta el {{until}}, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
+      "triedAgain": "La próxima actualización automática prueba {{version}} de nuevo. Instalar la prueba de inmediato.",
+      "onRequestOnly": "Stem no vuelve a probar {{version}} por sí solo. Instalar sí lo hace.",
+      "log": "Las últimas líneas que {{version}} escribió en su registro",
+      "logFailed": "No se pudieron cargar esas líneas del registro: {{reason}}"
+    },
     "cutShort": "Una actualización quedó interrumpida",
     "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo stem update\" en él (en Windows, \"stem update\" como administrador).",
     "rollback": "Volver a {{version}}",

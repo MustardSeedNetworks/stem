@@ -84,6 +84,41 @@
         "from"
       ]
     },
+    "UndoneUpdate": {
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cause": {
+          "type": "string",
+          "enum": [
+            "start_limit",
+            "start_silent",
+            "cut_short",
+            "failed"
+          ]
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "until": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "version",
+        "at",
+        "cause",
+        "held"
+      ]
+    },
     "UpdateSettings": {
       "properties": {
         "mode": {
@@ -150,6 +185,16 @@
             }
           ]
         },
+        "undone": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UndoneUpdate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "pendingAction": {
           "oneOf": [
             {
@@ -189,6 +234,7 @@
         "lastAttempt",
         "cutShort",
         "rollback",
+        "undone",
         "pendingAction",
         "runActive",
         "waitingFor"

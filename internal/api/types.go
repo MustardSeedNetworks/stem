@@ -115,7 +115,8 @@ type UpdateRollbackRequest struct {
 // UpdateState is everything the Settings notice shows. Availability is null
 // while updates are off or before the first check; LastAttempt is null until
 // the update verb has run once; Rollback is null unless the last update can
-// be rolled back. PendingAction is the request waiting for
+// be rolled back. Undone is a newer release whose update failed and was undone.
+// PendingAction is the request waiting for
 // the verb, if any. RunActive is a test or reflector run, which an install
 // waits for rather than stopping, and which refuses a rollback.
 type UpdateState struct {
@@ -125,12 +126,31 @@ type UpdateState struct {
 	// CutShort is an attempt that began and never ended, by a power failure say.
 	CutShort      bool                  `json:"cutShort"`
 	Rollback      *update.RollbackPoint `json:"rollback"      jsonschema:"nullable"`
+	Undone        *UndoneUpdate         `json:"undone"        jsonschema:"nullable"`
 	PendingAction *update.Action        `json:"pendingAction" jsonschema:"nullable,enum=install,enum=rollback"`
 	RunActive     bool                  `json:"runActive"`
 	// WaitingFor says why a pending install has not run: the reflector holds
 	// the run lock. reflector_in_use: it installs once the reflector has been
 	// idle for a minute.
 	WaitingFor *UpdateWait `json:"waitingFor" jsonschema:"nullable,enum=reflector_in_use"`
+}
+
+// UndoneUpdate is a newer release whose update was undone. Held is whether
+// automatic runs leave it alone now; without Until they do so until a newer
+// release is out. While updates are off nothing is held.
+type UndoneUpdate struct {
+	Version string     `json:"version"`
+	At      time.Time  `json:"at"`
+	Cause   string     `json:"cause"           jsonschema:"enum=start_limit,enum=start_silent,enum=cut_short,enum=failed"`
+	Held    bool       `json:"held"`
+	Until   *time.Time `json:"until,omitempty"`
+}
+
+// UpdateUndoneLog is the last lines the undone release wrote to its log, oldest
+// first, as plain text: never render them as HTML. It is empty when none were
+// kept, which is always so on Windows.
+type UpdateUndoneLog struct {
+	Lines []string `json:"lines"`
 }
 
 // UpdateWait is what a pending install waits for.

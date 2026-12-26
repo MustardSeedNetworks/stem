@@ -297,6 +297,7 @@ func (s *Server) updateState() (UpdateState, error) {
 		Availability:  nil,
 		LastAttempt:   nil,
 		Rollback:      nil,
+		Undone:        nil,
 		PendingAction: nil,
 		RunActive:     s.runActive(),
 		WaitingFor:    nil,
@@ -305,6 +306,9 @@ func (s *Server) updateState() (UpdateState, error) {
 	// are off that answer is no longer the operator's to see.
 	if avail, ok := s.updates.Last(); ok && mode != nil && settings.CallsOut() {
 		state.Availability = &avail
+	}
+	if state.Undone, err = undoneUpdate(s.dataDir, mode != nil && settings.CallsOut()); err != nil {
+		return UpdateState{}, updateFileUnreadable(err)
 	}
 	point, found, err := update.LoadRollbackPoint(s.dataDir)
 	if err != nil {
@@ -330,6 +334,37 @@ func (s *Server) updateState() (UpdateState, error) {
 	}
 	state.WaitingFor = s.updateWait(pending, found, state.Availability)
 	return state, nil
+}
+
+func undoneUpdate(dataDir string, updatesOn bool) (*UndoneUpdate, error) {
+	undone, found, err := update.LoadUndoneUpdate(dataDir, version.GetVersion())
+	if err != nil || !found {
+		return nil, err
+	}
+	out := &UndoneUpdate{
+		Version: undone.Version, At: undone.At, Cause: string(undone.Cause),
+		Held: updatesOn && undone.Held(time.Now()), Until: nil,
+	}
+	if updatesOn && !undone.Until.IsZero() {
+		out.Until = &undone.Until
+	}
+	return out, nil
+}
+
+// handleUpdateUndoneLog answers what the undone release logged last. No
+// redaction is certain, so the route is for who may install: the signed-in
+// administrator, never an API token.
+func (s *Server) handleUpdateUndoneLog(w http.ResponseWriter, r *http.Request) {
+	lines, err := update.LoadUndoneLog(s.dataDir, version.GetVersion())
+	if err != nil {
+		writeError(w, r, updateFileUnreadable(err))
+		return
+	}
+	if lines == nil {
+		lines = []string{}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, UpdateUndoneLog{Lines: lines})
 }
 
 // updateWait names what a pending install waits for when the reflector holds

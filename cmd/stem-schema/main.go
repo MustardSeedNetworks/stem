@@ -61,6 +61,31 @@ func pairingTargets() []schemaTarget {
 	}
 }
 
+// updateTargets are what Settings > Updates reads.
+func updateTargets() []schemaTarget {
+	return []schemaTarget{
+		{
+			// Settings > Updates (ADR-0012): the mode, the newest release,
+			// the last attempt and the rollback point.
+			value:    &api.UpdateState{},
+			filename: "update-state.schema.json",
+			title:    "UpdateState",
+		},
+		{
+			// Settings > Updates: the release notes up to the newer release.
+			value:    &api.UpdateChangelog{},
+			filename: "update-changelog.schema.json",
+			title:    "UpdateChangelog",
+		},
+		{
+			// Settings > Updates: what an undone release logged last.
+			value:    &api.UpdateUndoneLog{},
+			filename: "update-undone-log.schema.json",
+			title:    "UpdateUndoneLog",
+		},
+	}
+}
+
 // schemaTargets returns the DTOs we currently publish schemas for.
 //
 // Requests: the auth + license + mode DTOs — the surface that
@@ -73,7 +98,7 @@ func pairingTargets() []schemaTarget {
 // Function rather than package-level var to keep gochecknoglobals
 // happy and to make the list lazily constructed.
 func schemaTargets() []schemaTarget {
-	return slices.Concat(deviceTargets(), pairingTargets(), []schemaTarget{
+	return slices.Concat(deviceTargets(), pairingTargets(), updateTargets(), []schemaTarget{
 		{
 			value:    &api.AuthLoginRequest{},
 			filename: "auth-login.schema.json",
@@ -124,19 +149,6 @@ func schemaTargets() []schemaTarget {
 			value:    &api.LicenseStatus{},
 			filename: "license-status.schema.json",
 			title:    "LicenseStatus",
-		},
-		{
-			// Settings > Updates (ADR-0012): the mode, the newest release,
-			// the last attempt and the rollback point.
-			value:    &api.UpdateState{},
-			filename: "update-state.schema.json",
-			title:    "UpdateState",
-		},
-		{
-			// Settings > Updates: the release notes up to the newer release.
-			value:    &api.UpdateChangelog{},
-			filename: "update-changelog.schema.json",
-			title:    "UpdateChangelog",
 		},
 		{
 			value:    &api.TestResultResponse{},

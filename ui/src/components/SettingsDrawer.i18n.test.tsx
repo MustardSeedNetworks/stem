@@ -66,6 +66,7 @@ const ANSWERS: Record<string, unknown> = {
     lastAttempt: null,
     cutShort: false,
     rollback: null,
+    undone: null,
     pendingAction: null,
     runActive: false,
   },

@@ -439,6 +439,14 @@ func (s *Server) updateRoutes() []route.Route {
 			Auth:    true,
 			Limiter: limitAPI,
 		},
+		{
+			Path:    "/api/v1/update/undone/log",
+			Handler: s.handleUpdateUndoneLog,
+			Methods: get,
+			Auth:    true,
+			Limiter: limitAPI,
+			Scope:   ScopeBrowser,
+		},
 		// Installing and rolling back change the host, so a browser session
 		// confirms them with the password (requireStepUp, ADR-0013).
 		{

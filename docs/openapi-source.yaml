@@ -208,6 +208,22 @@ operations:
       never as HTML. Refused with 409 while updates are off or before a check
       found a newer release, and with 422 while a mode must be chosen again.
     tags: [System]
+  GET /api/v1/update/undone/log:
+    summary: Read the last log lines of a release whose update was undone
+    description: >
+      Requires the administrator in a browser session; no API token opens this
+      route. The lines are plain text; never render them as markup. Up to five
+      lines the release that failed wrote to its log, oldest first, with the
+      secrets Stem could recognize removed; no redaction is certain. lines is
+      empty when none were kept, which is always so on Windows.
+    tags: [System]
+    responses:
+      "403":
+        description: An API token asked; only a browser session gets the lines.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Error"
   POST /api/v1/update/install:
     summary: Install the newest release
     description: >

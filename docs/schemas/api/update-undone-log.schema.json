@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MustardSeedNetworks/stem/main/docs/schemas/api/update-undone-log.schema.json",
+  "$ref": "#/$defs/UpdateUndoneLog",
+  "$defs": {
+    "UpdateUndoneLog": {
+      "properties": {
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "lines"
+      ]
+    }
+  },
+  "title": "UpdateUndoneLog",
+  "description": "UpdateUndoneLog — generated from the Go struct in internal/api; refresh with `make schema` after struct changes."
+}

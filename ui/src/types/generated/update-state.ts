@@ -14,6 +14,7 @@ export interface UpdateState {
   lastAttempt: Status | null;
   cutShort: boolean;
   rollback: RollbackPoint | null;
+  undone: UndoneUpdate | null;
   pendingAction: ('install' | 'rollback') | null;
   runActive: boolean;
   waitingFor: 'reflector_in_use' | null;
@@ -42,4 +43,11 @@ export interface RollbackPoint {
   version: string;
   replacedBy: string;
   at: string;
+}
+export interface UndoneUpdate {
+  version: string;
+  at: string;
+  cause: 'start_limit' | 'start_silent' | 'cut_short' | 'failed';
+  held: boolean;
+  until?: string;
 }

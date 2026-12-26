@@ -25,13 +25,13 @@ func RefuseUnsettled(dataDir string, trust securedir.Options) error {
 		return err
 	}
 	if update.Unfinished(Product(), dataDir, trust) {
-		return fmt.Errorf("%w: run %s to finish it, then try again", ErrUnfinished, finishCommand(runtime.GOOS))
+		return fmt.Errorf("%w: run %s to finish it, then try again", ErrUnfinished, FinishCommand(runtime.GOOS))
 	}
 	return nil
 }
 
-// finishCommand is what finishes an update by hand on goos.
-func finishCommand(goos string) string {
+// FinishCommand is what finishes an update by hand on goos.
+func FinishCommand(goos string) string {
 	if goos == "windows" {
 		return "`stem update` as administrator"
 	}

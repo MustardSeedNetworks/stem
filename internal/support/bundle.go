@@ -124,7 +124,7 @@ type inventoryEntry struct {
 // in the settings, the secret files and the environment, plus anything still
 // shaped like a credential. Private keys are never opened.
 func WriteBundle(options BundleOptions, w io.Writer) error {
-	bundle := supportbundle.NewBundle(w, bundleRedactor())
+	bundle := supportbundle.NewBundle(w, NewRedactor())
 	if err := collect(bundle, options); err != nil {
 		return err
 	}
