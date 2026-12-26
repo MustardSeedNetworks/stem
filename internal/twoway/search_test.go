@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/twoway"
@@ -192,7 +193,7 @@ func TestASearchThatTakesTooLongHasNoResult(t *testing.T) {
 		}
 	}
 	out := p.test(t, [2]twoway.Asked{{Mbps: 100, LossPct: 1.5}, {Mbps: 100, LossPct: 1.5}})
-	if out.Doubt != twoway.TooLong || out.Trials != twoway.MaxTrials || out.Held != nil {
+	if out.Doubt != twoway.NotEnoughTime || out.Trials != twoway.MaxTrials || out.Held != nil {
 		t.Errorf("%+v, want no result after %d trials", out, twoway.MaxTrials)
 	}
 }
@@ -269,6 +270,42 @@ func TestADirectionThatStopsHoldingIsLoweredAgain(t *testing.T) {
 		}
 	}
 	holdsAbout(t, p.test(t, rates(100, 100)), 70, 80)
+}
+
+// A search never outlives its session.
+func TestASearchKeepsToTheTimeOfItsSession(t *testing.T) {
+	for name, tc := range map[string]struct {
+		seconds, trials int
+		longest         time.Duration
+	}{
+		"all its trials":     {10, twoway.MaxTrials, time.Hour},
+		"fewer long ones":    {120, 25, time.Hour},
+		"none, not even one": {3600, 0, time.Hour},
+		"no repeats":         {10, 0, time.Minute},
+	} {
+		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: tc.seconds}
+		needs := test.Within(tc.longest)
+		if (needs == 0) != (tc.trials == 0) || needs > tc.longest {
+			t.Errorf("%s: it needs %v of %v", name, needs, tc.longest)
+		}
+		if needs == 0 {
+			continue
+		}
+		if test.Trials != tc.trials {
+			t.Errorf("%s: %d trials, want %d", name, test.Trials, tc.trials)
+		}
+		p := path{up: 100, down: 100, alter: func(trial *twoway.Trial) { trial.Ways[up].Dropped = nil }}
+		p.loses = [2]float64{}
+		if out, err := twoway.Run(t.Context(), test, p.run); err != nil || out.Trials > test.Trials {
+			t.Errorf("%s: %+v, %v; want no more than %d trials", name, out, err, test.Trials)
+		}
+	}
+	few := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: seconds, Trials: 2}
+	p := path{up: 63, down: 100}
+	if out, err := twoway.Run(t.Context(), few, p.run); err != nil || out.Doubt != twoway.NotEnoughTime ||
+		out.Trials != few.Trials {
+		t.Errorf("%+v, %v; want %q after two trials", out, err, twoway.NotEnoughTime)
+	}
 }
 
 func TestAFailedTrialEndsTheSearch(t *testing.T) {

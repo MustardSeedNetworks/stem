@@ -34,8 +34,8 @@ const (
 	NotTogether Doubt = "not_together"
 	// Unsteady is a path that no longer carried together what it carried before.
 	Unsteady Doubt = "unsteady"
-	// TooLong is a search that did not end within its trials.
-	TooLong Doubt = "too_long"
+	// NotEnoughTime is a search that did not end within the trials that its session has time for.
+	NotEnoughTime Doubt = "not_enough_time"
 )
 
 // minSentPct is how much of its rate a sender has to keep, as in Stem's other tests.

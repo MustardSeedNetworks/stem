@@ -3,7 +3,9 @@
 package twoway
 
 import (
+	"cmp"
 	"context"
+	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 )
@@ -11,7 +13,7 @@ import (
 const (
 	// Repeats is how often a trial is repeated that shows nothing about the network.
 	Repeats = 3
-	// MaxTrials is far more than a search needs: one that gets there has no result.
+	// MaxTrials is far more than a search needs.
 	MaxTrials = 60
 
 	// resolution is how close the search comes to the rate, as a share of the one entered.
@@ -40,6 +42,22 @@ type Test struct {
 	FrameSize int
 	// Seconds is how long each trial is measured.
 	Seconds int
+	// Trials is how many there is time for, or 0 for MaxTrials.
+	Trials int
+}
+
+// trialSetup is what a trial takes beside its own time: its messages to and fro.
+const trialSetup = time.Second
+
+// Within sets how many trials t has time for in a session of at most longest, and returns how
+// long a session it needs. That is 0 when there is no time for a trial and its repeats.
+func (t *Test) Within(longest time.Duration) time.Duration {
+	one := refsession.TwoWay{Seconds: t.Seconds}.TrialTakes() + trialSetup
+	t.Trials = int(min(MaxTrials, longest/one))
+	if t.Trials < 1+Repeats {
+		return 0
+	}
+	return time.Duration(t.Trials) * one
 }
 
 // step is the least that a direction's rate is changed by.
@@ -131,8 +149,8 @@ func (s *search) over() bool {
 // outcome has a Doubt after the last of them.
 func (s *search) try(ctx context.Context) error {
 	for range 1 + Repeats {
-		if s.out.Trials == MaxTrials {
-			s.out.Doubt, s.out.About = TooLong, [2]bool{true, true}
+		if s.out.Trials == cmp.Or(s.test.Trials, MaxTrials) {
+			s.out.Doubt, s.out.About = NotEnoughTime, [2]bool{true, true}
 			return nil
 		}
 		s.number++
