@@ -3,8 +3,7 @@
  * @description Bootstraps the React application and mounts it to the DOM.
  */
 
-import '@fontsource-variable/manrope';
-import '@fontsource-variable/jetbrains-mono';
+import './fonts';
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
