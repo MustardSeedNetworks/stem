@@ -6,7 +6,7 @@
  *              verbatim from App.tsx during the W5.5 providers+routing
  *              decomposition — behavior is unchanged.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { useQuery } from '@tanstack/react-query';

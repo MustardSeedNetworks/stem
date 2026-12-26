@@ -6,7 +6,7 @@
  *              operator selected, with plausible-looking numbers. Every
  *              registered prefix is pinned here for that reason.
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { describe, expect, it } from 'vitest';

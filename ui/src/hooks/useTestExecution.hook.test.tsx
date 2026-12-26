@@ -6,7 +6,7 @@
  *              how a refused start or stop reaches the operator, and the
  *              status machine that pins a finished run's result (#824).
  * @copyright 2025 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
