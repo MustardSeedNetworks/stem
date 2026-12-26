@@ -298,7 +298,7 @@ func followOnce(current *os.File, path string, offset int64, stdout io.Writer) (
 // opens it if so. A file that is briefly missing between rotation and the next
 // write is not an error; the follower keeps the old one until it reappears.
 //
-// It opens path before it compares: on Windows os.Stat looks up the identity
+// It opens path before it compares: on Windows [os.Stat] looks up the identity
 // only when asked to compare, and a rotation in between looks like another file.
 func rotated(current *os.File, path string) (*os.File, bool, error) {
 	next, err := openLog(path)
