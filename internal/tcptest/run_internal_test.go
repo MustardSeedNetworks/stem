@@ -37,6 +37,23 @@ func session(t *testing.T, streams int, rateMbps float64) *refsession.Client {
 // sessionThrough is session with the test master sent to where via says.
 func sessionThrough(t *testing.T, streams int, rateMbps float64, via func(address string) string) *refsession.Client {
 	t.Helper()
+	return sessionSeen(t, logless{}, streams, rateMbps, via)
+}
+
+// counted hears how many bytes the reflector counted as sent in a session.
+type counted struct {
+	logless
+
+	sent chan uint64
+}
+
+func (c counted) SessionEnded(s *refsession.Session, _ refsession.Reason) { c.sent <- s.Sent.Load() }
+
+// sessionSeen is sessionThrough with an observer.
+func sessionSeen(
+	t *testing.T, seen refsession.Observer, streams int, rateMbps float64, via func(address string) string,
+) *refsession.Client {
+	t.Helper()
 	trust, err := credstore.ProcessTrust()
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +68,7 @@ func sessionThrough(t *testing.T, streams int, rateMbps float64, via func(addres
 	}
 	host := refsession.NewHost(refsession.HostConfig{
 		Limits:   refsession.Limits{RateMbps: 1e6, Duration: time.Hour, Streams: 129},
-		Observer: logless{}, Stream: Serve,
+		Observer: seen, Stream: Serve,
 		Store:  pairing.NewStore(dir, trust),
 		Listen: func(context.Context) (net.Listener, error) { return ln, nil },
 		Failed: func(err error) { t.Errorf("the session port stopped: %v", err) },
@@ -95,6 +112,21 @@ func TestARunMeasuresBothDirections(t *testing.T) {
 			t.Errorf("%s: %+v, want TCP's own figures", name, d)
 		}
 	}
+}
+
+// The session is held to its rate by what the reflector counts, so that has to be all of it.
+func TestTheReflectorCountsWhatItSends(t *testing.T) {
+	const streams, rate = 2, 80
+	seen := counted{sent: make(chan uint64, 1)}
+	client := sessionSeen(t, seen, streams, rate, func(address string) string { return address })
+	result, err := Run(t.Context(), client, Config{BottleneckMbps: rate, Streams: streams, Seconds: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = client.Close()
+	const secondsWorth = rate * bitsPerMegabit / bitsPerByte
+	near(t, "bytes counted", float64(<-seen.sent), secondsWorth, secondsWorth*0.4)
+	near(t, "goodput from the reflector", result.Downstream.GoodputMbps, rate, rate*0.4)
 }
 
 func TestAWindowTheSystemDoesNotAllowIsNotUsedQuietly(t *testing.T) {

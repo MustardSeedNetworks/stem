@@ -173,7 +173,8 @@ anything is sent. Stream data is a fixed pattern and contains nothing of the hos
   as many others go unnoticed and do not change the result.
 - **The paired test master** can make the reflector send, at the rate it was granted
   and no more, to itself only: a connection has one other end. The echo that measures
-  the baseline is held to the same rate. A window larger than the reflector's
+  the baseline is held to the same rate. The daemon counts what the reflector sends, and
+  ends the session when that passes the rate. A window larger than the reflector's
   operating system allows is not set.
 
 ### Broadcast frames

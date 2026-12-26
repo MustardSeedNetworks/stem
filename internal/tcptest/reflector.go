@@ -31,8 +31,11 @@ func Serve(ctx context.Context, session *refsession.Session, stream net.Conn) {
 		_ = writeReport(stream, session.Key, h, got)
 	case modeDown:
 		figures, sendErr := send(stream, socket, time.Duration(h.seconds)*time.Second, func(n uint64) error {
+			if paceErr := session.Pace(ctx, n); paceErr != nil {
+				return paceErr
+			}
 			session.Sent.Add(n)
-			return session.Pace(ctx, n)
+			return nil
 		})
 		if sendErr == nil {
 			_ = writeReport(stream, session.Key, h, figures)
