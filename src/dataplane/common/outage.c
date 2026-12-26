@@ -213,8 +213,9 @@ static int judge_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames,
                        burst_search_t *search, bool *whole, burst_found_t *found,
                        burst_result_t *result)
 {
-    *whole         = true;
-    uint32_t tries = 0;
+    *whole            = true;
+    uint32_t tries    = 0;
+    bool     repeated = false;
     while (tries < BURST_TRIES && !ctx->cancel_requested) {
         burst_outcome_t seen;
         const int       ret = run_burst(ctx, frame_size, frames, burst_cost(search), &seen);
@@ -226,7 +227,8 @@ static int judge_burst(rfc2544_ctx_t *ctx, uint32_t frame_size, uint64_t frames,
         result->frames_recv += seen.frames_returned;
         result->host_drops += seen.host_drops;
         if (seen.frames_returned < seen.frames_sent) {
-            if (learn_from_loss(search, &seen)) {
+            if (learn_from_loss(search, &seen) && !repeated) {
+                repeated = true;
                 continue;
             }
             *whole = false;
@@ -310,7 +312,7 @@ int rfc2544_back_to_back_test(rfc2544_ctx_t *ctx, uint32_t frame_size, uint32_t 
         if ((double)found.proven < (double)found.whole * least) {
             result->generator_limited = result->trials == 0;
             result->trials_without    = trials - result->trials;
-            return 0;
+            break;
         }
         /* The longest burst is no limit of the device, and is shown as what was tried. */
         const uint64_t shown =

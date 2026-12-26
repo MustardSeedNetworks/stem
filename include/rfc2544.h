@@ -202,7 +202,7 @@ typedef struct {
     bool     lower_bound;       /* They left less of it than the device returned */
     bool     near_line_rate;    /* Not they but the difference between two clocks did */
     double   line_share_pct;    /* How near line rate the first burst with a gap came */
-    uint32_t bursts_resent;     /* Sent again because the test master paused in them */
+    uint32_t bursts_resent;     /* Because the test master paused in them, not to confirm a loss */
     uint64_t early_loss; /* Another burst lost this frame, long before max_burst; 0 if none did */
 } burst_result_t;
 

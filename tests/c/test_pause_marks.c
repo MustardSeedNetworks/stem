@@ -41,7 +41,8 @@ static uint64_t send_ns;         /* What this computer needs to send a frame */
 static double   drain_fps;       /* What the device forwards; 0 for all of it */
 static double   buffer_frames;
 static unsigned lost_behind_pct; /* What gets lost at random behind the device */
-static unsigned lost_first_pct;  /* And of the first burst alone */
+static unsigned lost_first_pct;  /* And of the first bursts alone */
+static unsigned odd_bursts;      /* How many those are */
 static unsigned pause_from;      /* The first trial that pauses again and again */
 static uint32_t dice;
 static bool     drops_own; /* Whether this computer drops frames of a long burst it receives */
@@ -82,12 +83,21 @@ static void note_frame(uint64_t idle_ns, bool lost)
 /* What docs/TEST_METHODS.md says, from what the line saw: of the bursts that came back whole,
  * the longest part, less pause x f / (1 - f) for each pause in it and what the clocks leave
  * in doubt. */
+static bool lost_twice(unsigned length)
+{
+    unsigned times = 0;
+    for (unsigned b = 0; b < burst_count; b++) {
+        times += bursts[b].sent == length && bursts[b].lost > 0;
+    }
+    return times > 1;
+}
+
 static double burst_by_hand(void)
 {
     double   f       = 0.999;
     unsigned longest = 0;
     for (unsigned b = 0; b < burst_count; b++) {
-        if (bursts[b].lost > 0 && bursts[b].sent >= longest) {
+        if (bursts[b].lost > 0 && bursts[b].sent >= longest && lost_twice(bursts[b].sent)) {
             const double back =
                 fmin(0.9999, (double)(bursts[b].sent - bursts[b].lost + 1) / bursts[b].sent);
             f       = bursts[b].sent > longest ? back : fmax(f, back);
@@ -171,7 +181,7 @@ static bool device_forwards(void)
     buffered += 1;
     dice = dice * 1664525U + 1013904223U;
     return (dice >> 16) % 100 >=
-           (trials == 1 ? fmax(lost_first_pct, lost_behind_pct) : lost_behind_pct);
+           (trials <= odd_bursts ? fmax(lost_first_pct, lost_behind_pct) : lost_behind_pct);
 }
 
 static int device_send(worker_ctx_t *wctx, packet_t *pkts, int count)
@@ -301,6 +311,7 @@ static void undisturbed(void)
     pause_ns            = PAUSE_NS;
     lost_behind_pct     = 0;
     lost_first_pct      = 0;
+    odd_bursts          = 1;
     pause_from          = 0;
     drops_own           = false;
     card_silent         = false;
@@ -645,10 +656,37 @@ static void test_back_to_back_with_an_odd_first_burst(void)
     /* A cable that lost frames of the first burst returns the second one whole. */
     undisturbed();
     device_takes(1e6, 0.5);
-    lost_first_pct         = 60;
-    const burst_result_t r = back_to_back("burst, cable, 60 % of the first lost");
+    lost_first_pct   = 60;
+    burst_result_t r = back_to_back("burst, cable, 60 % of the first lost");
     EXPECT("an odd first burst on a cable", !r.lower_bound && r.min_burst == r.longest_tried);
     EXPECT("an odd first burst on a cable", r.early_loss > 0);
+
+    /* With pauses, f stays what it is without a loss, however little of the first came back. */
+    pause_every_ns = SECOND_NS / 20;
+    pause_ns       = SECOND_NS / 2000;
+    r              = back_to_back("burst, cable with pauses, 60 % of the first lost");
+    EXPECT("an odd first burst on a cable", r.lower_bound && r.max_burst <= burst_by_hand());
+    EXPECT("an odd first burst on a cable", (double)r.max_burst >= 0.99 * burst_by_hand() - 10);
+}
+
+/* The method page says how far two such bursts in a row can take the figure up. */
+static void test_back_to_back_with_two_odd_bursts(void)
+{
+    static const double shares[] = {0.5, 0.9, 0.958};
+    for (size_t i = 0; i < sizeof(shares) / sizeof(shares[0]); i++) {
+        undisturbed();
+        device_takes(1200, shares[i]);
+        lost_first_pct = 100;
+        odd_bursts     = 2;
+        pause_every_ns = SECOND_NS / 20;
+        pause_ns       = SECOND_NS / 2000;
+        char name[96];
+        snprintf(name, sizeof(name), "burst, device at %.1f %%, the first two lost",
+                 100 * shares[i]);
+        const burst_result_t r = back_to_back(name);
+        EXPECT(name, r.early_loss > 0 && r.min_burst <= 1200);
+        EXPECT(name, r.max_burst <= 1200 * 113 / 100 && r.mean_burst <= 1200 * 1.01);
+    }
 }
 
 /* This computer gets busy after the first trial, and the second one proves next to nothing.
@@ -657,12 +695,13 @@ static void test_back_to_back_ends_early(void)
 {
     undisturbed();
     device_takes(1200, 0.958);
+    lost_first_pct         = 60;
     pause_from             = 15;
     pause_every_ns         = SECOND_NS / 1000;
     pause_ns               = SECOND_NS / 1000;
     const burst_result_t r = back_to_back("burst, busy after the first trial");
     EXPECT("busy later", !r.generator_limited && r.lower_bound && r.max_burst <= 1200);
-    EXPECT("busy later", r.trials == 1 && r.trials_without == 2);
+    EXPECT("busy later", r.trials == 1 && r.trials_without == 2 && r.early_loss > 0);
 }
 
 /* Two clocks may differ by 0.01 %, so that a device falls behind very slowly. A pause then
@@ -865,6 +904,7 @@ int main(void)
     test_back_to_back();
     test_back_to_back_with_other_loss();
     test_back_to_back_with_an_odd_first_burst();
+    test_back_to_back_with_two_odd_bursts();
     test_back_to_back_ends_early();
     test_back_to_back_near_line_rate();
     test_back_to_back_with_own_drops();
