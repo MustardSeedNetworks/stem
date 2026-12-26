@@ -56,7 +56,7 @@ func TestOpenHintsNameThePlatformsCommands(t *testing.T) {
 	for goos, want := range map[string]fleet.Hints{
 		"linux":   {Start: "`sudo systemctl start stem`", InstallCA: "`sudo stem install-ca`"},
 		"darwin":  {Start: "`sudo launchctl kickstart system/com.stem`", InstallCA: "`sudo stem install-ca`"},
-		"windows": {Start: "`stem service start`", InstallCA: "`stem install-ca` in an elevated prompt"},
+		"windows": {Start: "`stem service start`", InstallCA: "`stem install-ca` in a terminal opened as administrator"},
 	} {
 		hints := openHints(goos)
 		for _, h := range []struct{ got, want string }{
