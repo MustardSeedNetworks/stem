@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
@@ -159,7 +161,7 @@ func updateStatus(err error) error {
 // updateCLI is stem's update verb: roots runs it, stem supplies its data
 // directory, its setup state, its health check and its words.
 func updateCLI(out io.Writer) (update.CLI, error) {
-	dataDir := daemonconn.ServiceDataDir()
+	dataDir, blocked := updateDataDir()
 	trust, err := auth.Trust(dataDir)
 	if err != nil {
 		return update.CLI{}, err
@@ -169,6 +171,7 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 		Running:       version.GetVersion(),
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
+		Blocked:       blocked,
 		ServiceDirs:   []string{dataDir}, // what prepareDaemon verifies on Windows
 		SetupComplete: setupComplete(dataDir),
 		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
@@ -180,6 +183,20 @@ func updateCLI(out io.Writer) (update.CLI, error) {
 			Describe:        describeUpdateSettings,
 		},
 	}, nil
+}
+
+// updateDataDir is the installed service's data directory. A Windows service that
+// was given a STEM_DATA_DIR of its own keeps it in the registry, and the update
+// task runs without it. The error says that it could not be read; the directory is
+// the packaged one then.
+func updateDataDir() (string, error) {
+	if os.Getenv("STEM_DATA_DIR") == "" {
+		env, err := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
+		if dir := winservice.Setting(env, "STEM_DATA_DIR"); dir != "" || err != nil {
+			return cmp.Or(dir, daemonconn.PackagedDataDir()), err
+		}
+	}
+	return daemonconn.ServiceDataDir(), nil
 }
 
 func describeUpdateSettings(settings update.Settings) string {

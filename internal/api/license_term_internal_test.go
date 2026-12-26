@@ -126,8 +126,8 @@ func TestTheTrialLastsToItsEnd(t *testing.T) {
 		time.Sleep(license.TrialDays*day - time.Hour)
 
 		got := LicenseStatusOf(mgr)
-		if !got.Activated || got.DaysRemaining != 0 || !slices.Equal(got.Features, license.ProFeatures()) {
-			t.Errorf("activated %v, %d days, %v; want Pro with 0 days", got.Activated, got.DaysRemaining, got.Features)
+		if !got.Activated || got.DaysRemaining != 1 || !slices.Equal(got.Features, license.ProFeatures()) {
+			t.Errorf("activated %v, %d days, %v; want Pro with 1 day", got.Activated, got.DaysRemaining, got.Features)
 		}
 		if got.Message != "Trial mode: less than a day remaining" || got.Hint != "" {
 			t.Errorf("message %q, hint %q", got.Message, got.Hint)
@@ -186,7 +186,7 @@ func TestAHostWithoutAUsableLicense(t *testing.T) {
 		"no file": {func(string) error { return nil }, "No license. Start a trial", ""},
 		"activated on another computer": {
 			func(path string) error { return os.WriteFile(path, make([]byte, 64), 0o600) },
-			"it was activated on a different machine", "Activate your license key again on this device.",
+			"cannot be opened on this device", "Enter your license key again.",
 		},
 		"unreadable": {
 			func(path string) error { return os.Mkdir(path, 0o700) },

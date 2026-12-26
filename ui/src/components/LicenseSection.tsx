@@ -138,9 +138,9 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
         <div className="flex justify-between">
           <span className="text-text-muted">{t('settings:license.daysRemaining')}</span>
           <span className="font-medium text-status-warning-strong">
-            {licenseInfo.daysRemaining > 0
-              ? t('settings:license.daysCount', { count: licenseInfo.daysRemaining })
-              : t('settings:license.lessThanADay')}
+            {licenseInfo.daysRemaining === 1
+              ? t('settings:license.lessThanADay')
+              : t('settings:license.daysCount', { count: licenseInfo.daysRemaining })}
           </span>
         </div>
       ) : null}

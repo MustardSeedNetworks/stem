@@ -33,8 +33,15 @@ type licenseCmdFlags struct {
 	deactivate bool
 }
 
-// displayTrial renders a trial, which lasts to its end: on its last day no whole
-// day is left and Pro still works.
+// daysLeft names a count of days, which is rounded up: 1 is the last 24 hours.
+func daysLeft(days int) string {
+	if days == 1 {
+		return "less than a day"
+	}
+	return strconv.Itoa(days)
+}
+
+// displayTrial renders a trial, which lasts to its end.
 func displayTrial(status api.LicenseStatus) {
 	if !status.Activated {
 		_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Expired")
@@ -43,12 +50,8 @@ func displayTrial(status api.LicenseStatus) {
 		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
 		return
 	}
-	left := "less than a day"
-	if status.DaysRemaining > 0 {
-		left = strconv.Itoa(status.DaysRemaining)
-	}
 	_, _ = fmt.Fprintln(os.Stdout, "Status:    Trial Mode")
-	_, _ = fmt.Fprintf(os.Stdout, "Days Left: %s\n", left)
+	_, _ = fmt.Fprintf(os.Stdout, "Days remaining: %s\n", daysLeft(status.DaysRemaining))
 	_, _ = fmt.Fprintf(os.Stdout, "Tier:      %s (full access during trial)\n", license.Tier(status.Tier))
 	if status.DaysRemaining <= trialWarningDays {
 		_, _ = fmt.Fprintln(os.Stdout, "\nWarning: Trial ending soon!")
@@ -283,7 +286,7 @@ func reportActivation(result fndlicense.ActivationResult) error {
 		_, _ = fmt.Fprintf(os.Stdout, "Tier: %s\n", license.Tier(result.Tier))
 	}
 	if result.DaysRemaining > 0 {
-		_, _ = fmt.Fprintf(os.Stdout, "Days remaining: %d\n", result.DaysRemaining)
+		_, _ = fmt.Fprintf(os.Stdout, "Days remaining: %s\n", daysLeft(result.DaysRemaining))
 	}
 	return nil
 }

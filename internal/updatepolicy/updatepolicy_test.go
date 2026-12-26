@@ -53,6 +53,7 @@ func TestInstallerMatchesThePolicy(t *testing.T) {
 		for _, want := range []string{
 			"upgrade-code: " + pkg.UpgradeCode + "\n",
 			"install-dir-name: " + pkg.InstallDir + "\n",
+			"service-name: " + updatepolicy.Product().WindowsService + "\n",
 			"update-task-name: " + updatepolicy.WindowsUpdateTask + "\n",
 		} {
 			if strings.Count(string(raw), want) < builds {

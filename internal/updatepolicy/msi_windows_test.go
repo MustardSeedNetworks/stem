@@ -52,11 +52,15 @@ func TestUpdateReplacesTheInstalledPackage(t *testing.T) {
 	}.Run(t)
 	assertOneVersion(t, exe, "going back by hand", olderVersion)
 
-	method, err := update.Detect(t.Context(), update.ExecRunner, updatepolicy.Product(), "windows", exe)
-	if err != nil {
-		t.Fatal(err)
+	detect := func(running string) update.Method {
+		t.Helper()
+		method, err := update.Detect(t.Context(), update.ExecRunner, updatepolicy.Product(), "windows", exe, running)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return method
 	}
-	move := func(apply func(context.Context, string) error, path string) {
+	move := func(method update.Method, apply func(context.Context, string) error, path string) {
 		t.Helper()
 		for _, step := range []func() error{
 			func() error { return method.Stop(t.Context()) },
@@ -68,17 +72,19 @@ func TestUpdateReplacesTheInstalledPackage(t *testing.T) {
 			}
 		}
 	}
-	move(method.Apply, newer)
+	method := detect(olderVersion)
+	move(method, method.Apply, newer)
 	assertOneVersion(t, exe, "the update", newerVersion)
 
 	// What Repair in Windows' list of apps runs.
 	repair := []string{"/fomus", productCodes(t)[0], "/qn", "/norestart"}
-	if _, err = update.ExecRunner(t.Context(), "msiexec.exe", repair...); err != nil {
+	if _, err := update.ExecRunner(t.Context(), "msiexec.exe", repair...); err != nil {
 		t.Fatal(err)
 	}
 	assertOneVersion(t, exe, "a repair", newerVersion)
 
-	move(method.Reapply, older)
+	method = detect(newerVersion)
+	move(method, method.Reapply, older)
 	assertOneVersion(t, exe, "going back", olderVersion)
 }
 

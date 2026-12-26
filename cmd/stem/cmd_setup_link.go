@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -23,6 +25,7 @@ const (
 // service's data directory: where its setup code is and whether it has its
 // administrator.
 func installerSetupCLI(dataDir string) setupcode.CLI {
+	service := serviceDirs()
 	return setupcode.CLI{
 		Program: "stem",
 		Port:    stemWebPort,
@@ -31,6 +34,13 @@ func installerSetupCLI(dataDir string) setupcode.CLI {
 			return paths.Setup, err
 		},
 		Claimed: setupComplete(dataDir),
+		// The service refuses files here that an administrator's own account can open.
+		// Stem run by hand while no service is installed leaves such a certificate,
+		// and a backup moved here from another folder keeps the access it had there.
+		Repairs: []func() ([]string, error){
+			func() ([]string, error) { return securedir.RestoreArchives(service.data, securedir.Options{}) },
+			func() ([]string, error) { return httpserver.RestoreCertAccess(service.certs, securedir.Options{}) },
+		},
 	}
 }
 

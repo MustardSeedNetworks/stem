@@ -3,19 +3,26 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 
+	"github.com/MustardSeedNetworks/roots/pkg/hostservice"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
+	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -77,15 +84,80 @@ func webCmd(args []string) {
 	}
 }
 
-// webStatus is the status `stem web` ends with after err. launchd starts the job
-// in com.stem.plist, whose label it puts in XPC_SERVICE_NAME, again after every
-// status but 0. On data that an update has half replaced each try would end the
-// same way until the update is finished, so there it is 0 and Stem stays down.
+// launchdLabel is the label in com.stem.plist. launchd puts it in XPC_SERVICE_NAME.
+const launchdLabel = "com.stem"
+
+// webStatus is the status `stem web` ends with after err. On data that an update
+// has half replaced, or in a data directory that is not the package's, each try
+// would end the same way until that is put right, so Stem stays down: systemd is
+// told by webNeedsOperator, and launchd, which starts the job again after every
+// status but 0, by 0.
 func webStatus(err error, launchdJob string) int {
-	if launchdJob == "com.stem" && errors.Is(err, update.ErrStateMixed) {
+	if !errors.Is(err, update.ErrStateMixed) && !errors.Is(err, hostservice.ErrMovedData) {
+		return exitError
+	}
+	if launchdJob == launchdLabel {
 		return exitOK
 	}
-	return exitError
+	return webNeedsOperator
+}
+
+// checkServiceDataDir refuses a data directory that the installed service was
+// given for itself on Linux or macOS. It comes before anything in the directory is
+// opened or made, the log included: a release that starts there converts the data,
+// and an update would restore the wrong one.
+func checkServiceDataDir(args []string) error {
+	if len(args) == 0 || args[0] != "web" {
+		return nil
+	}
+	dir, err := daemonconn.DataDir()
+	if err != nil {
+		return err
+	}
+	if err = packagedService().CheckDataDir(dir); err != nil {
+		return err
+	}
+	if slices.ContainsFunc(args, isHelpFlag) {
+		return nil
+	}
+	return checkStartedByHand(dir)
+}
+
+// checkStartedByHand refuses the installed Windows service's directories to a
+// `stem web` that is not that service: it would leave files there that the service
+// then refuses. It comes before anything in them is opened or made, the log included.
+func checkStartedByHand(dataDir string) error {
+	used := []string{dataDir, os.Getenv("STEM_LOG_FILE")}
+	if os.Getenv("STEM_TLS_CERT") == "" || os.Getenv("STEM_TLS_KEY") == "" {
+		used = append(used, api.CertLocator().Resolve().Dir)
+	}
+	return packagedService().CheckByHand(hostservice.ByHand{
+		Service: serviceDirs().all(), Used: used,
+		Own: `$env:STEM_DATA_DIR = "C:\folder"; $env:STEM_TLS_CERTS_DIR = "C:\folder\certs"; stem web`,
+	})
+}
+
+func isHelpFlag(arg string) bool { return arg == "-h" || arg == "-help" || arg == "--help" }
+
+// installedDirs are the directories the installed Windows service uses.
+type installedDirs struct{ data, certs string }
+
+func (d installedDirs) all() []string { return []string{d.data, d.certs} }
+
+// serviceDirs are the ones the service's own settings name, or its package's. Those
+// settings are for administrators to read; to anybody else it seems to have none.
+func serviceDirs() installedDirs {
+	env, _ := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
+	data := cmp.Or(winservice.Setting(env, "STEM_DATA_DIR"), daemonconn.PackagedDataDir())
+	certs := cmp.Or(winservice.Setting(env, "STEM_TLS_CERTS_DIR"), filepath.Join(data, "certs"))
+	return installedDirs{data: data, certs: certs}
+}
+
+func packagedService() hostservice.Service {
+	return hostservice.Service{
+		Unit: "stem.service", Label: launchdLabel, Name: updatepolicy.Product().WindowsService,
+		DataDir: daemonconn.PackagedDataDir(),
+	}
 }
 
 // interfaceStore is the installed daemon's root-owned approvals file, or the

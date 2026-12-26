@@ -19,6 +19,9 @@ ExecStart=/usr/bin/stem web
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=5
+# stem exits 78 when only an operator, or the update that is finished after a
+# boot, can put it right. Starting again would end the same way.
+RestartPreventExitStatus=78
 TimeoutStartSec=30
 TimeoutStopSec=30
 

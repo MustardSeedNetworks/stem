@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -43,12 +44,18 @@ func TestDisplayLicenseStatusInTrialMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("license.Load: %v", err)
 	}
-	if result := mgr.StartTrial(); !result.Success {
+	result := mgr.StartTrial()
+	if !result.Success {
 		t.Fatalf("StartTrial: %s", result.Message)
 	}
 
 	out := captureStdout(t, func() { displayLicenseStatus(api.LicenseStatusOf(mgr)) })
 
+	started := captureStdout(t, func() { _ = reportActivation(*result) })
+	if days := fmt.Sprintf("Days remaining: %d\n", license.TrialDays); !strings.Contains(started, days) ||
+		!strings.Contains(out, days) {
+		t.Errorf("want %q when the trial starts and right after it; got:\n%s\n%s", days, started, out)
+	}
 	if !strings.Contains(out, "Status:    Trial Mode") {
 		t.Errorf("status output %q does not report the trial", out)
 	}
@@ -96,13 +103,15 @@ func TestLicenseCmdWarnsOnAnUnusableFile(t *testing.T) {
 	}
 }
 
-// TestDisplayLicenseStatusOnTheTrialsLastDay: the count is 0 and Pro still
-// works, so the trial is not called expired.
+// TestDisplayLicenseStatusOnTheTrialsLastDay: a count of 1 is the last 24
+// hours, in which Pro still works.
 func TestDisplayLicenseStatusOnTheTrialsLastDay(t *testing.T) {
 	out := captureStdout(t, func() {
-		displayLicenseStatus(api.LicenseStatus{IsTrialMode: true, Activated: true, Tier: int(license.TierProfessional)})
+		displayLicenseStatus(api.LicenseStatus{
+			IsTrialMode: true, Activated: true, Tier: int(license.TierProfessional), DaysRemaining: 1,
+		})
 	})
-	if !strings.Contains(out, "Days Left: less than a day") || strings.Contains(out, "Expired") {
+	if !strings.Contains(out, "Days remaining: less than a day") || strings.Contains(out, "Expired") {
 		t.Errorf("the trial's last day:\n%s", out)
 	}
 }

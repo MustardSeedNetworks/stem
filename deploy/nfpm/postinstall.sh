@@ -103,7 +103,9 @@ if command -v systemctl >/dev/null 2>&1; then
     # call until an operator turns updates on, so both are always enabled:
     # Settings > Updates then needs no root.
     systemctl enable --now stem-update.timer >/dev/null 2>&1 || true
-    systemctl enable --now stem-update.path >/dev/null 2>&1 || true
+    # The service starts this one. enable only adds links; reenable makes them match
+    # the [Install] section of the unit installed now.
+    systemctl reenable stem-update.path >/dev/null 2>&1 || true
     # Finishes an update that a power failure cut off, after the next boot. Not
     # started now: it would run at once, in the middle of this installation.
     systemctl enable stem-update-boot.timer >/dev/null 2>&1 || true
@@ -150,8 +152,11 @@ echo "=============================================="
 echo ""
 
 if [ "$running" = no ]; then
+    echo "The service could not start. The end of its log:"
+    journalctl --unit=stem.service --lines=4 --output=cat --no-pager 2>/dev/null || true
     cat <<'EOF'
-The service could not start. The reason is in the log:
+
+More of it:
   journalctl -u stem -n 20 --no-pager
 
 Settings are in /etc/stem/environment. Fix what the log names, then restart

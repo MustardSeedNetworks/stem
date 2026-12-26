@@ -90,7 +90,7 @@ func trialStatus(mgr *license.Manager, state *fndlicense.ActivationState, status
 	case !status.Activated:
 		status.Message, status.Hint = "The trial has ended.", activateHint
 		return status
-	case status.DaysRemaining == 0:
+	case status.DaysRemaining == 1:
 		status.Message = "Trial mode: less than a day remaining"
 	default:
 		status.Message = fmt.Sprintf("Trial mode: %d days remaining", status.DaysRemaining)

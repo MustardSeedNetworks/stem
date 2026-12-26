@@ -110,7 +110,7 @@ describe('LicenseSection — real locale copy', () => {
       activated: true,
       isTrialMode: true,
       tier: 2,
-      daysRemaining: 0,
+      daysRemaining: 1,
       deviceHash: 'abcdef0123456789',
       features: [],
     });
