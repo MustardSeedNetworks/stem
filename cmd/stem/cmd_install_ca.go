@@ -40,6 +40,8 @@ The certificate is the one the daemon serves, found the way the daemon finds
 it: STEM_TLS_CERTS_DIR, else the installed service's certs directory
 (/usr/local/stem/certs on macOS, /var/lib/stem/certs on Linux,
 %ProgramData%\stem\certs on Windows). It never reads the working directory.
+If STEM_TLS_CERT and STEM_TLS_KEY name a certificate of your own, the daemon serves
+that one: --print-fingerprint prints its fingerprint, and install-ca trusts nothing.
 Stem generates two certificates: the one it serves, and the authority that
 signed it. install-ca trusts the authority, which can only vouch for this
 host's own names, and its private key was discarded once it had signed.
@@ -94,6 +96,12 @@ func parseAndRunInstallCA(args []string, locator httpserver.Locator, stdout io.W
 	if err != nil || f == nil {
 		return err
 	}
+	if served, _ := operatorPair(); served != "" && f.Cert == "" && !f.Uninstall {
+		if !f.PrintFingerprint {
+			return notOurCertificate(served)
+		}
+		f.Cert = served
+	}
 	cli := truststore.CLI{
 		Program: "stem",
 		Usage:   installCAUsage,
@@ -128,6 +136,18 @@ func parseInstallCA(args []string, stdout io.Writer) (*truststore.Flags, string,
 		return nil, "", installCAUsageError(fmt.Sprintf("unexpected argument %q", fs.Arg(0)))
 	}
 	return &f, *host, nil
+}
+
+// notOurCertificate refuses to trust or replace the certificate that Stem generates
+// while the daemon serves the operator's own.
+func notOurCertificate(served string) error {
+	return &truststore.Error{
+		What: "nothing was changed",
+		Why: "Stem serves " + served + ", which you supplied (" + certFileEnv + "), and install-ca trusts and " +
+			"replaces only the certificate that Stem generates",
+		Next: "trust the authority that issued yours; to use Stem's own certificate instead, unset " +
+			certFileEnv + " and " + keyFileEnv + " for the service",
+	}
 }
 
 func installCAUsageError(msg string) error {

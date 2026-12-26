@@ -49,7 +49,7 @@ standard input takes its first line as the password. --updates is the choice
 the setup page asks for: on (the default) checks for newer releases and shows
 them in Settings > Updates, off never calls out. Settings > Updates and
 stem update --mode change it later. The data directory is STEM_DATA_DIR, else
-the packaged location.
+the installed service's.
 
 Stop the service first: the command takes the lock the daemon holds and refuses
 while it is held. Run as root or as the service account; root takes on the

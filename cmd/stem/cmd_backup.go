@@ -8,7 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -33,7 +36,7 @@ Archive the daemon's state: the administrator credential, the reflector and
 update settings, the saved devices, the link speeds that were entered, the TLS
 certificate and key, the report signing key, the license, the published
 descriptor, the run history and the campaigns. The data directory is
-STEM_DATA_DIR, else the packaged location.
+STEM_DATA_DIR, else the installed service's.
 
 Stop the daemon first: a copy taken under a running daemon is not a backup, so
 the command takes the lock the daemon holds and refuses while it is held. The
@@ -76,7 +79,41 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 	}
 	_, _ = fmt.Fprintf(stdout, "State in %s backed up to %s\n"+
 		"API tokens, and campaigns that have yet to start, are not in it.\n", dataDir, archive)
+	if cert, key := operatorPair(); cert != "" {
+		for _, file := range []string{cert, key} {
+			if !inCertsOf(dataDir, file) {
+				_, _ = fmt.Fprintf(stdout, "The TLS file %s is not in it. Copy that file yourself.\n", file)
+			}
+		}
+	} else if dir := certsElsewhere(dataDir); dir != "" {
+		_, _ = fmt.Fprintf(stdout, "The TLS certificate and key in %s are not in it. Copy that folder yourself.\n", dir)
+	}
 	return nil
+}
+
+// inCertsOf reports whether file is in dataDir's certificate directory, which the
+// archive takes. A link in there to a file elsewhere is not: the archive leaves it out.
+func inCertsOf(dataDir, file string) bool {
+	certs, certsErr := filepath.EvalSymlinks(filepath.Join(dataDir, "certs"))
+	target, fileErr := filepath.EvalSymlinks(file)
+	if certsErr != nil || fileErr != nil {
+		return false
+	}
+	rel, err := filepath.Rel(certs, target)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+// certsElsewhere is the certificate directory that STEM_TLS_CERTS_DIR names when it is
+// not the one in dataDir, which the archive takes.
+func certsElsewhere(dataDir string) string {
+	dir := os.Getenv(certsDirEnv)
+	if dir == "" {
+		return ""
+	}
+	if same, err := securedir.SameFile(dir, filepath.Join(dataDir, "certs")); err == nil && same {
+		return ""
+	}
+	return dir
 }
 
 // restoreCmd replaces the daemon's state with an archive written by backup.

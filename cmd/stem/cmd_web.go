@@ -128,7 +128,7 @@ func checkServiceDataDir(args []string) error {
 // then refuses. It comes before anything in them is opened or made, the log included.
 func checkStartedByHand(dataDir string) error {
 	used := []string{dataDir, os.Getenv("STEM_LOG_FILE")}
-	if os.Getenv("STEM_TLS_CERT") == "" || os.Getenv("STEM_TLS_KEY") == "" {
+	if cert, _ := operatorPair(); cert == "" {
 		used = append(used, api.CertLocator().Resolve().Dir)
 	}
 	return packagedService().CheckByHand(hostservice.ByHand{
@@ -155,8 +155,8 @@ func installedDirsOn(data, certs string) installedDirs {
 // settings are for administrators to read; to anybody else it seems to have none.
 func serviceDirs() installedDirs {
 	env, _ := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
-	data := cmp.Or(winservice.Setting(env, "STEM_DATA_DIR"), daemonconn.PackagedDataDir())
-	return installedDirsOn(data, winservice.Setting(env, "STEM_TLS_CERTS_DIR"))
+	data := cmp.Or(winservice.Setting(env, dataDirEnv), daemonconn.PackagedDataDir())
+	return installedDirsOn(data, winservice.Setting(env, certsDirEnv))
 }
 
 func packagedService() hostservice.Service {
