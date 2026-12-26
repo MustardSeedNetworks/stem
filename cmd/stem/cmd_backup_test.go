@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
@@ -117,6 +118,43 @@ func TestBackupCmdNeverOverwrites(t *testing.T) {
 	}
 	if content, _ := os.ReadFile(archive); string(content) != "precious" {
 		t.Errorf("the existing archive was changed: %q", content)
+	}
+}
+
+func TestTwoArchivesInTheSameSecond(t *testing.T) {
+	for name, tt := range map[string]struct {
+		run    func(args []string, stdout, stderr io.Writer) error
+		prefix string
+	}{
+		"backup":         {run: backupCmd, prefix: "stem-backup-"},
+		"support-bundle": {run: supportBundleCmd, prefix: "stem-support-"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stateDir(t)
+			t.Chdir(t.TempDir())
+			// The clock stands still in here: only a sleep would move it.
+			synctest.Test(t, func(t *testing.T) {
+				stem := tt.prefix + time.Now().UTC().Format(archiveStamp)
+				for _, want := range []string{stem + ".tar.gz", stem + "-2.tar.gz", stem + "-3.tar.gz"} {
+					var stdout bytes.Buffer
+					if err := tt.run(nil, &stdout, io.Discard); err != nil {
+						t.Fatal(err)
+					}
+					wantArchive(t, want, stdout.String())
+				}
+			})
+		})
+	}
+}
+
+// wantArchive checks that a command wrote the archive name and said so.
+func wantArchive(t *testing.T, name, said string) {
+	t.Helper()
+	if !strings.Contains(said, name) {
+		t.Errorf("printed %q, want it to name %s", said, name)
+	}
+	if info, err := os.Stat(name); err != nil || info.Size() == 0 {
+		t.Errorf("%s: %v, %v; want an archive", name, info, err)
 	}
 }
 
