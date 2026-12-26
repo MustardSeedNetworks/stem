@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
@@ -82,11 +83,11 @@ func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !settings.CallsOut() {
-		writeError(w, r, errUpdateCheckOff)
+		writeError(w, r, errUpdateCheckOff())
 		return
 	}
 	if _, err = s.updates.Check(r.Context()); errors.Is(err, update.ErrCheckOff) {
-		writeError(w, r, errUpdateCheckOff)
+		writeError(w, r, errUpdateCheckOff())
 		return
 	}
 	s.writeUpdateState(w, r, http.StatusOK)
@@ -108,11 +109,11 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !settings.CallsOut():
 		s.updateMu.Unlock()
-		writeError(w, r, errUpdateCheckOff)
+		writeError(w, r, errUpdateCheckOff())
 		return
 	case !checked || !avail.Available:
 		s.updateMu.Unlock()
-		writeError(w, r, errNoNewerRelease)
+		writeError(w, r, errNoNewerRelease())
 		return
 	}
 	claims, _ := s.extractClaims(r)
@@ -147,29 +148,26 @@ func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) er
 func updateRequestRefusal(err error) error {
 	switch {
 	case errors.Is(err, update.ErrRequestWaiting):
-		return errUpdateRequested
+		return errUpdateRequested()
 	case errors.Is(err, update.ErrRequestKept):
-		return apierr.Wrap(err, apierr.Internal,
-			"The updater could not be started, and the request could not be withdrawn.",
-			"The updater's daily run may still take it. The service log says why it could not be withdrawn.")
+		return refuse(apierr.Internal, i18n.RefusedUpdateRequestKept, nil).WithCause(err)
 	}
 	down, ok := errors.AsType[*update.StarterError](err)
 	if !ok {
 		return err
 	}
-	var message, hint string
 	switch down.State {
 	case update.StarterMissing:
-		message = "The updater is missing on this computer (%s). Nothing was changed."
-		hint = "Install the newest Stem package again on this computer."
+		return refuse(apierr.Conflict, i18n.RefusedUpdaterMissing,
+			apierr.Values{"name": down.Name}).WithCause(err)
 	case update.StarterOff:
-		message = "The updater is switched off on this computer (%s). Nothing was changed."
-		hint = "To switch it on, run on this computer as administrator: " + down.Fix
+		return refuse(apierr.Conflict, i18n.RefusedUpdaterOff,
+			apierr.Values{"name": down.Name, "fix": down.Fix}).WithCause(err)
 	case update.StarterFailed:
-		message = "The updater did not start on this computer (%s). Nothing was changed."
-		hint = "To see why, run on this computer as administrator: " + down.Log + " Then start it again: " + down.Fix
+		return refuse(apierr.Conflict, i18n.RefusedUpdaterFailed,
+			apierr.Values{"name": down.Name, "fix": down.Fix, "log": down.Log}).WithCause(err)
 	}
-	return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf(message, down.Name), hint)
+	return err
 }
 
 // updaterState is what the page shows while the updater would not take a request.
@@ -224,13 +222,13 @@ func (s *Server) requestRollback(ctx context.Context, shown, by string) (update.
 	case err != nil:
 		return point, updateFileUnreadable(err)
 	case !found:
-		return point, errNoRollbackPoint
+		return point, errNoRollbackPoint()
 	case point.Version != shown:
-		return point, errRollbackPointChanged
+		return point, errRollbackPointChanged()
 	case s.sampleReflector().exec != nil:
-		return point, errRollbackReflectorRunning
+		return point, errRollbackReflectorRunning()
 	case s.runActive():
-		return point, errRollbackRunActive
+		return point, errRollbackRunActive()
 	}
 	return point, s.requestUpdateLocked(ctx, update.Request{
 		Action: update.ActionRollback, By: by, Version: point.Version,
@@ -248,12 +246,12 @@ func (s *Server) handleUpdateChangelog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !settings.CallsOut() {
-		writeError(w, r, errUpdateCheckOff)
+		writeError(w, r, errUpdateCheckOff())
 		return
 	}
 	avail, checked := s.updates.Last()
 	if !checked || !avail.Available || avail.Latest == "" {
-		writeError(w, r, errNoNewerRelease)
+		writeError(w, r, errNoNewerRelease())
 		return
 	}
 
@@ -278,13 +276,15 @@ func (s *Server) fetchChangelog(r *http.Request, avail update.Availability) (Upd
 		changelog.Notes = notes
 	case errors.Is(err, release.ErrNoNotes):
 	case errors.Is(err, update.ErrCheckOff):
-		return UpdateChangelog{}, errUpdateCheckOff
+		return UpdateChangelog{}, errUpdateCheckOff()
 	case errors.Is(err, update.ErrNotNewer):
-		return UpdateChangelog{}, errNoNewerRelease
+		return UpdateChangelog{}, errNoNewerRelease()
 	default:
-		return UpdateChangelog{}, apierr.Wrap(fmt.Errorf("fetch the release notes: %w", err), apierr.Unreachable,
-			"The release notes could not be fetched.",
-			"Check that this host can reach the release source, then open Settings > Updates again.")
+		return UpdateChangelog{}, refuse(
+			apierr.Unreachable,
+			i18n.RefusedReleaseNotesUnreachable,
+			nil,
+		).WithCause(fmt.Errorf("fetch the release notes: %w", err))
 	}
 	return changelog, nil
 }
@@ -454,31 +454,37 @@ func (s *Server) reraiseUpdateRequest() {
 	s.requests.Raise(context.Background())
 }
 
-var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
-	"Choose Check and notify, or Install automatically, in Settings > Updates.")
+func errUpdateCheckOff() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedUpdatesOff, nil)
+}
 
-var errNoNewerRelease = apierr.New(apierr.Conflict, "No newer release is available.",
-	"Check for updates first; Install and the release notes appear once a newer release is found.")
+func errNoNewerRelease() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedNoNewerRelease, nil)
+}
 
-var errUpdateRequested = apierr.New(apierr.Conflict, "An update or roll back is already waiting.",
-	"Settings > Updates shows how it went once it has run. Then ask again.")
+func errUpdateRequested() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedUpdateWaiting, nil)
+}
 
-var errRollbackPointChanged = apierr.New(apierr.Conflict, "Another update has run since this page was loaded.",
-	"Reload the page to see which version Stem can roll back to now.")
+func errRollbackPointChanged() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedRollbackPointChanged, nil)
+}
 
-var errRollbackReflectorRunning = apierr.New(apierr.Conflict, "The reflector is running. Stop the reflector first.",
-	"Choose Stop Reflector on the Reflector page, or press Ctrl+C where `stem reflect` runs. Then roll back.")
+func errRollbackReflectorRunning() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedRollbackReflector, nil)
+}
 
-var errRollbackRunActive = apierr.New(apierr.Conflict, "A run is active.",
-	"Wait until it ends, or stop it. Then roll back.")
+func errRollbackRunActive() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedRollbackRun, nil)
+}
 
-var errNoRollbackPoint = apierr.New(apierr.Conflict, "There is no update to roll back.",
-	"Roll back is offered after an update this host installed.")
+func errNoRollbackPoint() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedNoRollbackPoint, nil)
+}
 
-var errUpdateSettingsRefused = apierr.New(apierr.Precondition,
-	"The update settings need to be chosen again.",
-	"The saved settings are not valid, so nothing calls out. "+
-		"Choose a mode in Settings > Updates, or run `stem update --mode off|check|automatic`; either replaces the file.")
+func errUpdateSettingsRefused() *apierr.Error {
+	return refuse(apierr.Precondition, i18n.RefusedUpdateSettingsRefused, nil)
+}
 
 // settingsRefused reports whether the settings file was read but refused for
 // its content (an unknown field, an empty or unknown mode),
@@ -491,7 +497,7 @@ func settingsRefused(err error) bool {
 // updateSettingsUnreadable is an update settings file the daemon could not use.
 func updateSettingsUnreadable(err error) error {
 	if settingsRefused(err) {
-		return apierr.Wrap(err, apierr.Precondition, errUpdateSettingsRefused.Message, errUpdateSettingsRefused.Hint)
+		return errUpdateSettingsRefused().WithCause(err)
 	}
 	return updateFileUnreadable(err)
 }
@@ -501,11 +507,9 @@ func updateFileUnreadable(err error) error {
 	if e := classify.Cause(err); e != nil {
 		return e
 	}
-	return apierr.Wrap(
-		fmt.Errorf("read the update files: %w", err),
+	return refuse(
 		apierr.Internal,
-		"The update settings or status could not be read.",
-		"The service log names the file. Choose an update mode in Settings > Updates or run "+
-			"`stem update --mode check` (or off) to rewrite update.json; deleting it restores the default, check and notify.",
-	)
+		i18n.RefusedUpdateFilesUnreadable,
+		nil,
+	).WithCause(fmt.Errorf("read the update files: %w", err))
 }

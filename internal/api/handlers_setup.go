@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -79,7 +80,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.needsInitialSetup() {
-		writeError(w, r, errSetupDone)
+		writeError(w, r, errSetupDone())
 		return
 	}
 
@@ -118,21 +119,25 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		}
 	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrNoCode):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		s.writeSetupCodeError(w, r, "The setup code is not correct.")
+		s.writeSetupCodeError(w, r, setupCodeRefusals{
+			posix: i18n.RefusedSetupCodeWrong, powershell: i18n.RefusedSetupCodeWrongPowershell,
+			unnamed: i18n.RefusedSetupCodeWrongUnnamed,
+		})
 		return
 	case errors.Is(err, setupcode.ErrExpired):
-		s.writeSetupCodeError(w, r, "The setup code has expired; a new one has been written.")
+		s.writeSetupCodeError(w, r, setupCodeRefusals{
+			posix: i18n.RefusedSetupCodeExpired, powershell: i18n.RefusedSetupCodeExpiredPowershell,
+			unnamed: i18n.RefusedSetupCodeExpiredUnnamed,
+		})
 		return
 	case errors.Is(err, credstore.ErrClaimed):
-		writeError(w, r, errSetupDone)
+		writeError(w, r, errSetupDone())
 		return
 	case errors.Is(err, setupcode.ErrUpdates):
-		writeError(w, r, apierr.Invalid("updates", "Choose whether stem checks for updates.",
-			`Send "on" or "off" as updates, then submit again.`))
+		writeError(w, r, refuse(apierr.InvalidInput, i18n.RefusedSetupUpdates, nil).WithField("updates"))
 		return
 	case errors.Is(err, credstore.ErrUsername):
-		writeError(w, r, apierr.Invalid("username", "The username is not valid.",
-			"Use 1 to 64 characters without spaces, then submit again."))
+		writeError(w, r, refuse(apierr.InvalidInput, i18n.RefusedSetupUsername, nil).WithField("username"))
 		return
 	case s.writePasswordStepError(w, r, username, err):
 		return
@@ -159,23 +164,27 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 
 // errSetupDone refuses a second claim of a daemon that already has its
 // administrator.
-var errSetupDone = apierr.New(apierr.Conflict, "Setup has already been completed.",
-	"Sign in with the administrator account. If the password is lost, choose Reset password on the sign-in page.")
+func errSetupDone() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedSetupDone, nil)
+}
+
+// setupCodeRefusals are the texts for a setup code that did not work: for a computer whose
+// command runs in a terminal, for Windows, and for when the file cannot be named.
+type setupCodeRefusals struct{ posix, powershell, unnamed i18n.Refusal }
 
 // writeSetupCodeError refuses a setup request whose code did not work and
 // names the file to read a code from, issuing a new code when none is left.
-func (s *Server) writeSetupCodeError(w http.ResponseWriter, r *http.Request, msg string) {
-	hint := "Read the setup code on the daemon's host, then try again."
+func (s *Server) writeSetupCodeError(w http.ResponseWriter, r *http.Request, why setupCodeRefusals) {
+	refusal := refuse(apierr.PermissionDenied, why.unnamed, nil)
 	if issued, err := s.setupCode(); err == nil {
 		step := securedir.ReadStep(issued.Path)
-		where := "a terminal"
+		text := why.posix
 		if step.Shell == securedir.ShellPowerShellAdmin {
-			where = "PowerShell run as administrator"
+			text = why.powershell
 		}
-		hint = "Copy the code from " + step.File + " on the daemon's host (`" + step.Command + "` in " + where +
-			"), then try again."
+		refusal = refuse(apierr.PermissionDenied, text, apierr.Values{"file": step.File, "command": step.Command})
 	}
-	writeError(w, r, apierr.New(apierr.PermissionDenied, msg, hint).WithField("code"))
+	writeError(w, r, refusal.WithField("code"))
 }
 
 // needsInitialSetup reports whether the daemon is still unclaimed: no

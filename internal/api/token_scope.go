@@ -24,6 +24,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -48,21 +49,29 @@ const (
 	ScopePublic = "public"
 )
 
-var (
-	errTokenRefused = apierr.New(apierr.Unauthenticated, "The API token is not valid.",
-		"Check that it was copied in full. If it was revoked, create a new one under Settings > Account.")
-	errTokenExpired = apierr.New(apierr.Unauthenticated, "The API token has expired.",
-		"Create a new one under Settings > Account.")
-	errTokensUnusable = apierr.New(apierr.Unavailable, "Stem cannot read its API tokens, so every token is refused.",
-		"Check the service log (`stem logs`) for event=auth.api_tokens.unusable; it names the file and the cause.")
-	errTokenScope = apierr.New(apierr.PermissionDenied, "This API token may only read.",
-		"Use a token with the run scope to start or stop runs.")
-	errTokenNotHere = apierr.New(apierr.PermissionDenied, "API tokens cannot be used here.",
-		"Sign in to the Stem web UI to do this.")
-	// errTokenIsNoSession answers a handler that asks a token request for its
-	// browser session.
-	errTokenIsNoSession = errors.New("the request carries an API token, not a session")
-)
+// errTokenIsNoSession answers a handler that asks a token request for its
+// browser session.
+var errTokenIsNoSession = errors.New("the request carries an API token, not a session")
+
+func errTokenRefused() *apierr.Error {
+	return refuse(apierr.Unauthenticated, i18n.RefusedTokenRefused, nil)
+}
+
+func errTokenExpired() *apierr.Error {
+	return refuse(apierr.Unauthenticated, i18n.RefusedTokenExpired, nil)
+}
+
+func errTokensUnusable() *apierr.Error {
+	return refuse(apierr.Unavailable, i18n.RefusedAPIAccessUnusable, nil)
+}
+
+func errTokenScope() *apierr.Error {
+	return refuse(apierr.PermissionDenied, i18n.RefusedTokenReadOnly, nil)
+}
+
+func errTokenNotHere() *apierr.Error {
+	return refuse(apierr.PermissionDenied, i18n.RefusedTokenNotHere, nil)
+}
 
 type apiTokenKey struct{}
 
@@ -99,12 +108,12 @@ func (s *Server) admitAPIToken(w http.ResponseWriter, r *http.Request, value str
 	token, err := s.apiTokens.Authenticate(value)
 	if err != nil {
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		refusal := errTokenRefused
+		refusal := errTokenRefused()
 		switch {
 		case errors.Is(err, apitoken.ErrExpired):
-			refusal = errTokenExpired
+			refusal = errTokenExpired()
 		case errors.Is(err, apitoken.ErrUnusable):
-			refusal = errTokensUnusable
+			refusal = errTokensUnusable()
 		}
 		writeError(w, r, refusal.WithCause(err))
 		return
@@ -140,10 +149,10 @@ func (s *Server) scopeGate(scope string) route.Middleware {
 			}
 			logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonScope, s.authManager.GetUsername())
 			if scope == ScopeRun {
-				writeError(w, r, errTokenScope)
+				writeError(w, r, errTokenScope())
 				return
 			}
-			writeError(w, r, errTokenNotHere)
+			writeError(w, r, errTokenNotHere())
 		})
 	}
 }

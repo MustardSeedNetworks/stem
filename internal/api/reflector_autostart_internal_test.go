@@ -112,7 +112,7 @@ func TestReflectorAutostartRefusals(t *testing.T) {
 		},
 		"no dataplane": {
 			body: `{"enabled":true,"interface":"` + iface + `","profile":"all"}`,
-			want: errNoDataplane.Code,
+			want: errNoDataplane().Code,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

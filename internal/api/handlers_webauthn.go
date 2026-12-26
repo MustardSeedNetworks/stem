@@ -24,6 +24,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -173,7 +174,7 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 	if !ok {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
 			logging.MFAResultFailure, "no matching ceremony")
-		writeError(w, r, errCeremonyExpired)
+		writeError(w, r, errCeremonyExpired())
 		return
 	}
 	var req webAuthnRegisterFinishRequest
@@ -185,9 +186,7 @@ func (s *Server) handleWebAuthnRegisterFinish(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		logging.AuditWebAuthnRegister(r.Context(), r, username,
 			logging.MFAResultFailure, err.Error())
-		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput,
-			"The browser's passkey response could not be verified.",
-			"Try registering the passkey again; if it keeps failing, use another authenticator or browser."))
+		writeError(w, r, refuse(apierr.InvalidInput, i18n.RefusedPasskeyResponse, nil).WithCause(err))
 		return
 	}
 	claims, _ := s.extractClaims(r)
@@ -259,7 +258,7 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, "no matching ceremony")
-		writeError(w, r, errCeremonyExpired)
+		writeError(w, r, errCeremonyExpired())
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodySize)
@@ -267,9 +266,7 @@ func (s *Server) handleWebAuthnLoginFinish(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		logging.AuditWebAuthnLogin(r.Context(), r, username,
 			logging.MFAResultFailure, err.Error())
-		writeError(w, r, apierr.Wrap(err, apierr.Unauthenticated,
-			"The passkey could not be verified.",
-			"Try again with a passkey registered for this daemon, or sign in with your password."))
+		writeError(w, r, refuse(apierr.Unauthenticated, i18n.RefusedPasskeyRefused, nil).WithCause(err))
 		return
 	}
 	// The updated counter must be durable before a session is issued: a

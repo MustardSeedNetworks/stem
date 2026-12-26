@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -39,20 +40,21 @@ type passkeyRenameRequest struct {
 	Name string `json:"name"`
 }
 
-var (
-	errPasskeyNotFound = apierr.New(apierr.NotFound, "That passkey is not registered on this account.",
-		"Reload the page: it may already have been removed.")
-	errPasskeyName = apierr.New(apierr.InvalidInput, "That passkey name cannot be used.",
-		"Use a name of up to 64 characters, without control characters.").WithField("name")
-)
+func errPasskeyNotFound() *apierr.Error {
+	return refuse(apierr.NotFound, i18n.RefusedPasskeyMissing, nil)
+}
+
+func errPasskeyName() *apierr.Error {
+	return refuse(apierr.InvalidInput, i18n.RefusedPasskeyName, nil).WithField("name")
+}
 
 // mapPasskeyError maps a credential-store refusal of a passkey change.
 func mapPasskeyError(err error) error {
 	switch {
 	case errors.Is(err, credstore.ErrPasskeyUnknown):
-		return errPasskeyNotFound.WithCause(err)
+		return errPasskeyNotFound().WithCause(err)
 	case errors.Is(err, credstore.ErrInvalid):
-		return errPasskeyName.WithCause(err)
+		return errPasskeyName().WithCause(err)
 	default:
 		return mapMFAError(err)
 	}

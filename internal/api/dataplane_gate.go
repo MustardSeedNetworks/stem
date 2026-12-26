@@ -40,7 +40,7 @@ func (s *Server) requireDataplane(action string) error {
 		return nil
 	}
 	logging.Warn(action+" rejected: dataplane unavailable", "reason", reason)
-	refusal := *errNoDataplane
+	refusal := *errNoDataplane()
 	refusal.Message = reason
 	return &refusal
 }

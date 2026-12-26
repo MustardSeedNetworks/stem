@@ -102,12 +102,11 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 		logging.Warn("Recovery failed - invalid or expired token", "client_ip", clientIP,
 			"event", "auth.recovery.invalid_token")
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		writeError(w, r, apierr.Wrap(
-			err,
-			apierr.Unauthenticated,
-			"The recovery token is wrong or has expired.",
-			"Run the command on the recovery page again to read the current token; if it has expired, create the trigger file again for a new one.",
-		).WithField("token"))
+		writeError(
+			w,
+			r,
+			refuse(apierr.Unauthenticated, i18n.RefusedRecoveryToken, nil).WithCause(err).WithField("token"),
+		)
 		return
 	case s.writePasswordStepError(w, r, username, err):
 		return

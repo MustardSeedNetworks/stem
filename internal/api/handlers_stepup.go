@@ -10,7 +10,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -20,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -43,26 +43,33 @@ type StepUpResponse struct {
 // errStepUpBrowserOnly refuses a caller that is not a signed-in browser: an
 // API client has no password to re-enter, and the local CLI credential needs
 // none.
-var errStepUpBrowserOnly = apierr.New(apierr.PermissionDenied,
-	"Only an administrator signed in to the Stem web UI can confirm this action with a password.",
-	"Sign in to the web UI and run the action there, or run the matching `stem` command on the daemon's host.")
+func errStepUpBrowserOnly() *apierr.Error {
+	return refuse(apierr.PermissionDenied, i18n.RefusedStepUpBrowserOnly, nil)
+}
 
 // errStepUpRequired asks for the password again. Its field names the header,
 // so the UI tells this refusal from any other 403 and prompts instead of
 // failing.
-var errStepUpRequired = apierr.New(apierr.PermissionDenied,
-	"This action needs your Stem password again.",
-	fmt.Sprintf("Enter your Stem password to confirm; the confirmation is good for one action within %d minutes.",
-		int(stepup.Lifetime.Minutes()))).
-	WithField(StepUpHeader)
+func errStepUpRequired() *apierr.Error {
+	return refuse(
+		apierr.PermissionDenied,
+		i18n.RefusedStepUpNeeded,
+		apierr.Values{"minutes": int(stepup.Lifetime.Minutes())},
+	).
+		WithField(StepUpHeader)
+}
 
 // errStepUpPassword is a wrong password at the prompt. It is a 403 on the
 // password field, not a 401: the session is still valid, so the UI must not
 // refresh or end it.
-var errStepUpPassword = apierr.New(apierr.PermissionDenied, "That password is not correct.",
-	fmt.Sprintf("Re-enter your Stem password. After %d wrong passwords in a row, sign-in and confirmation "+
-		"are refused for %d minutes.", auth.MaxFailedLogins, int(auth.LockoutDuration.Minutes()))).
-	WithField("password")
+func errStepUpPassword() *apierr.Error {
+	return refuse(
+		apierr.PermissionDenied,
+		i18n.RefusedStepUpPassword,
+		apierr.Values{"attempts": auth.MaxFailedLogins, "minutes": int(auth.LockoutDuration.Minutes())},
+	).
+		WithField("password")
+}
 
 // handleStepUp re-checks the administrator's password for the caller's
 // browser session and returns a step-up token. The password is never logged.
@@ -85,10 +92,10 @@ func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StepUpResponse{Token: token, ExpiresAt: expires})
 	case errors.Is(err, stepup.ErrBrowserOnly):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonScope, claims.Username)
-		writeError(w, r, errStepUpBrowserOnly.WithCause(err))
+		writeError(w, r, errStepUpBrowserOnly().WithCause(err))
 	case errors.Is(err, lockout.ErrInvalidCredentials):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, claims.Username)
-		writeError(w, r, errStepUpPassword.WithCause(err))
+		writeError(w, r, errStepUpPassword().WithCause(err))
 	case errors.Is(err, lockout.ErrLocked):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, claims.Username)
 		writeError(w, r, mapAuthError(err))
@@ -113,8 +120,8 @@ func (s *Server) requireStepUp(next http.HandlerFunc) http.HandlerFunc {
 func (s *Server) refuseStepUp(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, stepup.ErrBrowserOnly) {
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonScope, "")
-		writeError(w, r, errStepUpBrowserOnly.WithCause(err))
+		writeError(w, r, errStepUpBrowserOnly().WithCause(err))
 		return
 	}
-	writeError(w, r, errStepUpRequired.WithCause(err))
+	writeError(w, r, errStepUpRequired().WithCause(err))
 }

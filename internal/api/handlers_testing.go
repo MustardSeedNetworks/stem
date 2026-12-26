@@ -33,7 +33,7 @@ func (s *Server) handleTestStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.updateWaits() {
-		writeError(w, r, errUpdateWaits)
+		writeError(w, r, errUpdateWaits())
 		return
 	}
 	started, err := s.startRun(req, s.startedBy(r))

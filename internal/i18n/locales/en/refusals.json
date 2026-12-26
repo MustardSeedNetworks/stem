@@ -1,0 +1,302 @@
+{
+  "api_access_unusable": {
+    "message": "Stem cannot read its API tokens, so every token is refused.",
+    "hint": "Check the service log (`stem logs`) for event=auth.api_tokens.unusable; it names the file and the cause."
+  },
+  "expiry_past": {
+    "message": "The expiry is not in the future.",
+    "hint": "Choose a later date."
+  },
+  "expiry_too_late": {
+    "message": "A token that can start runs must expire within 365 days.",
+    "hint": "Choose an expiry of 365 days or less. Only a token that just reads can last forever."
+  },
+  "far_end_goes_on": {
+    "message": "An earlier two-way test did not end, and this computer may still be sending its frames.",
+    "hint": "Restart Stem in Settings > Daemon, then start the reflector again."
+  },
+  "interface_missing": {
+    "message": "Interface {{interface}} does not exist on this host.",
+    "hint": "Choose an interface from the current list (reload the page to refresh it), then try again."
+  },
+  "mfa_already_on": {
+    "message": "An authenticator is already set up.",
+    "hint": "Turn the current authenticator off in Settings first if you want to replace it."
+  },
+  "mfa_code_wrong": {
+    "message": "The authenticator code is not correct.",
+    "hint": "Enter the current 6-digit code from your authenticator app; check that the device's clock is right."
+  },
+  "mfa_no_account": {
+    "message": "No administrator account exists yet, so there is nothing to enroll.",
+    "hint": "Finish first-run setup, sign in, then set up the authenticator."
+  },
+  "mfa_not_started": {
+    "message": "No authenticator setup is in progress.",
+    "hint": "Start the authenticator setup again from Settings, then enter the code it shows."
+  },
+  "no_dataplane": {
+    "message": "This build of Stem cannot transmit test traffic.",
+    "hint": "Install the Linux native build (stem-linux-native) on a Linux host to run tests."
+  },
+  "no_newer_release": {
+    "message": "No newer release is available.",
+    "hint": "Check for updates first; Install and the release notes appear once a newer release is found."
+  },
+  "no_passkey": {
+    "message": "No passkey is registered for this account.",
+    "hint": "Sign in with your password, then register a passkey in Settings."
+  },
+  "no_rollback_point": {
+    "message": "There is no update to roll back.",
+    "hint": "Roll back is offered after an update this host installed."
+  },
+  "no_session": {
+    "message": "The request carried no session.",
+    "hint": "Sign in again, then retry."
+  },
+  "passkey_missing": {
+    "message": "That passkey is not registered on this account.",
+    "hint": "Reload the page: it may already have been removed."
+  },
+  "passkey_name": {
+    "message": "That passkey name cannot be used.",
+    "hint": "Use a name of up to 64 characters, without control characters."
+  },
+  "passkey_refused": {
+    "message": "The passkey could not be verified.",
+    "hint": "Try again with a passkey registered for this daemon, or sign in with your password."
+  },
+  "passkey_request_expired": {
+    "message": "The passkey request expired or was already used.",
+    "hint": "Start again: the browser has to begin a new passkey request."
+  },
+  "passkey_response": {
+    "message": "The browser's passkey response could not be verified.",
+    "hint": "Try registering the passkey again; if it keeps failing, use another authenticator or browser."
+  },
+  "passkeys_unavailable": {
+    "message": "Passkeys are not available on this daemon.",
+    "hint": "Open the UI through the host name the daemon's certificate names, over HTTPS, then retry."
+  },
+  "password_breached": {
+    "message": "This password has appeared in known data breaches. Choose a different password.",
+    "hint": "Choose a password that has not appeared in a breach, then submit again."
+  },
+  "password_browser_only": {
+    "message": "Only an administrator signed in to the Stem web UI can change the password here.",
+    "hint": "Sign in to the web UI and change it under Settings, or use password recovery on the daemon's host."
+  },
+  "password_changed_meanwhile": {
+    "message": "The password was changed by another request while this one was being checked.",
+    "hint": "Sign in with the password now in effect, then change it again if needed."
+  },
+  "password_long": {
+    "message": "Password must be at most {{limit}} bytes.",
+    "hint": "Choose a password that meets the rule, then submit again."
+  },
+  "password_short": {
+    "message": "Password must be at least {{limit}} characters.",
+    "hint": "Choose a password that meets the rule, then submit again."
+  },
+  "password_tokens_stuck": {
+    "message": "The password was not changed, because Stem cannot remove its API tokens: the files are damaged or not its own.",
+    "hint": "Stop Stem, delete the folder {{path}}, start Stem and try again."
+  },
+  "password_unchanged": {
+    "message": "The new password is the current password.",
+    "hint": "Choose a password you have not used for this account."
+  },
+  "password_weak": {
+    "message": "This password is too easy to guess. Use a longer passphrase of several unrelated words, and avoid the username and the product name.",
+    "hint": "Choose a password that meets the rule, then submit again."
+  },
+  "recovery_busy": {
+    "message": "Too many password resets are in progress.",
+    "hint": "Wait a few minutes, then start again."
+  },
+  "recovery_passkey_refused": {
+    "message": "The passkey could not be verified.",
+    "hint": "Use a passkey registered for this daemon. Without one, ask an administrator, or reset the password with the recovery file."
+  },
+  "recovery_proof_expired": {
+    "message": "The passkey proof is missing or has expired.",
+    "hint": "Start again and sign in with your passkey."
+  },
+  "recovery_token": {
+    "message": "The recovery token is wrong or has expired.",
+    "hint": "Run the command on the recovery page again to read the current token; if it has expired, create the trigger file again for a new one."
+  },
+  "release_notes_unreachable": {
+    "message": "The release notes could not be fetched.",
+    "hint": "Check that this host can reach the release source, then open Settings > Updates again."
+  },
+  "rollback_point_changed": {
+    "message": "Another update has run since this page was loaded.",
+    "hint": "Reload the page to see which version Stem can roll back to now."
+  },
+  "rollback_reflector": {
+    "message": "The reflector is running. Stop the reflector first.",
+    "hint": "Choose Stop Reflector on the Reflector page, or press Ctrl+C where `stem reflect` runs. Then roll back."
+  },
+  "rollback_run": {
+    "message": "A run is active.",
+    "hint": "Wait until it ends, or stop it. Then roll back."
+  },
+  "run_in_progress": {
+    "message": "A test or the reflector is already running.",
+    "hint": "Stop the current run on the Tests page, or wait for it to finish, then start again."
+  },
+  "session_ended": {
+    "message": "Your session has ended or is not valid.",
+    "hint": "Sign in again, then retry."
+  },
+  "session_renewed": {
+    "message": "Another tab has just renewed this session.",
+    "hint": "Try again."
+  },
+  "setup_code_expired": {
+    "message": "The setup code has expired; a new one has been written.",
+    "hint": "Copy the code from {{file}} on the daemon's host (`{{command}}` in a terminal), then try again."
+  },
+  "setup_code_expired_powershell": {
+    "message": "The setup code has expired; a new one has been written.",
+    "hint": "Copy the code from {{file}} on the daemon's host (`{{command}}` in PowerShell run as administrator), then try again."
+  },
+  "setup_code_expired_unnamed": {
+    "message": "The setup code has expired; a new one has been written.",
+    "hint": "Read the setup code on the daemon's host, then try again."
+  },
+  "setup_code_wrong": {
+    "message": "The setup code is not correct.",
+    "hint": "Copy the code from {{file}} on the daemon's host (`{{command}}` in a terminal), then try again."
+  },
+  "setup_code_wrong_powershell": {
+    "message": "The setup code is not correct.",
+    "hint": "Copy the code from {{file}} on the daemon's host (`{{command}}` in PowerShell run as administrator), then try again."
+  },
+  "setup_code_wrong_unnamed": {
+    "message": "The setup code is not correct.",
+    "hint": "Read the setup code on the daemon's host, then try again."
+  },
+  "setup_done": {
+    "message": "Setup has already been completed.",
+    "hint": "Sign in with the administrator account. If the password is lost, choose Forgot password? on the sign-in page."
+  },
+  "setup_updates": {
+    "message": "Choose whether Stem checks for updates.",
+    "hint": "Send \"on\" or \"off\" as updates, then submit again."
+  },
+  "setup_username": {
+    "message": "The username is not valid.",
+    "hint": "Use 1 to 64 characters without spaces, then submit again."
+  },
+  "sign_in_busy": {
+    "message": "Too many sign-in attempts are being checked at once.",
+    "hint": "Wait a second, then sign in again."
+  },
+  "sign_in_code_wrong": {
+    "message": "The authenticator code is not correct.",
+    "hint": "Sign in with your password again, then enter a new code."
+  },
+  "sign_in_expired": {
+    "message": "This sign-in is no longer valid or took too long.",
+    "hint": "Sign in with your password again, then enter the code."
+  },
+  "sign_in_refused": {
+    "message": "The username or password was not accepted.",
+    "hint": "Check the username and password. After {{attempts}} failed attempts sign-in pauses for {{minutes}} minutes; if the password is lost, choose Forgot password? on the sign-in page."
+  },
+  "step_up_browser_only": {
+    "message": "Only an administrator signed in to the Stem web UI can confirm this action with a password.",
+    "hint": "Sign in to the web UI and run the action there, or run the matching `stem` command on the daemon's host."
+  },
+  "step_up_needed": {
+    "message": "This action needs your Stem password again.",
+    "hint": "Enter your Stem password to confirm; the confirmation is good for one action within {{minutes}} minutes."
+  },
+  "step_up_password": {
+    "message": "That password is not correct.",
+    "hint": "Re-enter your Stem password. After {{attempts}} wrong passwords in a row, sign-in and confirmation are refused for {{minutes}} minutes."
+  },
+  "token_expired": {
+    "message": "The API token has expired.",
+    "hint": "Create a new one under Settings > Account."
+  },
+  "token_missing": {
+    "message": "There is no API token with that ID.",
+    "hint": "It may already be revoked. Refresh the list to see the tokens in force."
+  },
+  "token_name": {
+    "message": "The token needs a name of 1 to 64 printable characters.",
+    "hint": "Name it after what will use it, such as `ci`, then create it again."
+  },
+  "token_name_taken": {
+    "message": "Another API token already has this name.",
+    "hint": "Choose another name, or revoke that token first."
+  },
+  "token_not_here": {
+    "message": "API tokens cannot be used here.",
+    "hint": "Sign in to the Stem web UI to do this."
+  },
+  "token_read_only": {
+    "message": "This API token may only read.",
+    "hint": "Use a token that may run tests (the run scope) to start or stop runs."
+  },
+  "token_refused": {
+    "message": "The API token is not valid.",
+    "hint": "Check that it was copied in full. If it was revoked, create a new one under Settings > Account."
+  },
+  "token_scope": {
+    "message": "The scope must be read or run.",
+    "hint": "Choose read to fetch results, or run to start and stop runs too."
+  },
+  "tokens_full": {
+    "message": "There are already {{limit}} API tokens, the most Stem keeps.",
+    "hint": "Revoke one that is no longer used, then create this one again."
+  },
+  "too_many_requests": {
+    "message": "Too many requests from this address in the last minute.",
+    "hint": "Wait a moment, then retry."
+  },
+  "update_files_unreadable": {
+    "message": "The update settings or status could not be read.",
+    "hint": "The service log names the file. Choose an update mode in Settings > Updates or run `stem update --mode check` (or off) to rewrite update.json; deleting it restores the default, check and notify."
+  },
+  "update_installing": {
+    "message": "An update is being installed, so no run can start.",
+    "hint": "Wait for the update to finish and the service to restart, then start the run again."
+  },
+  "update_request_kept": {
+    "message": "The updater could not be started, and the request could not be withdrawn.",
+    "hint": "The updater's daily run may still take it. The service log says why it could not be withdrawn."
+  },
+  "update_settings_refused": {
+    "message": "The update settings need to be chosen again.",
+    "hint": "The saved settings are not valid, so nothing calls out. Choose a mode in Settings > Updates, or run `stem update --mode off|check|automatic`; either replaces the file."
+  },
+  "update_waiting": {
+    "message": "An update or roll back is already waiting.",
+    "hint": "Settings > Updates shows how it went once it has run. Then ask again."
+  },
+  "update_waits_for_runs": {
+    "message": "An update is waiting to be installed, so nothing new can start.",
+    "hint": "It is installed once no test and no reflector is running. Try again when Stem has restarted, or in 10 minutes. Settings > Updates shows the update."
+  },
+  "updater_failed": {
+    "message": "The part of Stem that installs updates did not start ({{name}}). Nothing was changed.",
+    "hint": "To see why, run `{{log}}` on the Stem host as administrator. Then start it again with `{{fix}}`."
+  },
+  "updater_missing": {
+    "message": "The part of Stem that installs updates is missing ({{name}}). Nothing was changed.",
+    "hint": "Install the newest Stem package again on the Stem host."
+  },
+  "updater_off": {
+    "message": "The part of Stem that installs updates is switched off ({{name}}). Nothing was changed.",
+    "hint": "To switch it on, run `{{fix}}` on the Stem host as administrator."
+  },
+  "updates_off": {
+    "message": "Updates are off.",
+    "hint": "Choose Check and notify, or Install automatically, in Settings > Updates."
+  }
+}
