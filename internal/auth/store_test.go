@@ -406,7 +406,8 @@ func newSessions(t *testing.T, mgr *auth.Manager) *session.Manager {
 	}
 	sessions, err := session.New(session.Config{
 		Key: key, Issuer: "stem", CookiePrefix: "stem", Lifetime: 12 * time.Hour,
-		Epoch: mgr.Epoch, CSRF: csrfMgr,
+		Epoch: func(_ context.Context, name string) (uint64, error) { return mgr.Epoch(name), nil },
+		CSRF:  csrfMgr,
 	})
 	if err != nil {
 		t.Fatal(err)
