@@ -408,7 +408,7 @@ jobs:
       - name: Check if C files exist
         id: check-c
         run: |
-          if [ -d "src" ] && find src include tests/c -name '*.c' -o -name '*.h' 2>/dev/null | grep -q .; then
+          if [ -d "src" ] && [ -n "$(find src include tests/c \( -name '*.c' -o -name '*.h' \) -print -quit 2>/dev/null)" ]; then
             echo "has_c=true" >> "$GITHUB_OUTPUT"
             echo "Found C source files"
           else
@@ -1098,7 +1098,7 @@ jobs:
           set -euo pipefail
           out=$(./bin/stem-${{ matrix.os }}-${{ matrix.arch }} version)
           echo "$out"
-          if printf '%s' "$out" | grep -qi 'unknown'; then
+          if grep -qi 'unknown' <<<"$out"; then
             echo "::error::version output contains 'unknown' — build metadata was not injected"
             exit 1
           fi
@@ -1123,7 +1123,7 @@ jobs:
             exit 1
           fi
           echo "Expected UIBuildHash: $EXPECTED"
-          if strings ./bin/stem-${{ matrix.os }}-${{ matrix.arch }} | grep -qF "$EXPECTED"; then
+          if strings ./bin/stem-${{ matrix.os }}-${{ matrix.arch }} | grep -F "$EXPECTED" >/dev/null; then
             echo "  ✓ UIBuildHash embedded correctly"
           else
             echo "::error::Binary does not contain UIBuildHash $EXPECTED"
