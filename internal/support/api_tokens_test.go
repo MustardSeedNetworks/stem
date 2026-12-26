@@ -147,8 +147,11 @@ func TestAnUpdateRollbackLeavesAPITokensAlone(t *testing.T) {
 	}
 	tokens := openTokens(t, dir)
 	revoked, record := newToken(t, tokens)
+	product := updatepolicy.Product()
+	// An update on macOS writes out the installed files. A Stem on this Mac is not the test's.
+	product.DarwinBinary, product.LaunchdLabel = filepath.Join(t.TempDir(), "stem"), "stem.test"
 	updater := &update.Updater{
-		Product:       updatepolicy.Product(),
+		Product:       product,
 		Verifier:      oneRelease{},
 		Source:        oneRelease{},
 		Method:        noPackage{},
