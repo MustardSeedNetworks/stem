@@ -50,7 +50,6 @@ func everyFailure() []i18n.Failure {
 		i18n.AnswersOnPort(4000, 3842),
 		i18n.AnswersOnlyVendor("00:c0:17", "eth1"),
 		i18n.AddressTakenBy("192.0.2.20", "00:c0:17:01:02:03"),
-		i18n.RecordedBy("0.55.0"),
 		i18n.CannotReadSettings("/var/lib/stem/reflector.json", "permission denied"),
 		i18n.DamagedSettings("/var/lib/stem/reflector.json"),
 		i18n.LaterSettings("/var/lib/stem/reflector.json"),

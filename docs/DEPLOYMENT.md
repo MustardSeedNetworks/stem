@@ -391,9 +391,7 @@ measurements.
 
 A report says what the run recorded and nothing more: the verdict and its
 reason, the settings and limits, the measurements, and what each test does not
-show, from [TEST_METHODS.md](TEST_METHODS.md). A run that an earlier version of Stem
-judged is refused: Results shows it as "Not judged", with its measurements. Run the
-test again.
+show, from [TEST_METHODS.md](TEST_METHODS.md).
 
 Stem signs the file with a key it makes at the first use and keeps in
 `report/` under the data directory. The signature shows that the file has not

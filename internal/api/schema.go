@@ -55,7 +55,7 @@ func (Stats) JSONSchemaExtend(schema *jsonschema.Schema) {
 // JSONSchemaExtend narrows the reflected schema for RunPlanStep.
 func (RunPlanStep) JSONSchemaExtend(schema *jsonschema.Schema) {
 	oneOfConstants(schema, "status",
-		stepPending, stepRunning, stepPassed, stepFailed, stepInconclusive, stepNotJudged, stepSkipped, statusCancelled,
+		stepPending, stepRunning, stepPassed, stepFailed, stepInconclusive, stepSkipped, statusCancelled,
 	)
 }
 

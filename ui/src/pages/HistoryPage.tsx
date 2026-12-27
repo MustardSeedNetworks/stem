@@ -283,13 +283,7 @@ export function HistoryPage(): JSX.Element {
             </Button>
           )}
           {selected.error ? (
-            <Alert
-              tone={selected.verdict === 'notJudged' ? 'warning' : 'error'}
-              title={
-                selected.verdict === 'notJudged' ? tCommon('status.notJudged') : t('history.error')
-              }
-              className="mb-3"
-            >
+            <Alert tone="error" title={t('history.error')} className="mb-3">
               {failureText(selected.failure, { message: selected.error }, selected.why).message}
             </Alert>
           ) : null}

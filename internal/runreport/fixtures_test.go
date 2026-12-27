@@ -163,7 +163,7 @@ func (m measured) step(t *testing.T) api.RunPlanStep {
 		result.Why, reason = why, why.String()
 	}
 	switch verdict {
-	case modtypes.VerdictPass, modtypes.VerdictNotJudged:
+	case modtypes.VerdictPass:
 	case modtypes.VerdictInconclusive:
 		result.Message, status = reason, "inconclusive"
 	case modtypes.VerdictError:
@@ -197,12 +197,11 @@ func record(t *testing.T, tests ...measured) runstore.Record {
 		t.Fatal(err)
 	}
 	stored := runstore.Record{
-		LimitMarks: true,
-		ID:         "run-1",
-		TestType:   tests[0].testType,
-		Module:     response.Steps[0].Module,
-		Status:     response.Status,
-		Verdict:    string(response.Verdict),
+		ID:       "run-1",
+		TestType: tests[0].testType,
+		Module:   response.Steps[0].Module,
+		Status:   response.Status,
+		Verdict:  string(response.Verdict),
 		StartedAt: time.Date(
 			2026,
 			12,
