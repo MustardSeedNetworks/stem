@@ -82,6 +82,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -183,6 +184,7 @@ type Server struct {
 	reflectorRun      ReflectorConfig     // What the running reflector started with
 	licenseManager    *license.Manager
 	licenseError      error // why licenseManager is nil
+	licenseSaved      bool  // whether a license or trial is saved, while licenseManager is nil
 	authManager       *auth.Manager
 	currentModule     string
 	authLimiter       *ratelimit.RateLimiter              // Rate limiter for auth endpoints (5/min)
@@ -391,6 +393,7 @@ func newLockedServer(listen ListenAddr, dataDir string) (*Server, error) {
 		return nil, err
 	}
 	s.licenseError = licErr
+	s.licenseSaved = licErr != nil && license.Saved(filepath.Dir(license.DefaultLicensePath()), s.stateTrust)
 	return s, nil
 }
 

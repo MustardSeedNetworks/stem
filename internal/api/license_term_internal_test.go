@@ -109,6 +109,45 @@ func TestARefusedTestFitsTheInstall(t *testing.T) {
 		if got := LicenseStatusOf(tried); got.Activated || !slices.Equal(got.Features, license.FreeFeatures()) {
 			t.Errorf("an ended trial: activated %v with %v", got.Activated, got.Features)
 		}
+		if got := LicenseStatusOf(tried); got.Reason != license.ReasonTrialEnded || !got.Saved ||
+			!got.ExpiresAt.Equal(time.Now().Add(-day)) {
+			t.Errorf("an ended trial: reason %q, saved %v, ended %s", got.Reason, got.Saved, got.ExpiresAt)
+		}
+	})
+}
+
+// TestATrialThatHasNotBegun: on a host whose clock went back, the trial is not
+// said to have ended, and none is started in its place.
+func TestATrialThatHasNotBegun(t *testing.T) {
+	dir := t.TempDir()
+	load := func(t *testing.T) *license.Manager {
+		t.Helper()
+		mgr, err := license.LoadFromDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mgr
+	}
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(day)
+		startTrial(t, load(t))
+	})
+	synctest.Test(t, func(t *testing.T) { // which begins a day before
+		mgr := load(t)
+		got := LicenseStatusOf(mgr)
+		if got.Reason != license.ReasonTrialStart || got.Hint != trialStartHint || !got.ExpiresAt.IsZero() ||
+			got.Activated || got.TrialAvailable || !got.Saved || !slices.Equal(got.Features, license.FreeFeatures()) {
+			t.Errorf("status %+v", got)
+		}
+		if res := mgr.StartTrial(); res.Success {
+			t.Errorf("a trial was started: %+v", res)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(2 * day)
+		if got := LicenseStatusOf(load(t)); !got.Activated || got.DaysRemaining != license.TrialDays-1 {
+			t.Errorf("with the clock right again: %+v", got)
+		}
 	})
 }
 
@@ -172,6 +211,9 @@ func TestAStoredKeyThatIsNotInForce(t *testing.T) {
 		t.Errorf("activated %v, term %q, key shown %v, trial offered %v",
 			got.Activated, got.Term, got.LicenseKey != "", got.TrialAvailable)
 	}
+	if got.Reason != fndlicense.ReasonBadSignature || !got.Saved {
+		t.Errorf("reason %q, saved %v", got.Reason, got.Saved)
+	}
 	if got.Message == "" || got.Hint == "" {
 		t.Errorf("message %q, hint %q: want a reason and a next step", got.Message, got.Hint)
 	}
@@ -182,15 +224,16 @@ func TestAHostWithoutAUsableLicense(t *testing.T) {
 	for name, tc := range map[string]struct {
 		file          func(path string) error
 		message, hint string
+		reason        fndlicense.Reason
 	}{
-		"no file": {func(string) error { return nil }, "No license. Start a trial", ""},
+		"no file": {func(string) error { return nil }, "No license. Start a trial", "", ""},
 		"activated on another computer": {
 			func(path string) error { return os.WriteFile(path, make([]byte, 64), 0o600) },
-			"cannot be opened on this device", "Enter your current license key.",
+			"cannot be opened on this device", "Enter your current license key.", fndlicense.ReasonWrongDevice,
 		},
 		"unreadable": {
 			func(path string) error { return os.Mkdir(path, 0o700) },
-			"The saved license file cannot be read.", activateHint,
+			"The saved license file cannot be read.", activateHint, license.ReasonUnreadable,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -209,8 +252,15 @@ func TestAHostWithoutAUsableLicense(t *testing.T) {
 			if got.Activated || !slices.Equal(got.Features, license.FreeFeatures()) {
 				t.Errorf("activated %v with %v, want Free", got.Activated, got.Features)
 			}
-			if got.TrialAvailable != (name == "no file") {
-				t.Errorf("trial offered: %v", got.TrialAvailable)
+			if saved := name != "no file"; got.Reason != tc.reason || got.Saved != saved ||
+				got.TrialAvailable == saved {
+				t.Errorf(
+					"reason %q, saved %v, trial offered %v; want %q",
+					got.Reason,
+					got.Saved,
+					got.TrialAvailable,
+					tc.reason,
+				)
 			}
 		})
 	}

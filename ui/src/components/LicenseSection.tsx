@@ -29,7 +29,7 @@ import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
 import { logWarn } from '../utils/logger';
 import { ActionErrorNotice } from './ActionErrorNotice';
-import { LicenseTerm } from './LicenseNotice';
+import { LicenseProblem, LicenseTerm } from './LicenseNotice';
 
 /**
  * The wire type, generated from the Go DTO rather than re-typed here: the
@@ -112,9 +112,9 @@ interface LicenseStatusProps {
 /** The state the badge names. */
 function stateLabel({
   activated,
-  isTrialMode,
   term,
-  hint,
+  isTrialMode,
+  reason,
 }: LicenseInfo):
   | 'trialActive'
   | 'licensed'
@@ -128,10 +128,10 @@ function stateLabel({
   if (term === 'expired') {
     return 'expired';
   }
-  if (isTrialMode) {
+  if (reason === 'trial_ended') {
     return 'trialEnded';
   }
-  return hint ? 'notInForce' : 'notActivated';
+  return reason ? 'notInForce' : 'notActivated';
 }
 
 function LicenseStatusBadge({ licenseInfo }: LicenseStatusProps): ReactElement {
@@ -189,39 +189,6 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
         </div>
       ) : null}
     </dl>
-  );
-}
-
-/** A hint with its commands in the code font: the text font draws `--` as one dash. */
-function HintText({ text }: { text: string }): ReactElement {
-  const parts = text.split('`').map((part, index) => ({ part, command: index % 2 === 1 }));
-  return (
-    <p>
-      {parts.map(({ part, command }) =>
-        command ? (
-          <code key={part} className="break-words rounded bg-surface-sunken px-1 font-mono text-xs">
-            {part}
-          </code>
-        ) : (
-          part
-        ),
-      )}
-    </p>
-  );
-}
-
-/** Why the saved license or trial is not in force; LicenseTerm says when one expired. */
-function LicenseProblem({ licenseInfo }: LicenseStatusProps): ReactElement | null {
-  const { t } = useTranslation(['common', 'settings', 'errors']);
-  if (licenseInfo.activated || licenseInfo.term === 'expired' || !licenseInfo.hint) {
-    return null;
-  }
-  const reason = licenseReason(licenseInfo.reason);
-  return (
-    <div className="stack-xs text-sm" data-testid="license-problem">
-      <p>{reason ? t(`errors:license.reason.${reason}.message`) : licenseInfo.message}</p>
-      <HintText text={reason ? t(`errors:license.reason.${reason}.hint`) : licenseInfo.hint} />
-    </div>
   );
 }
 
@@ -424,7 +391,7 @@ export function LicenseSection(): ReactElement {
           <div className="stack">
             <LicenseStatusBadge licenseInfo={licenseInfo} />
             <LicenseTerm status={licenseInfo} />
-            <LicenseProblem licenseInfo={licenseInfo} />
+            <LicenseProblem status={licenseInfo} />
             <LicenseDetails licenseInfo={licenseInfo} />
             <LicenseFeatures licenseInfo={licenseInfo} />
           </div>

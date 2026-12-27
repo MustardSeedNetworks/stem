@@ -30,6 +30,7 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 		Features:       license.FreeFeatures(),
 		DeviceHash:     fp.Hash(),
 		Platform:       fp.Platform,
+		Saved:          mgr.LoadStatus() != fndlicense.StatusMissing,
 	}
 	if state == nil {
 		status.Message = "No license. Enter a license key."
@@ -72,6 +73,7 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 		status.Message, status.Hint, status.Reason = reject.Message, cmp.Or(reject.Hint(), activateHint), reject.Reason
 	default:
 		status.Message, status.Hint = "The saved license is not in force.", activateHint
+		status.Reason = license.ReasonNotInForce
 	}
 	return status
 }
@@ -80,7 +82,10 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 // be built, such as one without a machine ID.
 func licensingUnavailable(cause error) LicenseStatus {
 	refusal := errLicensingUnavailable
-	status := LicenseStatus{Message: refusal.Message, Hint: refusal.Hint, Features: license.FreeFeatures()}
+	status := LicenseStatus{
+		Message: refusal.Message, Hint: refusal.Hint, Reason: license.ReasonUnavailable,
+		Features: license.FreeFeatures(),
+	}
 	if reject, ok := errors.AsType[*fndlicense.RejectError](cause); ok {
 		status.Message, status.Hint, status.Reason = reject.Message, reject.Hint(), reject.Reason
 	}
@@ -94,9 +99,15 @@ func trialStatus(mgr *license.Manager, state *fndlicense.ActivationState, status
 	status.Tier = int(license.TierProfessional)
 	status.TierName = "Trial"
 	status.DaysRemaining = mgr.TrialDaysRemaining()
+	if mgr.LoadStatus() != fndlicense.StatusLoaded {
+		status.Message, status.Hint, status.Reason = "The trial has no valid start on this host, so it is not in force.",
+			trialStartHint, license.ReasonTrialStart
+		return status
+	}
+	status.ExpiresAt = state.TrialStartedAt.Add(license.TrialDays * 24 * time.Hour)
 	switch {
 	case !status.Activated:
-		status.Message, status.Hint = "The trial has ended.", activateHint
+		status.Message, status.Hint, status.Reason = "The trial has ended.", activateHint, license.ReasonTrialEnded
 		return status
 	case status.DaysRemaining == 1:
 		status.Message = "Trial mode: less than a day remaining"
@@ -118,7 +129,7 @@ func unusableFile(loadErr error) (string, string, fndlicense.Reason) {
 	if reject, ok := errors.AsType[*fndlicense.RejectError](loadErr); ok {
 		return reject.Message, cmp.Or(reject.Hint(), activateHint), reject.Reason
 	}
-	return "The saved license file cannot be read.", activateHint, ""
+	return "The saved license file cannot be read.", activateHint, license.ReasonUnreadable
 }
 
 // shownKeyEnd is how much of the licence key stays readable: enough to tell
@@ -152,6 +163,7 @@ func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		status := licensingUnavailable(s.licenseError)
+		status.Saved = s.licenseSaved
 		if s.licenseManager != nil {
 			status = LicenseStatusOf(s.licenseManager)
 		}
@@ -170,6 +182,10 @@ func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 // activateHint is the way to a paid entitlement, for any refusal whose own
 // reason has no better advice.
 const activateHint = "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
+
+// trialStartHint is the way back to a trial that the clock keeps from its start.
+const trialStartHint = "Set the date and time of this host, then restart the service. If that does not help: " +
+	activateHint
 
 // renewHint is the same for a host whose license ends soon or has expired.
 const renewHint = "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License, " +

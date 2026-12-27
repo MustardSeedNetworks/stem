@@ -19,6 +19,11 @@ const REASONS: Record<LicenseReason, true> = {
   machine_id_unreadable: true,
   no_machine_guid: true,
   no_platform_uuid: true,
+  trial_ended: true,
+  trial_start: true,
+  unreadable: true,
+  not_in_force: true,
+  unavailable: true,
 };
 
 /** `value` as a reason this page has sentences for (errors.json, license.reason). */

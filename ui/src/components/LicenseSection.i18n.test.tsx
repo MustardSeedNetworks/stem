@@ -129,15 +129,44 @@ describe('LicenseSection — real locale copy', () => {
       daysRemaining: 0,
       deviceHash: 'abcdef0123456789',
       features: ['reflector'],
-      message: 'The license file cannot be read.',
-      hint: 'Enter your current license key.',
+      saved: true,
+      reason: 'wrong_device',
+      message: 'unused',
+      hint: 'unused',
     });
+    await i18n.changeLanguage('es');
     renderSection();
 
-    expect(await screen.findByText('Not in force')).toBeInTheDocument();
+    expect(await screen.findByText('No está en vigor')).toBeInTheDocument();
     const problem = screen.getByTestId('license-problem');
-    expect(problem).toHaveTextContent('The license file cannot be read.');
-    expect(problem).toHaveTextContent('Enter your current license key.');
+    expect(problem).toHaveTextContent('no se puede abrir en este dispositivo.');
+    expect(problem).toHaveTextContent(
+      'Escriba su clave de licencia actual en Configuración > Licencia.',
+    );
+    expect(problem).not.toHaveTextContent('unused');
+  });
+
+  it.each([
+    ['trial_ended', 'Prueba terminada', 'Su prueba ha terminado'],
+    ['trial_start', 'No está en vigor', 'no tiene una fecha de inicio válida'],
+  ])('says what is wrong with a trial: %s', async (reason, badge, text) => {
+    stubLicense({
+      activated: false,
+      isTrialMode: true,
+      tier: 2,
+      trialAvailable: false,
+      daysRemaining: 0,
+      deviceHash: '',
+      features: ['reflector'],
+      saved: true,
+      reason,
+    });
+    await i18n.changeLanguage('es');
+    renderSection();
+
+    expect(await screen.findByText(badge)).toBeInTheDocument();
+    expect(screen.getByTestId('license-problem')).toHaveTextContent(text);
+    expect(screen.queryByRole('button', { name: /Prueba/ })).toBeNull();
   });
 
   it('sets the commands of a hint in the code font', async () => {

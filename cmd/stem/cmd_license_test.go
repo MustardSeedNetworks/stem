@@ -152,6 +152,21 @@ func TestDisplayLicenseStatusOnTheTrialsLastDay(t *testing.T) {
 	}
 }
 
+// TestDisplayLicenseStatusOfATrialThatHasNotBegun: the clock is wrong, and the
+// trial has not ended.
+func TestDisplayLicenseStatusOfATrialThatHasNotBegun(t *testing.T) {
+	out := captureStdout(t, func() {
+		displayLicenseStatus(api.LicenseStatus{
+			IsTrialMode: true, Saved: true, Reason: license.ReasonTrialStart,
+			Message: "no valid start", Hint: "Set the date",
+		})
+	})
+	if !strings.Contains(out, "Not In Force") || !strings.Contains(out, "no valid start\nSet the date") ||
+		strings.Contains(out, "Trial Expired") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
 // TestDisplayLicenseStatusOfAnUnusableFile gives the daemon's reason.
 func TestDisplayLicenseStatusOfAnUnusableFile(t *testing.T) {
 	out := captureStdout(t, func() {

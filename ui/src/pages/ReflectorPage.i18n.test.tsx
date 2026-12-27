@@ -68,7 +68,9 @@ const eth0 = {
 
 function renderPage(stats: Partial<Stats> = {}, reflectorSupported = true): void {
   capabilities.current = {
-    reflector: reflectorSupported ? { supported: true } : { supported: false, reason: 'sin CGO' },
+    reflector: reflectorSupported
+      ? { supported: true }
+      : { supported: false, reason: 'CGO + Linux required' },
     testMaster: { supported: true },
   };
   roleContext.current = {
@@ -216,6 +218,7 @@ describe('ReflectorPage — real locale copy', () => {
       screen.getByText('Los contadores del Reflector no están disponibles en esta plataforma'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Reflector counters are not available on this platform')).toBeNull();
+    expect(screen.queryByText(/CGO|required/)).toBeNull();
   });
 
   it('keeps the start control one translatable phrase, not a verb plus English noun', async () => {

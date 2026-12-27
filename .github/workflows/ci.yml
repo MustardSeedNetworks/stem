@@ -292,7 +292,6 @@ jobs:
         ./scripts/check-request-fields.sh
         # A start limit in [Service] is silently ignored by systemd (#1249).
         ./scripts/check-service-restart-policy.sh
-        ./scripts/check-macos-update-job.sh
         # getByText cannot see an aria-label, so English there is invisible to the i18n suites (#1252).
         ./scripts/test-check-aria-label-i18n.sh
         ./scripts/check-aria-label-i18n.sh
@@ -957,6 +956,12 @@ jobs:
       - name: The macOS package keeps the service as the operator had it
         if: ${{ !cancelled() }}
         run: ./scripts/test-macos-package-service.sh
+
+      # Here, where every PR runs it: a change to the package's scripts alone does not
+      # start the backend job.
+      - name: The macOS package never ends the job that installs an update
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-macos-update-job.sh
 
       - name: The Linux packages keep the service as the operator had it
         if: ${{ !cancelled() }}

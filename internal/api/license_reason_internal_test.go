@@ -21,11 +21,12 @@ import (
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
 
-// TestEveryLicenseReasonHasItsSentences fails when roots gives a reason that the
+// TestEveryLicenseReasonHasItsSentences fails when the API gives a reason that the
 // page cannot say.
 func TestEveryLicenseReasonHasItsSentences(t *testing.T) {
 	t.Parallel()
@@ -42,13 +43,13 @@ func TestEveryLicenseReasonHasItsSentences(t *testing.T) {
 		if err = json.Unmarshal(raw, &sentences); err != nil {
 			t.Fatal(err)
 		}
-		for _, reason := range fndlicense.Reasons() {
+		for _, reason := range license.Reasons() {
 			if said := sentences.License.Reason[reason]; said.Message == "" || said.Hint == "" {
 				t.Errorf("%s: no sentences for %q: %+v", language, reason, said)
 			}
 		}
-		if got, want := len(sentences.License.Reason), len(fndlicense.Reasons()); got != want {
-			t.Errorf("%s: sentences for %d reasons, roots has %d", language, got, want)
+		if got, want := len(sentences.License.Reason), len(license.Reasons()); got != want {
+			t.Errorf("%s: sentences for %d reasons, the API has %d", language, got, want)
 		}
 	}
 }
@@ -75,7 +76,7 @@ func TestARemovedLicenseBringsNoTrial(t *testing.T) {
 			}
 			s := &Server{licenseManager: issuer.Manager(t, dir)}
 
-			if status := LicenseStatusOf(s.licenseManager); status.TrialAvailable || status.Activated {
+			if status := LicenseStatusOf(s.licenseManager); status.TrialAvailable || status.Activated || status.Saved {
 				t.Errorf("status after the removal: %+v", status)
 			}
 			w := httptest.NewRecorder()
@@ -106,12 +107,12 @@ func TestAHostWithoutLicensingSaysHowToFixIt(t *testing.T) {
 			fmt.Errorf("start: %w", typed), typed.Reason, typed.Message, typed.Hint(),
 		},
 		"another cause": {
-			errors.New("disk"), "", errLicensingUnavailable.Message, errLicensingUnavailable.Hint,
+			errors.New("disk"), license.ReasonUnavailable, errLicensingUnavailable.Message, errLicensingUnavailable.Hint,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			s := &Server{licenseError: tc.cause}
+			s := &Server{licenseError: tc.cause, licenseSaved: true}
 			w := httptest.NewRecorder()
 			s.handleLicense(w, httptest.NewRequest(http.MethodGet, "/api/v1/license", http.NoBody))
 			var status LicenseStatus
@@ -119,7 +120,7 @@ func TestAHostWithoutLicensingSaysHowToFixIt(t *testing.T) {
 				t.Fatal(err)
 			}
 			if status.Reason != tc.reason || status.Message != tc.wantText || status.Hint != tc.wantHint ||
-				status.Activated || !slices.Equal(status.Features, license.FreeFeatures()) {
+				status.Activated || !status.Saved || !slices.Equal(status.Features, license.FreeFeatures()) {
 				t.Errorf("status %+v", status)
 			}
 
@@ -130,6 +131,59 @@ func TestAHostWithoutLicensingSaysHowToFixIt(t *testing.T) {
 				t.Errorf("a key: %d %s", w.Code, w.Body)
 			}
 		})
+	}
+}
+
+// TestALostLicenseWithoutLicensingIsKnown: a host on which licensing cannot start
+// says on every page only that a license it has does not work.
+func TestALostLicenseWithoutLicensingIsKnown(t *testing.T) {
+	t.Parallel()
+	issuer := licensetest.NewIssuer(t)
+	for name, tc := range map[string]struct {
+		file func(t *testing.T, dir string)
+		want bool
+	}{
+		"nothing":   {func(*testing.T, string) {}, false},
+		"a trial":   {func(t *testing.T, dir string) { startTrial(t, issuer.Manager(t, dir)) }, true},
+		"a removed": {func(t *testing.T, dir string) { removeTrial(t, issuer.Manager(t, dir)) }, false},
+		"damaged": {func(t *testing.T, dir string) {
+			if err := os.WriteFile(filepath.Join(dir, license.FileName), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		"not a file": {func(t *testing.T, dir string) {
+			if err := os.Mkdir(filepath.Join(dir, license.FileName), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			tc.file(t, dir)
+			trust, err := auth.Trust(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := license.Saved(dir, trust); got != tc.want {
+				t.Errorf("saved: %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func startTrial(t *testing.T, mgr *license.Manager) {
+	t.Helper()
+	if res := mgr.StartTrial(); !res.Success {
+		t.Fatal(res.Message)
+	}
+}
+
+func removeTrial(t *testing.T, mgr *license.Manager) {
+	t.Helper()
+	startTrial(t, mgr)
+	if err := mgr.Deactivate(); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -198,7 +252,7 @@ func TestALicenseOfANewerVersion(t *testing.T) {
 func TestNoReasonTellsAnAPITokenWhereTheLicenseIs(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	for _, reason := range fndlicense.Reasons() {
+	for _, reason := range license.Reasons() {
 		message, hint, said := unusableFile(&fndlicense.RejectError{
 			Reason: reason, Message: "The license file " + filepath.Join(dir, license.FileName) + " is refused.",
 		})

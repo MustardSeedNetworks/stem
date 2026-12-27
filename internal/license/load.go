@@ -3,7 +3,11 @@
 package license
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 
 	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
@@ -44,6 +48,25 @@ func loadFrom(configDir string, trust securedir.Options) (*Manager, error) {
 		return nil, fmt.Errorf("resolve the license directory %q: %w", configDir, err)
 	}
 	return fnd.NewManagerWithDir(fnd.NewProductionVerifier(Policy()), Policy(), abs, trust)
+}
+
+// Saved reports whether a license or a trial is saved in configDir, for a host
+// on which no manager could be built to ask. What a removal leaves there is a
+// plain record, and holds neither.
+func Saved(configDir string, trust securedir.Options) bool {
+	dir, err := securedir.Canonical(configDir, trust)
+	if err != nil {
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	file, err := securedir.OpenFile(filepath.Join(dir, FileName), os.O_RDONLY, trust)
+	if err != nil {
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	defer func() { _ = file.Close() }()
+	var record struct {
+		Removed bool `json:"removed"`
+	}
+	return json.NewDecoder(file).Decode(&record) != nil || !record.Removed
 }
 
 // DefaultLicensePath returns the file Stem reads activation state from, so a

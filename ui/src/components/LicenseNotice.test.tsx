@@ -28,6 +28,30 @@ const pro: LicenseStatus = {
   expiresAt: '2027-01-15T02:00:00Z',
   features: ['reflector', 'rfc2544'],
   deviceHash: 'abc123',
+  saved: true,
+};
+
+/** A license or trial that is saved and grants nothing, as the daemon answers it. */
+const off = {
+  ...pro,
+  activated: false,
+  term: undefined,
+  expiresAt: undefined,
+  daysRemaining: 0,
+  features: ['reflector'],
+};
+const expired: LicenseStatus = {
+  ...off,
+  term: 'expired',
+  reason: 'expired',
+  expiresAt: pro.expiresAt,
+};
+const trialEnded: LicenseStatus = {
+  ...off,
+  isTrialMode: true,
+  tierName: 'Trial',
+  reason: 'trial_ended',
+  expiresAt: '2026-12-01T10:00:00Z',
 };
 
 async function renderWith(status: LicenseStatus): Promise<void> {
@@ -49,6 +73,7 @@ describe('LicenseNotice', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   it.each([
@@ -66,7 +91,7 @@ describe('LicenseNotice', () => {
   });
 
   it('says when an expired license ended and what stays', async () => {
-    await renderWith({ ...pro, activated: false, term: 'expired', features: ['reflector'] });
+    await renderWith(expired);
 
     const notice = await screen.findByTestId('license-notice');
     expect(notice).toHaveTextContent('Your license expired on Jan 14, 2027, 7:00 PM');
@@ -89,7 +114,10 @@ describe('LicenseNotice', () => {
       const mark = Date.now() + 10 * 60 * 1000;
       const expiresAt = new Date(mark + days * 24 * 60 * 60 * 1000).toISOString();
       await renderWith({ ...pro, expiresAt });
-      const after = { ...pro, expiresAt, term, daysRemaining: days };
+      const after =
+        term === 'expired'
+          ? { ...expired, expiresAt }
+          : { ...pro, expiresAt, term, daysRemaining: days };
       mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve(after) } as Response);
 
       await act(() => vi.advanceTimersByTimeAsync(9 * 60 * 1000));
@@ -122,7 +150,6 @@ describe('LicenseNotice', () => {
     const { rerender } = render(page(null));
     await waitFor(() => expect(mockFetch).toHaveBeenCalled());
 
-    const expired = { ...pro, activated: false, term: 'expired' };
     mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve(expired) } as Response);
     rerender(page({ message: 'The rfc2544 test needs a Pro license.' }));
     expect(await screen.findByTestId('license-notice')).toHaveTextContent('Your license expired');
@@ -140,7 +167,6 @@ describe('LicenseNotice', () => {
         <LicenseNotice />
       </LicenseProvider>,
     );
-    const expired = { ...pro, activated: false, term: 'expired' };
     mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve(expired) } as Response);
     act(() => void window.dispatchEvent(new Event('focus')));
     await screen.findByTestId('license-notice');
@@ -164,9 +190,15 @@ describe('LicenseNotice', () => {
     expect(await screen.findByTestId('license-notice')).toBeInTheDocument();
   });
 
-  it.each(['last_days', 'expired'])('cannot be closed while it is %s', async (term) => {
+  it.each([
+    ['in its last days', { ...pro, term: 'last_days', daysRemaining: 3 }],
+    ['expired', expired],
+    ['withdrawn', { ...off, reason: 'withdrawn' }],
+    ['damaged', { ...off, reason: 'wrong_device' }],
+  ] as const)('cannot be closed while the license is %s', async (_, status) => {
     sessionStorage.setItem('stem-license-notice-closed', pro.expiresAt ?? '');
-    await renderWith({ ...pro, term, daysRemaining: 3 });
+    localStorage.setItem('stem-trial-notice-closed', '');
+    await renderWith(status);
     expect(await screen.findByTestId('license-notice')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -188,5 +220,95 @@ describe('LicenseNotice', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it.each([
+    [
+      'wrong_device',
+      'cannot be opened',
+      'in Settings > License',
+      'no se puede abrir',
+      'en Configuración > Licencia',
+    ],
+    [
+      'withdrawn',
+      'no longer valid',
+      'in Settings > License',
+      'ya no es válida',
+      'en Configuración > Licencia',
+    ],
+    [
+      'newer_version',
+      'A newer version of Stem',
+      'Install the newer version again',
+      'Una versión más reciente de Stem',
+      'Vuelva a instalar la versión de Stem que guardó la licencia',
+    ],
+    [
+      'not_in_force',
+      'not in force',
+      'in Settings > License',
+      'no está en vigor',
+      'en Configuración > Licencia',
+    ],
+    [
+      'trial_start',
+      'no valid start date',
+      'date and time',
+      'fecha de inicio válida',
+      'la fecha y la hora',
+    ],
+    [
+      'trial_ended',
+      'trial has ended',
+      'in Settings > License',
+      'prueba ha terminado',
+      'en Configuración > Licencia',
+    ],
+    ['unreadable', 'cannot read', 'stem logs', 'no puede leer', 'stem logs'],
+    [
+      'no_machine_id',
+      'no valid machine ID',
+      'systemd-machine-id-setup',
+      'máquina válido',
+      'systemd-machine-id-setup',
+    ],
+    ['unavailable', 'could not start', 'stem logs', 'no pudo iniciarse', 'stem logs'],
+  ] as const)('says why with %s, and what to do', async (reason, why, next, porQue, siguiente) => {
+    const status = { ...off, reason };
+    await renderWith(status);
+    const notice = await screen.findByTestId('license-notice');
+    expect(notice).toHaveTextContent(why);
+    expect(notice).toHaveTextContent(next);
+
+    await act(() => i18n.changeLanguage('es'));
+    expect(notice).toHaveTextContent(porQue);
+    expect(notice).toHaveTextContent(siguiente);
+  });
+
+  it('is silent on a host without a machine ID that never had a license', async () => {
+    await renderWith({ ...off, reason: 'no_machine_id', saved: false });
+    expect(screen.queryByTestId('license-notice')).toBeNull();
+  });
+
+  it('is closed for one ended trial, in this browser', async () => {
+    await renderWith(trialEnded);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Do not show this again in this browser' }),
+    );
+    expect(screen.queryByTestId('license-notice')).toBeNull();
+
+    cleanup();
+    sessionStorage.clear();
+    await renderWith(trialEnded);
+    expect(screen.queryByTestId('license-notice')).toBeNull();
+
+    cleanup();
+    await renderWith({ ...trialEnded, expiresAt: '2027-12-01T10:00:00Z' });
+    expect(await screen.findByTestId('license-notice')).toBeInTheDocument();
+
+    cleanup();
+    await renderWith(pro);
+    expect(screen.queryByTestId('license-notice')).toBeNull();
   });
 });
