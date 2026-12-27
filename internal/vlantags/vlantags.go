@@ -152,6 +152,11 @@ func (k *Keeper) Keep(ctx context.Context, iface string) (func(), error) {
 	}
 	virtual, err := k.card.Virtual(iface)
 	if err != nil {
+		// A container with a network of its own and the host's /sys does not find its interfaces there.
+		logging.Warn(
+			"XDP is not used: the interface cannot be read in /sys, which must show the network that Stem runs in",
+			"event", "vlantags.card_unknown", "interface", iface, "error", err,
+		)
 		return nil, fmt.Errorf("look for the interface's card: %w", err)
 	}
 	if virtual {

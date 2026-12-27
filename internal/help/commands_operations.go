@@ -60,6 +60,9 @@ Exit status:
 If the daemon on this host is not running, the command also says why its service
 stopped (Windows) or how to see that in the log (Linux, macOS).
 
+For the daemon on this host it also names the packet path of the reflector: XDP,
+or the slower AF_PACKET and why XDP is not used.
+
 --json prints one object whatever happened, with a "state" of running,
 not_ready, not_running or error.`,
 		Usage: "stem status [--json] [--api URL] [--cacert FILE]",

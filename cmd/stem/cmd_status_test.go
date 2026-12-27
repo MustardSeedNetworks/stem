@@ -37,6 +37,7 @@ type daemonBehavior struct {
 	versionBody   string
 	readyStatus   int
 	readyBody     string
+	statsBody     string // empty: the daemon refuses the credential
 }
 
 const stubVersion = `{"version":"v1.2.3","commit":"abc1234","buildTime":"2026-11-21T00:00:00Z",` +
@@ -48,6 +49,7 @@ func healthyDaemon() daemonBehavior {
 		versionBody:   stubVersion,
 		readyStatus:   http.StatusOK,
 		readyBody:     `{"status":"ready","checks":{"auth":{"status":"ok"}}}`,
+		statsBody:     `{}`,
 	}
 }
 
@@ -76,6 +78,13 @@ func startStubDaemon(t *testing.T, behavior daemonBehavior) daemonStub {
 	mux.HandleFunc("/health/ready", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(behavior.readyStatus)
 		_, _ = w.Write([]byte(behavior.readyBody))
+	})
+	mux.HandleFunc("/api/v1/stats", func(w http.ResponseWriter, r *http.Request) {
+		if behavior.statsBody == "" || r.Header.Get("Authorization") != "Bearer token-value" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(behavior.statsBody))
 	})
 	srv := httptest.NewTLSServer(mux)
 	t.Cleanup(srv.Close)
@@ -349,5 +358,46 @@ func TestStatusSaysWhatAnUnfinishedUpdateWaitsFor(t *testing.T) {
 	}
 	if !strings.Contains(stdout, why) {
 		t.Errorf("status lacks %q:\n%s", why, stdout)
+	}
+}
+
+func TestStatusNamesTheReflectorsPacketPath(t *testing.T) {
+	const noLibxdp = "The library libxdp is not installed, so Stem uses the slower AF_PACKET."
+	for name, tc := range map[string]struct {
+		stats, want string
+		running     bool
+	}{
+		"XDP": {
+			stats: `{"reflectorPacketPath":{"path":"xdp","detail":"XDP, native attach, answered in the kernel, 1 receive queue."}}`,
+			want:  "Reflector:   running, XDP, native attach, answered in the kernel, 1 receive queue.\n", running: true,
+		},
+		"AF_PACKET, and why": {
+			stats: `{"reflectorPacketPath":{"path":"af_packet","fallbackReason":"library_missing","detail":"` + noLibxdp + `"}}`,
+			want:  "Reflector:   running, AF_PACKET. " + noLibxdp + "\n", running: true,
+		},
+		"stopped":               {stats: `{}`, want: "Reflector:   not running\n"},
+		"the daemon refuses it": {stats: "", want: "Reflector:   unknown: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			behavior := healthyDaemon()
+			behavior.statsBody = tc.stats
+			daemon := startStubDaemon(t, behavior)
+			publishDescriptor(t, t.TempDir(), daemonconn.Descriptor{
+				URL: daemon.url, Token: "token-value", TLSFingerprint: daemon.fingerprint,
+			})
+			stdout, _, err := runStatus(t)
+			if err != nil || !strings.Contains(stdout, tc.want) {
+				t.Errorf("stem status = %v, and lacks %q:\n%s", err, tc.want, stdout)
+			}
+			stdout, _, err = runStatus(t, "--json")
+			var report statusReport
+			if decodeErr := json.Unmarshal([]byte(stdout), &report); err != nil || decodeErr != nil {
+				t.Fatalf("stem status --json = %v, %v", err, decodeErr)
+			}
+			if report.Reflector == nil || report.Reflector.Running != tc.running ||
+				(report.Reflector.Error != "") != (tc.stats == "") {
+				t.Errorf("reflector = %+v", report.Reflector)
+			}
+		})
 	}
 }
