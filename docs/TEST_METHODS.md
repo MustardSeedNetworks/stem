@@ -342,8 +342,8 @@ judged by the second. A step that missed a limit is never repeated.
 - **Time:** a search has as many trials as fit into the hour that a session with the
   reflector may last, at most 60. If they are not enough, the result says so.
 - **Not:** the delay, or a rate above the one you enter. It does not say where on the
-  path frames are lost, or whether a queue on the path held frames back for less than
-  that time: in short trials it can hide that a rate is slightly above what the path
+  path frames are lost, or whether a queue on the path held frames back for up to
+  about 4 s: in short trials it can hide that a rate is slightly above what the path
   carries. The lowest rate is 0.2 Mbps.
 - **Standard:** Stem's own method. RFC 2544 section 14 describes tests in both directions
   with equal rates, and no search with a rate for each.
