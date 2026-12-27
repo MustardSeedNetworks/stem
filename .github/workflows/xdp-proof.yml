@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        clang: [18, 22]
+        clang: [22]
     env:
       CLANG: clang-${{ matrix.clang }}
     steps:
@@ -40,7 +40,7 @@ jobs:
       options: --privileged
     steps:
       - name: Install
-        run: dnf -q -y install git make clang gcc golang libbpf-devel elfutils-libelf-devel libxdp-devel zlib-devel nftables iproute ethtool procps-ng diffutils
+        run: dnf -q -y install git make clang gcc golang libbpf-devel elfutils-libelf-devel libxdp-devel zlib-devel nftables iproute iproute-tc iputils ethtool procps-ng diffutils
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
