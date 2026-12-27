@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        clang: [22]
+        clang: [18]
     env:
       CLANG: clang-${{ matrix.clang }}
     steps:
@@ -28,23 +28,6 @@ jobs:
           sudo curl -fsSLo /etc/apt/keyrings/llvm.asc https://apt.llvm.org/llvm-snapshot.gpg.key
           echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/$VERSION_CODENAME/ llvm-toolchain-$VERSION_CODENAME-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update -q
-          sudo apt-get install -qy "$CLANG" libbpf-dev libelf-dev libxdp-dev nftables zlib1g-dev
+          sudo apt-get install -qy "$CLANG" clang-tidy-18 clang-format-18 cppcheck libbpf-dev libelf-dev libxdp-dev nftables zlib1g-dev
       - name: Run
         run: sudo env "PATH=$PATH" bash scripts/xdp-proof.sh "$CLANG"
-  fedora:
-    name: Fedora 44 userland
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    container:
-      image: registry.fedoraproject.org/fedora:44
-      options: --privileged
-    steps:
-      - name: Install
-        run: dnf -q -y install git make clang gcc golang libbpf-devel elfutils-libelf-devel libxdp-devel zlib-devel nftables iproute iproute-tc iputils ethtool procps-ng diffutils
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Run
-        env:
-          GOTOOLCHAIN: auto
-        run: bash scripts/xdp-proof.sh clang

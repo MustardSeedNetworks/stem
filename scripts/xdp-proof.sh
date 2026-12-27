@@ -8,14 +8,19 @@ ip -V
 git config --global --add safe.directory "$PWD"
 make CC="$clang" BPF_CLANG="$clang" dataplane 2>&1 | tail -3
 export CC="$clang" CGO_ENABLED=1
-pkg=internal/services/orchestrator/dataplane
-go test -c -o "$PWD/dataplane.test" "./$pkg" || exit 1
-one="$PWD/dataplane.test -test.v -test.count=1 -test.run=^TestReflectorKeepsTheVLANTag$"
-cd "$pkg" || exit 1
-show='echo "links by netlink: $(ip -br link | wc -l), in /sys: $(ls /sys/class/net | tr "\n" " ")"'
-echo "== A: a new network namespace that still has the old /sys"
-unshare --net bash -c "ip link set lo up; $show; $one" 2>&1 | grep -vE "^=== " | tail -25
-echo "== B: a new network namespace with its own /sys"
-unshare --net --mount bash -c "mount -t sysfs sysfs /sys; ip link set lo up; $show; $one" 2>&1 | grep -vE "^=== " | tail -25
-echo "== the tests that failed on Fedora without tc and ping"
-../../../../dataplane.test -test.count=1 -test.run 'TestIntegrityTrialTellsChangesFromLoss|TestHostTrafficPasses|TestIMIXLossAndLatencyAreMeasured|TestLatencyRunsAtMeasuredThroughput' 2>&1 | grep -E '^(ok|FAIL|PASS|---|    ---)|_test.go' | head -40
+echo "== format, tidy, cppcheck of the changed files"
+clang-format-18 --dry-run --Werror src/reflector/core.c src/dataplane/common/core.c include/stem_packet_path.h tests/c/test_xdp_caps.c && echo format ok
+clang-tidy-18 --config-file=.clang-tidy --warnings-as-errors='*' src/reflector/core.c src/dataplane/common/core.c -- -std=c23 -D_GNU_SOURCE -Iinclude 2>&1 | grep -E 'error|warning:' | head -10
+echo "== C tests"
+make c-test CC="$clang" 2>&1 | grep -aE 'FAIL|only_a_refusal|a_refused|rror:' | head -20
+pkg=./internal/services/orchestrator/dataplane
+echo "== the log line, with the change"
+go test -count=1 -v -run '^TestTheLogWarnsOnlyOfXDPThatWasTried$' "$pkg" 2>&1 | grep -E '^(ok|FAIL|---|    ---)|_test.go|unavailable'
+echo "== the old /sys: what the log says now"
+go test -c -o "$PWD/dataplane.test" "$pkg" || exit 1
+unshare --net bash -c "ip link set lo up; cd $pkg && ../../../../dataplane.test -test.v -test.run ^TestReflectorKeepsTheVLANTag\$/^XDP\$" 2>&1 | grep -E 'level=|WARN|card|---' | head
+echo "== red: always INFO"
+sed -i 's/stem_xdp_was_tried(path->xdp_failure.stage) ? LOG_WARN : LOG_INFO/LOG_INFO/' src/reflector/core.c
+git diff --stat -- src
+make CC="$clang" BPF_CLANG="$clang" dataplane >/dev/null 2>&1
+go test -count=1 -v -run '^TestTheLogWarnsOnlyOfXDPThatWasTried$' "$pkg" 2>&1 | grep -E '^(ok|FAIL|---|    ---)'
