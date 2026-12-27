@@ -55,10 +55,6 @@
     "message": "La solicitud no incluía ninguna sesión.",
     "hint": "Inicie sesión de nuevo y vuelva a intentarlo."
   },
-  "not_saved_full": {
-    "message": "No se pudo guardar el cambio porque el disco del equipo donde se ejecuta Stem está lleno.",
-    "hint": "Libere espacio en ese disco y vuelva a intentarlo."
-  },
   "passkey_missing": {
     "message": "Esa passkey no está registrada en esta cuenta.",
     "hint": "Vuelva a cargar la página: puede que ya se haya quitado."

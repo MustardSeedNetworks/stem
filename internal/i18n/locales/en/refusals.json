@@ -55,10 +55,6 @@
     "message": "The request carried no session.",
     "hint": "Sign in again, then retry."
   },
-  "not_saved_full": {
-    "message": "The change could not be saved because the disk of the computer Stem runs on is full.",
-    "hint": "Free some space on that disk and try again."
-  },
   "passkey_missing": {
     "message": "That passkey is not registered on this account.",
     "hint": "Reload the page: it may already have been removed."
