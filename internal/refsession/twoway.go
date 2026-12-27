@@ -27,9 +27,13 @@ const (
 
 	// Both ends send at a rate that nothing slows down, so an end that loses the other stops much
 	// sooner than in another session: when neither a message nor a frame has come for
-	// twoWayQuiet.
+	// twoWayQuiet. The test master says that it is there once it has heard nothing for
+	// twoWayAliveEvery.
 	twoWayAliveEvery = time.Second
 	twoWayQuiet      = 3 * time.Second
+	// twoWayAcked is long enough for TCP to acknowledge a message that has arrived: Linux
+	// waits up to 200 ms.
+	twoWayAcked = 250 * time.Millisecond
 
 	// The frames that have room for their mark, and the longest that Stem sends.
 	minTwoWayFrame = 70
@@ -144,14 +148,15 @@ var ErrSendsNothing = errors.New("this reflector cannot send a stream of its own
 // lastSign is when the other end of a two-way session last gave a sign of life.
 type lastSign struct{ at atomic.Pointer[time.Time] }
 
-func (l *lastSign) heard() { l.at.Store(new(time.Now())) }
+func (l *lastSign) heard()          { l.at.Store(new(time.Now())) }
+func (l *lastSign) last() time.Time { return *l.at.Load() }
 
 // whenQuiet calls end once there has been no sign for twoWayQuiet, unless done is closed first.
 // A deadline on the connection would not do: a full link can hold its messages up while the
 // frames arrive.
 func (l *lastSign) whenQuiet(done <-chan struct{}, end func()) {
 	for {
-		left := time.Until(l.at.Load().Add(twoWayQuiet))
+		left := time.Until(l.last().Add(twoWayQuiet))
 		if left <= 0 {
 			end()
 			return
@@ -291,7 +296,16 @@ func (c *Client) StartTrial(ctx context.Context, t Trial) error {
 	if !answer.listening {
 		return &TrialError{Failure: answer.counts.Failure}
 	}
-	return nil
+	// Beside the trial's frames the acknowledgement of that answer could be lost again and
+	// again, and the reflector's counts would have to wait for it.
+	select {
+	case <-time.After(twoWayAcked):
+		return nil
+	case <-c.done:
+		return errEnded
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // TrialCounts waits for the reflector's counts of the trial that [Client.StartTrial]

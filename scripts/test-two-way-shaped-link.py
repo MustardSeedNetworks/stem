@@ -5,7 +5,8 @@ usage: sudo scripts/test-two-way-shaped-link.py STEM
 
 Two stem programs are joined by a switch whose ports limit the rate or lose frames, each
 direction by itself. The test has to find what was set, and the switch's own counters are
-the second source. Then each end is killed, and the pairing is taken away. Linux only.
+the second source. Then a direction is cut, each end is killed, and the pairing is taken
+away. Linux only.
 """
 
 import json
@@ -31,7 +32,8 @@ from two_way_ends import (
 
 FRAME, SECONDS = 1514 + 4, 5  # Rates are of whole frames with their check sequence.
 GAP = 20  # The preamble and the gap between frames, which take the line's time too.
-LINK = {"up": 20.0, "down": 100.0}  # Mbps of the line
+LINE = {"up": 20, "down": 100}  # Mbps
+MORE, LESS = {"up": 25, "down": 110}, {"up": 18, "down": 90}
 # The switch's port towards the end that receives the direction.
 PORT = {"up": REFLECTOR, "down": MASTER}
 # The limiter lets BURST frames through at once and keeps QUEUE more waiting.
@@ -119,35 +121,36 @@ def loaded(data):
         expect(dropped >= lost, f"{way}: the switch dropped {dropped}, the test says {lost}")
 
 
-def finds_the_limits(master):
-    print(f"limits of {LINK['up']} Mbps up and {LINK['down']} down, asked for more", flush=True)
-    for way, mbps in LINK.items():
+def finds_the_limits(master, line, asked):
+    """line and asked are Mbps each way. More is asked for than the line carries, in one way at least."""
+    print(f"limits {line}, asked for {asked}", flush=True)
+    for way, mbps in line.items():
         limit(way, mbps)
-    verdict, data = measure(master, 25, 110)
+    verdict, data = measure(master, asked["up"], asked["down"])
     expect(verdict == "fail", f"the verdict is {verdict}")
     expect(not data["sharedCapacity"], "the directions do not share anything")
     loaded(data)
-    for way, line in LINK.items():
-        course = data[way]
-        expect(course["loss"]["state"] == "notMet", f"{way}: fails at the rate asked")
-        carries = line * FRAME / (FRAME + GAP)
+    for way, mbps in line.items():
+        course, carries = data[way], mbps * FRAME / (FRAME + GAP)
+        fits = asked[way] <= carries
+        expect(course["loss"]["state"] == ("met" if fits else "notMet"), f"{way}: {course['loss']} at the rate asked")
         # A trial has room for the limiter's burst and queue beside what the rate carries.
         room = (BURST + QUEUE) * FRAME * 8 / SECONDS / 1e6
-        step = max(course["asked"]["mbps"] * RESOLUTION, FEWEST * FRAME * 8 / SECONDS / 1e6)
+        step = max(asked[way] * RESOLUTION, FEWEST * FRAME * 8 / SECONDS / 1e6)
         held = course.get("held")
         if not held:
             expect(False, f"{way}: no rate was found")
             continue
-        least, most = carries - step, carries + room
+        least, most = min(asked[way], carries - step), carries + room
         expect(least <= held["mbps"], f"{way}: held at {held['mbps']:.3f}, at least {least:.3f} Mbps")
         expect(held["deliveredMbps"] <= most, f"{way}: {held['deliveredMbps']:.3f} arrived, at most {most:.3f}")
 
 
-def passes_below_them(master):
-    print("the same limits, asked for less", flush=True)
-    for way, mbps in LINK.items():
+def passes_below_them(master, line, asked):
+    print(f"limits {line}, asked for {asked}", flush=True)
+    for way, mbps in line.items():
         limit(way, mbps)
-    verdict, data = measure(master, 18, 90)
+    verdict, data = measure(master, asked["up"], asked["down"])
     expect(verdict == "pass", f"the verdict is {verdict}")
     loaded(data)
     for way in PORT:
@@ -176,36 +179,62 @@ def shows_the_loss(master, up, down, allowed):
         expect(near, f"{way}: {asked['lossPct']:.2f} % lost, want {percent} within {chance:.2f}")
 
 
+def overload(master):
+    """Fills the line in both directions with more than it carries, and returns in the middle of it."""
+    for way, mbps in LINE.items():
+        limit(way, mbps)
+    before = {end: arrived(end) for end in ADDRESS}
+    master.call("POST", "/test/start", start(master, *MORE.values()))
+    for _ in range(300):
+        if all(arrived(end) > before[end] + 8000 for end in ADDRESS):
+            return
+        time.sleep(0.05)
+    sys.exit("no frames both ways")
+
+
+def silent(end, why):
+    before = arrived(end)
+    time.sleep(1)
+    frames = arrived(end) - before
+    expect(frames < 20, f"{frames} frames came from {end} in the second after {why}")
+
+
+def failed(master):
+    step = finished(master)["steps"][0]
+    print("  ", step.get("status"), step.get("failure"), step.get("error"), flush=True)
+    expect(step["status"] == "failed" and not measured(step), "the test failed, without figures")
+
+
+def deaf(master, way):
+    """Nothing gets through in one direction any more. The end that hears nothing stops by itself."""
+    print(f"{way} is cut in the middle of an overloaded trial", flush=True)
+    overload(master)
+    shape(way, "netem", "loss", "100%", "limit", "10000")
+    time.sleep(STOPS_WITHIN)
+    silent(PORT[way], f"{STOPS_WITHIN} s")
+    # The other end may still hear it for as long.
+    time.sleep(STOPS_WITHIN - 1)
+    for end in ADDRESS:
+        silent(end, f"{2 * STOPS_WITHIN} s")
+    failed(master)
+
+
 def killed(master, daemons, end):
     """Kills the program of one end in the middle of a trial. The other has to stop by itself."""
-    print(f"{end} is killed", flush=True)
-    for way in PORT:
-        shape(way)
-    other = MASTER if end == REFLECTOR else REFLECTOR
+    print(f"{end} is killed in the middle of an overloaded trial", flush=True)
     runs = len(kept(master))
-    before = {each: arrived(each) for each in ADDRESS}
-    master.call("POST", "/test/start", start(master, 10, 10))
-    for _ in range(300):
-        if all(arrived(each) > before[each] + 2000 for each in ADDRESS):
-            break
-        time.sleep(0.05)
-    else:
-        sys.exit("no frames both ways")
+    overload(master)
     daemons[end].stop(signal.SIGKILL)
     time.sleep(STOPS_WITHIN)
-    silent = arrived(other)
-    time.sleep(1)
-    after = arrived(other) - silent
-    expect(after < 20, f"{after} frames came from the other end in the second after {STOPS_WITHIN} s")
+    silent(MASTER if end == REFLECTOR else REFLECTOR, f"{STOPS_WITHIN} s")
     if end == REFLECTOR:
-        step = finished(master)["steps"][0]
-        print("  ", step.get("status"), step.get("failure"), step.get("error"), flush=True)
-        expect(step["status"] == "failed" and not measured(step), "the test failed, without figures")
+        failed(master)
     daemons[end].serve()
     if end == REFLECTOR:
         reflect(daemons[end])
-    late = kept(master)[: max(0, len(kept(master)) - runs)]
-    expect(not measured(late), f"the history has {len(late)} new run, without figures")
+    every = kept(master)
+    new = every[: len(every) - runs]
+    expect(not measured(new), f"the history has {len(new)} new run, without figures")
 
 
 def refuses_an_unpaired_peer(master, reflector):
@@ -235,12 +264,17 @@ def main():
         sys.exit(__doc__)
     with ends(sys.argv[1]) as (master, reflector):
         whole_frames()
-        finds_the_limits(master)
-        passes_below_them(master)
+        finds_the_limits(master, LINE, MORE)
+        passes_below_them(master, LINE, LESS)
+        # A direction that carries next to nothing of what is sent.
+        finds_the_limits(master, {"up": 1, "down": 100}, {"up": 100, "down": 10})
+        finds_the_limits(master, {"up": 100, "down": 1}, {"up": 10, "down": 100})
         shows_the_loss(master, 1, 0, (0.1, 0))
         shows_the_loss(master, 0, 1, (0, 0.1))
         shows_the_loss(master, 1, 3, (3, 6))
         daemons = {MASTER: master, REFLECTOR: reflector}
+        for way in PORT:
+            deaf(master, way)
         for end in (REFLECTOR, MASTER):
             killed(master, daemons, end)
         refuses_an_unpaired_peer(master, reflector)

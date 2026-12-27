@@ -414,21 +414,31 @@ func (c *Client) listen() {
 }
 
 func (c *Client) stayAlive() {
-	every := aliveEvery
-	if c.twoWay != nil {
-		every = twoWayAliveEvery
-	}
-	ticker := time.NewTicker(every)
-	defer ticker.Stop()
+	said := time.Now()
 	for {
-		select {
-		case <-c.done:
-			return
-		case <-ticker.C:
-			if c.send(msgAlive) != nil {
-				c.end(ReasonDisconnect)
-				return
+		due := said.Add(aliveEvery)
+		if c.twoWay != nil {
+			// A path that a trial fills may lose a message again and again, and TCP waits twice
+			// as long each time: it would still wait long after the frames have ended. While
+			// the reflector is heard, it hears this end's frames too, so nothing is said.
+			last := said
+			if heard := c.reflector.last(); heard.After(said) {
+				last = heard
 			}
+			due = last.Add(twoWayAliveEvery)
 		}
+		if left := time.Until(due); left > 0 {
+			select {
+			case <-c.done:
+				return
+			case <-time.After(left):
+			}
+			continue
+		}
+		if c.send(msgAlive) != nil {
+			c.end(ReasonDisconnect)
+			return
+		}
+		said = time.Now()
 	}
 }

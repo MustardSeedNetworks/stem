@@ -423,9 +423,23 @@ func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
 	}
 }
 
-// silenced is an address that leads to the one given until silence is set. From then on nothing
-// comes back from there, while everything still arrives.
-func silenced(t *testing.T, address string, silence *atomic.Bool) string {
+// overheard passes on what is written to it until silence is set, and sets said each time.
+type overheard struct {
+	to            io.Writer
+	silence, said *atomic.Bool
+}
+
+func (o overheard) Write(b []byte) (int, error) {
+	o.said.Store(true)
+	if o.silence.Load() {
+		return len(b), nil
+	}
+	return o.to.Write(b)
+}
+
+// between is an address that leads to the one given. there overhears what goes there, and back
+// what comes from there; their writers are set here.
+func between(t *testing.T, address string, there, back overheard) string {
 	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -438,20 +452,12 @@ func silenced(t *testing.T, address string, silence *atomic.Bool) string {
 		if dialErr != nil {
 			return
 		}
+		there.to, back.to = far, near
 		go func() {
-			_, _ = io.Copy(far, near)
+			_, _ = io.Copy(there, near)
 			_ = far.Close()
 		}()
-		buffer := make([]byte, 4096)
-		for {
-			n, readErr := far.Read(buffer)
-			if readErr != nil {
-				return
-			}
-			if !silence.Load() {
-				_, _ = near.Write(buffer[:n])
-			}
-		}
+		_, _ = io.Copy(back, far)
 	}
 	go func() {
 		for {
@@ -463,6 +469,15 @@ func silenced(t *testing.T, address string, silence *atomic.Bool) string {
 		}
 	}()
 	return ln.Addr().String()
+}
+
+// silenced is an address that leads to the one given until silence is set. From then on nothing
+// comes back from there, while everything still arrives.
+func silenced(t *testing.T, address string, silence *atomic.Bool) string {
+	t.Helper()
+	return between(t, address,
+		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)},
+		overheard{silence: silence, said: new(atomic.Bool)})
 }
 
 // The test master must not go on sending to a reflector that it no longer hears either. When it
@@ -487,6 +502,7 @@ func TestATestMasterEndsItsTwoWaySessionSoonWithoutASignOfLife(t *testing.T) {
 			began := time.Now()
 			for tc.frames && time.Since(began) < tc.lasts-3*time.Second {
 				client.Heard()
+				r.Current().Heard() // The frames of the test master go on too.
 				time.Sleep(10 * time.Millisecond)
 			}
 			select {
@@ -513,5 +529,38 @@ func TestATestMasterKeepsItsTwoWaySessionOpen(t *testing.T) {
 	case <-client.Done():
 		t.Fatalf("the session ended for %q", client.Why())
 	case <-time.After(3500 * time.Millisecond):
+	}
+}
+
+// A message beside a trial's frames may be lost again and again, and would hold up those after
+// the trial.
+func TestATestMasterSaysNothingWhileItHearsTheReflector(t *testing.T) {
+	t.Parallel()
+	r := startFarEnd(t, counting)
+	var said atomic.Bool
+	code := r.code
+	code.Address = between(t, code.Address,
+		overheard{silence: new(atomic.Bool), said: &said},
+		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)})
+	client := open(t, code, twoWayRequest())
+	hears := func(frames bool, lasts time.Duration) bool {
+		time.Sleep(100 * time.Millisecond) // What was said before is through.
+		said.Store(false)
+		for began := time.Now(); time.Since(began) < lasts; time.Sleep(10 * time.Millisecond) {
+			if frames {
+				client.Heard()
+				r.Current().Heard()
+			}
+		}
+		return said.Load()
+	}
+	if hears(true, 4*time.Second) {
+		t.Error("the test master sent a message beside the frames")
+	}
+	if !hears(false, 1500*time.Millisecond) {
+		t.Error("the test master said nothing once the frames had ended")
+	}
+	if why := client.Why(); why != "" {
+		t.Errorf("the session ended for %q", why)
 	}
 }
