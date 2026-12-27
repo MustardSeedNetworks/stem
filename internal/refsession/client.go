@@ -96,7 +96,9 @@ type Client struct {
 	twoWay *TwoWay
 	// reflector is when the reflector last gave a sign of life.
 	reflector lastSign
-	done      chan struct{}
+	// answered is when it last said that it hears this end.
+	answered lastSign
+	done     chan struct{}
 
 	mu  sync.Mutex
 	why Reason
@@ -183,7 +185,8 @@ func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Re
 		_ = conn.Close()
 		return nil, dropped(err)
 	}
-	c.Heard()
+	c.reflector.heard()
+	c.answered.heard()
 	if c.twoWay != nil {
 		go c.reflector.whenQuiet(c.done, func() { c.end(ReasonQuiet) })
 	}
@@ -379,7 +382,7 @@ func (c *Client) listen() {
 			c.end(endReason(err))
 			return
 		}
-		c.Heard()
+		c.reflector.heard()
 		switch kind {
 		case msgAlive:
 		case msgToken:
@@ -414,21 +417,31 @@ func (c *Client) listen() {
 }
 
 func (c *Client) stayAlive() {
-	every := aliveEvery
-	if c.twoWay != nil {
-		every = twoWayAliveEvery
-	}
-	ticker := time.NewTicker(every)
-	defer ticker.Stop()
+	said := time.Now()
 	for {
-		select {
-		case <-c.done:
-			return
-		case <-ticker.C:
-			if c.send(msgAlive) != nil {
-				c.end(ReasonDisconnect)
-				return
+		due := said.Add(aliveEvery)
+		if c.twoWay != nil {
+			// A path that a trial fills may lose a message again and again, and TCP waits twice
+			// as long each time: it would still wait long after the frames have ended. While
+			// the reflector's frames say that it hears this end's, nothing is said.
+			last := said
+			if answered := c.answered.last(); answered.After(said) {
+				last = answered
 			}
+			due = last.Add(twoWayAliveEvery)
 		}
+		if left := time.Until(due); left > 0 {
+			select {
+			case <-c.done:
+				return
+			case <-time.After(left):
+			}
+			continue
+		}
+		if c.send(msgAlive) != nil {
+			c.end(ReasonDisconnect)
+			return
+		}
+		said = time.Now()
 	}
 }

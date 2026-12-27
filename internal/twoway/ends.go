@@ -20,8 +20,9 @@ var ErrNothingCameBack = errors.New("none of the reflector's frames arrived")
 type Reflector interface {
 	StartTrial(ctx context.Context, trial refsession.Trial) error
 	TrialCounts(ctx context.Context, number uint32) (refsession.TrialCounts, error)
-	// Heard notes that a frame of the reflector's has arrived.
-	Heard()
+	// Heard notes that a frame of the reflector's has arrived. answers is that one says that the
+	// reflector hears this computer's.
+	Heard(answers bool)
 }
 
 // Master sends this computer's half of a trial and counts the other's.
@@ -51,7 +52,8 @@ func Ends(reflector Reflector, master Master, test Test, lineMbps float64) Runne
 		if err != nil {
 			return nil, fmt.Errorf("run trial %d: %w", trial.Number, err)
 		}
-		if here.Sent == 0 {
+		// Without the reflector's frames this computer stops sending after its warm-up.
+		if here.Sent == 0 && here.Overlapped {
 			return nil, dataplane.ErrNoTrialsRun
 		}
 		there, err := reflector.TrialCounts(ctx, trial.Number)

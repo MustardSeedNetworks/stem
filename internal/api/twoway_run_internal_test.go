@@ -19,7 +19,7 @@ import (
 type sendingSession struct{ grantedSession }
 
 func (sendingSession) StartTrial(context.Context, refsession.Trial) error { return nil }
-func (sendingSession) Heard()                                             {}
+func (sendingSession) Heard(bool)                                         {}
 
 func (sendingSession) TrialCounts(context.Context, uint32) (refsession.TrialCounts, error) {
 	return refsession.TrialCounts{}, nil

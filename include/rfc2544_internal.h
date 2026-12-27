@@ -116,6 +116,7 @@ struct rfc2544_ctx {
     /* Of the two-way trial that runs, for another thread to read (stem_twoway.h) */
     atomic_uint_fast64_t twoway_bytes_sent;
     atomic_uint_fast64_t twoway_frames_heard;
+    atomic_uint_fast64_t twoway_frames_answering;
 
     /* State */
     _Atomic(test_state_t) state;

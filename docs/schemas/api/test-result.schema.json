@@ -830,12 +830,12 @@
         "upMbps": {
           "type": "number",
           "maximum": 400000,
-          "minimum": 0.001
+          "minimum": 0.2
         },
         "downMbps": {
           "type": "number",
           "maximum": 400000,
-          "minimum": 0.001
+          "minimum": 0.2
         },
         "maxLossUpPct": {
           "type": "number",

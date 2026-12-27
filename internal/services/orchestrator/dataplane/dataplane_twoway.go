@@ -208,17 +208,18 @@ func (f *FarEnd) release() error {
 	return errors.Join(f.port.Close(), f.nowhere.Close())
 }
 
-// TwoWayFramesHeard is how many frames of the other end the trial has heard so far. Any
+// TwoWayFramesHeard is how many frames of the reflector the trial has heard so far, and how many
+// of them say that the reflector hears this computer's. Any
 // goroutine may ask while the trial runs.
-func (c *Context) TwoWayFramesHeard() uint64 {
+func (c *Context) TwoWayFramesHeard() (uint64, uint64) {
 	c.ctxMu.RLock()
 	defer c.ctxMu.RUnlock()
 	if c.ctx == nil {
-		return 0
+		return 0, 0
 	}
 	var progress C.twoway_progress_t
 	C.twoway_progress(c.ctx, &progress)
-	return uint64(progress.frames_heard)
+	return uint64(progress.frames_heard), uint64(progress.frames_answering)
 }
 
 // RunTwoWayTrial is the test master's half of a trial. Its frames carry the session's key.

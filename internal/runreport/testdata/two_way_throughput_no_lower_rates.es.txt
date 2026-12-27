@@ -61,7 +61,7 @@ Las tasas son tasas de información: bits de trama, sin preámbulo ni separació
 La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.
 
 ## Lo que estas pruebas no demuestran
-Throughput bidireccional: No es el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas.
+Throughput bidireccional: No es el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas. Como los dos extremos envían durante 2 s después de la parte medida y luego escuchan durante 2 s, una cola en la ruta puede retener tramas medidas hasta unos 4 s sin que se note. Cuanto más corto es el ensayo, más puede superar entonces una tasa lo que admite la ruta sin que el resultado lo muestre. La tasa más baja es de 0,2 Mbps.
 
 UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 

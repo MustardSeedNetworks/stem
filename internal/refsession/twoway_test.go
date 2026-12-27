@@ -423,35 +423,55 @@ func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
 	}
 }
 
-// silenced is an address that leads to the one given until silence is set. From then on nothing
-// comes back from there, while everything still arrives.
-func silenced(t *testing.T, address string, silence *atomic.Bool) string {
+// overheard passes on what is written to it, and sets said each time. While silence is set it holds
+// everything back, the end of the connection too, as a path does that carries nothing.
+type overheard struct {
+	to            io.Writer
+	silence, said *atomic.Bool
+	over          <-chan struct{}
+}
+
+func (o overheard) Write(b []byte) (int, error) {
+	o.said.Store(true)
+	o.hold()
+	return o.to.Write(b)
+}
+
+// hold waits until silence is over or the test is.
+func (o overheard) hold() {
+	for o.silence.Load() {
+		select {
+		case <-o.over:
+			return
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
+// between is an address that leads to the one given. there overhears what goes there, and back
+// what comes from there; the rest of them is set here.
+func between(t *testing.T, address string, there, back overheard) string {
 	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	carry := func(near net.Conn) {
+	there.over, back.over = t.Context().Done(), t.Context().Done()
+	carry := func(near net.Conn, there, back overheard) { // Each connection has its own two.
 		defer func() { _ = near.Close() }()
 		far, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
 		if dialErr != nil {
 			return
 		}
+		there.to, back.to = far, near
 		go func() {
-			_, _ = io.Copy(far, near)
+			_, _ = io.Copy(there, near)
+			there.hold()
 			_ = far.Close()
 		}()
-		buffer := make([]byte, 4096)
-		for {
-			n, readErr := far.Read(buffer)
-			if readErr != nil {
-				return
-			}
-			if !silence.Load() {
-				_, _ = near.Write(buffer[:n])
-			}
-		}
+		_, _ = io.Copy(back, far)
+		back.hold()
 	}
 	go func() {
 		for {
@@ -459,10 +479,19 @@ func silenced(t *testing.T, address string, silence *atomic.Bool) string {
 			if acceptErr != nil {
 				return
 			}
-			go carry(near)
+			go carry(near, there, back)
 		}
 	}()
 	return ln.Addr().String()
+}
+
+// silenced is an address that leads to the one given until silence is set. From then on nothing
+// comes back from there, while everything still arrives.
+func silenced(t *testing.T, address string, silence *atomic.Bool) string {
+	t.Helper()
+	return between(t, address,
+		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)},
+		overheard{silence: silence, said: new(atomic.Bool)})
 }
 
 // The test master must not go on sending to a reflector that it no longer hears either. When it
@@ -486,7 +515,8 @@ func TestATestMasterEndsItsTwoWaySessionSoonWithoutASignOfLife(t *testing.T) {
 			silence.Store(true)
 			began := time.Now()
 			for tc.frames && time.Since(began) < tc.lasts-3*time.Second {
-				client.Heard()
+				client.Heard(true)
+				r.Current().Heard() // The frames of the test master go on too.
 				time.Sleep(10 * time.Millisecond)
 			}
 			select {
@@ -513,5 +543,179 @@ func TestATestMasterKeepsItsTwoWaySessionOpen(t *testing.T) {
 	case <-client.Done():
 		t.Fatalf("the session ended for %q", client.Why())
 	case <-time.After(3500 * time.Millisecond):
+	}
+}
+
+// Its frames may not reach the reflector, or seldom, while the reflector's arrive.
+func TestATestMasterSaysThatItIsThereWhenItsFramesDoNotArrive(t *testing.T) {
+	t.Parallel()
+	r := startFarEnd(t, counting)
+	client := open(t, r.code, twoWayRequest())
+	for began := time.Now(); time.Since(began) < 5*time.Second; time.Sleep(10 * time.Millisecond) {
+		client.Heard(false)
+	}
+	if why := client.Why(); why != "" {
+		t.Errorf("the session ended for %q", why)
+	}
+}
+
+// begun is a session whose first trial has begun, and what silences either end.
+func begun(t *testing.T, farEnd refsession.FarEnd) (*reflector, *refsession.Client, *atomic.Bool, *atomic.Bool) {
+	t.Helper()
+	r := startFarEnd(t, farEnd)
+	var masterSilent, reflectorSilent atomic.Bool
+	code := r.code
+	code.Address = between(t, code.Address,
+		overheard{silence: &masterSilent, said: new(atomic.Bool)},
+		overheard{silence: &reflectorSilent, said: new(atomic.Bool)})
+	client := open(t, code, twoWayRequest())
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+		t.Fatal(err)
+	}
+	return r, client, &masterSilent, &reflectorSilent
+}
+
+func endedQuietAfter(t *testing.T, why refsession.Reason, took, want time.Duration) {
+	t.Helper()
+	if why != refsession.ReasonQuiet || took < want-200*time.Millisecond || took > want+time.Second {
+		t.Errorf("it ended for %q after %v, want %v", why, took, want)
+	}
+}
+
+// After its last frames an end may hear nothing until a long queue on the way has emptied. It
+// sends nothing then, so it waits longer than during a trial, but not forever.
+func TestATestMasterWaitsLongerForTheCounts(t *testing.T) {
+	t.Parallel()
+	const late = 5 * time.Second
+	_, client, _, reflectorSilent := begun(t, func(
+		_ context.Context, s *refsession.Session, trial refsession.Trial, listening func(),
+	) refsession.TrialCounts {
+		listening()
+		for began := time.Now(); time.Since(began) < late; time.Sleep(time.Second) {
+			s.Heard() // The test master's last frames.
+		}
+		return countsOf(trial)
+	})
+	reflectorSilent.Store(true)
+	client.Heard(true) // The reflector's last frame.
+	time.AfterFunc(late+time.Second, func() { reflectorSilent.Store(false) })
+	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
+		t.Errorf("no counts: %v; the session ended for %q", err, client.Why())
+	}
+}
+
+const afterATrial = 9 * time.Second
+
+func TestATestMasterDoesNotWaitForeverForTheCounts(t *testing.T) {
+	t.Parallel()
+	_, client, _, reflectorSilent := begun(t, func(
+		ctx context.Context, _ *refsession.Session, _ refsession.Trial, listening func(),
+	) refsession.TrialCounts {
+		listening()
+		<-ctx.Done()
+		return refsession.TrialCounts{}
+	})
+	reflectorSilent.Store(true)
+	client.Heard(true)
+	began := time.Now()
+	if _, err := client.TrialCounts(t.Context(), 1); err == nil {
+		t.Error("there are counts")
+	}
+	endedQuietAfter(t, client.Why(), time.Since(began), afterATrial)
+}
+
+func TestAReflectorWaitsLongerAfterATrial(t *testing.T) {
+	t.Parallel()
+	r, client, masterSilent, _ := begun(t, counting)
+	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	masterSilent.Store(true)
+	r.Current().Heard()
+	began := time.Now()
+	time.Sleep(afterATrial / 2)
+	r.endedFor(t, refsession.ReasonQuiet)
+	endedQuietAfter(t, refsession.ReasonQuiet, time.Since(began), afterATrial)
+}
+
+func TestNeitherEndWaitsLongerInTheNextTrial(t *testing.T) {
+	t.Parallel()
+	r, client, masterSilent, reflectorSilent := begun(t, func(
+		ctx context.Context, _ *refsession.Session, trial refsession.Trial, listening func(),
+	) refsession.TrialCounts {
+		listening()
+		if trial.Number > 1 {
+			<-ctx.Done()
+		}
+		return countsOf(trial)
+	})
+	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}); err != nil {
+		t.Fatal(err)
+	}
+	masterSilent.Store(true)
+	reflectorSilent.Store(true)
+	client.Heard(true)
+	r.Current().Heard()
+	began := time.Now()
+	r.endedFor(t, refsession.ReasonQuiet)
+	endedQuietAfter(t, refsession.ReasonQuiet, time.Since(began), 3*time.Second)
+	<-client.Done()
+	endedQuietAfter(t, client.Why(), time.Since(began), 3*time.Second)
+}
+
+// On a long way the reflector's first frames take a while. Its answer that it listens covers it.
+func TestATestMasterSaysNothingBesideTheFirstFramesOfATrial(t *testing.T) {
+	t.Parallel()
+	r := startFarEnd(t, counting)
+	var said atomic.Bool
+	code := r.code
+	code.Address = between(t, code.Address,
+		overheard{silence: new(atomic.Bool), said: &said},
+		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)})
+	client := open(t, code, twoWayRequest())
+	time.Sleep(400 * time.Millisecond) // The next message is due 0.35 s after the trial's start.
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+		t.Fatal(err)
+	}
+	said.Store(false)
+	time.Sleep(600 * time.Millisecond)
+	if said.Load() {
+		t.Error("the test master sent a message beside the first frames")
+	}
+}
+
+// A message beside a trial's frames may be lost again and again, and would hold up those after
+// the trial.
+func TestATestMasterSaysNothingWhileItHearsTheReflector(t *testing.T) {
+	t.Parallel()
+	r := startFarEnd(t, counting)
+	var said atomic.Bool
+	code := r.code
+	code.Address = between(t, code.Address,
+		overheard{silence: new(atomic.Bool), said: &said},
+		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)})
+	client := open(t, code, twoWayRequest())
+	hears := func(frames bool, lasts time.Duration) bool {
+		time.Sleep(100 * time.Millisecond) // What was said before is through.
+		said.Store(false)
+		for began := time.Now(); time.Since(began) < lasts; time.Sleep(10 * time.Millisecond) {
+			if frames {
+				client.Heard(true)
+				r.Current().Heard()
+			}
+		}
+		return said.Load()
+	}
+	if hears(true, 4*time.Second) {
+		t.Error("the test master sent a message beside the frames")
+	}
+	if !hears(false, 1500*time.Millisecond) {
+		t.Error("the test master said nothing once the frames had ended")
+	}
+	if why := client.Why(); why != "" {
+		t.Errorf("the session ended for %q", why)
 	}
 }

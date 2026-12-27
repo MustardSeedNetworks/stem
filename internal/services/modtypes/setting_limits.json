@@ -22,8 +22,8 @@
     "maxBufferDelayPct": { "default": 0, "min": 0, "max": 100000, "unit": "%" }
   },
   "twoWay": {
-    "upMbps": { "min": 0.001, "max": 400000, "unit": "Mbps" },
-    "downMbps": { "min": 0.001, "max": 400000, "unit": "Mbps" },
+    "upMbps": { "min": 0.2, "max": 400000, "unit": "Mbps" },
+    "downMbps": { "min": 0.2, "max": 400000, "unit": "Mbps" },
     "maxLossUpPct": { "default": 0, "min": 0, "max": 100, "unit": "%" },
     "maxLossDownPct": { "default": 0, "min": 0, "max": 100, "unit": "%" },
     "duration": { "default": 60, "min": 1, "max": 300, "whole": true, "unit": "s" }

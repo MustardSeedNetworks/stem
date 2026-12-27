@@ -175,8 +175,8 @@ func TestATrialThatBeginsLateEndsInItsTime(t *testing.T) {
 	if result.err != nil || result.outcome.Received == 0 {
 		t.Fatalf("a trial that began %v late: %+v, %v", late, result.outcome, result.err)
 	}
-	if took := time.Since(began); took < allowed-time.Second {
-		t.Errorf("it took %v of the %v allowed: it did not begin late", took, allowed)
+	if took := time.Since(began); took < late+trial.Warmup+trial.Measured || took > allowed {
+		t.Errorf("a trial that began %v late took %v, want its parts and at most %v", late, took, allowed)
 	}
 }
 

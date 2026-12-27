@@ -6,9 +6,10 @@
  * the two clocks need not agree.
  *
  * Every frame carries its number, its trial and its phase, and the mark of
- * stem_broadcast.h over all three, one half of it for each direction. Only the holder of
- * the session's key can make a frame that counts, and one that a loop or a reflector sends
- * back carries the wrong half.
+ * stem_broadcast.h over all three, one half of it for each direction. The far end's also say
+ * whether it hears the test master, which then needs no message beside the frames. Only the holder
+ * of the session's key can make a frame that counts, and one that a loop or a reflector sends back
+ * carries the wrong half.
  */
 
 #ifndef STEM_TWOWAY_H
@@ -45,7 +46,10 @@ typedef struct {
     uint64_t duplicates;
     uint64_t foreign;       /* With this test's signature, and not made by the other end */
     uint64_t receive_drops; /* Lost in this end's own socket in the whole trial, or not known */
-    bool     heard;         /* Any frame of the trial; without one, the path may be blocked */
+    /* Any frame of the trial; without one, the path may be blocked. After its warm-up a test
+     * master sends only once it has heard one: until then its own frames would only be in the way
+     * of the session's messages. */
+    bool heard;
     /* The other end's frames were here before this end began to measure. If both ends say so,
      * neither began later than the warm-up lasts, and each measured with the other's load on
      * the path to its end. */
@@ -82,7 +86,8 @@ typedef struct {
     /* Of whole frames as the trial names them, with their checksum: a VLAN tag is not in the
      * session's rates either. On the cable it takes 4 bytes more. */
     uint64_t bytes_sent;
-    uint64_t frames_heard; /* The other end's of this trial, repeated ones too */
+    uint64_t frames_heard;     /* The other end's of this trial, repeated ones too */
+    uint64_t frames_answering; /* Those of them that say that the far end hears this one */
 } twoway_progress_t;
 
 void twoway_progress(const rfc2544_ctx_t *ctx, twoway_progress_t *progress);

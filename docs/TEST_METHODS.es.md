@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 32dce9f418295c3e582f7ccd85939e2a87b211622bae35f46777d0923dfbf1da -->
+     English SHA-256: d7583b65e7c95df6475564754c6d863c63f249e8db23c9ba9c0eac3950b47552 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -365,7 +365,9 @@ no cumplió un límite nunca se repite.
   pares.
 - **Formula:** pérdida = (tramas enviadas - tramas recibidas) ÷ tramas enviadas, cada
   sentido por separado. Los dos extremos envían durante 2 s antes y después de la parte
-  medida, así que toda ella tiene la carga del otro sentido.
+  medida, así que toda ella tiene la carga del otro sentido. Cuando han dejado de
+  enviar, escuchan durante 2 s más, el tiempo que la sección 23 de RFC 2544 concede a las
+  últimas tramas. Una trama medida que llega después cuenta como perdida.
 - **Verdict:** se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted
   permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido
   pierde claramente más con ellas. La pérdida que pudo causar uno de los dos equipos no se
@@ -375,7 +377,10 @@ no cumplió un límite nunca se repite.
 - **Time:** la búsqueda tiene tantos ensayos como caben en la hora que puede durar una sesión
   con el reflector, 60 como máximo. Si no bastan, el resultado lo dice.
 - **Not:** el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la
-  ruta se pierden las tramas.
+  ruta se pierden las tramas. Como los dos extremos envían durante 2 s después de la parte
+  medida y luego escuchan durante 2 s, una cola en la ruta puede retener tramas medidas hasta
+  unos 4 s sin que se note. Cuanto más corto es el ensayo, más puede superar entonces una
+  tasa lo que admite la ruta sin que el resultado lo muestre. La tasa más baja es de 0,2 Mbps.
 - **Standard:** método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos
   sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.
 

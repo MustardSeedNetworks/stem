@@ -2796,7 +2796,7 @@ components:
             properties:
                 downMbps:
                     maximum: 400000
-                    minimum: 0.001
+                    minimum: 0.2
                     type: number
                 dscp:
                     type: integer
@@ -2819,7 +2819,7 @@ components:
                     type: number
                 upMbps:
                     maximum: 400000
-                    minimum: 0.001
+                    minimum: 0.2
                     type: number
                 vlanId:
                     type: integer
@@ -2837,7 +2837,7 @@ components:
             properties:
                 downMbps:
                     maximum: 400000
-                    minimum: 0.001
+                    minimum: 0.2
                     type: number
                 dscp:
                     type: integer
@@ -2860,7 +2860,7 @@ components:
                     type: number
                 upMbps:
                     maximum: 400000
-                    minimum: 0.001
+                    minimum: 0.2
                     type: number
                 vlanId:
                     type: integer

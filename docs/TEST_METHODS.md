@@ -330,7 +330,9 @@ judged by the second. A step that missed a limit is never repeated.
   result then says that its rates are one of several pairs.
 - **Formula:** loss = (frames sent - frames received) ÷ frames sent, each direction by
   itself. Both ends send for 2 s before the measured part and after it, so the measured
-  part has the other direction's load throughout.
+  part has the other direction's load throughout. Once they have stopped sending, they
+  listen for 2 s more, the time that RFC 2544 section 23 gives the last frames. A measured
+  frame that arrives later counts as lost.
 - **Verdict:** passes when both directions keep within the loss you allow at the rates
   you entered, together in one trial. Fails when a direction clearly loses more there.
   Loss that one of the two computers may have caused itself is not held against the path:
@@ -340,7 +342,10 @@ judged by the second. A step that missed a limit is never repeated.
 - **Time:** a search has as many trials as fit into the hour that a session with the
   reflector may last, at most 60. If they are not enough, the result says so.
 - **Not:** the delay, or a rate above the one you enter. It does not say where on the
-  path frames are lost.
+  path frames are lost. As both ends send for 2 s after the measured part and then listen
+  for 2 s, a queue on the path can hold measured frames back for up to about 4 s
+  unnoticed. The shorter the trial, the further a rate can then be above what the path
+  carries without the result showing it. The lowest rate is 0.2 Mbps.
 - **Standard:** Stem's own method. RFC 2544 section 14 describes tests in both directions
   with equal rates, and no search with a rate for each.
 

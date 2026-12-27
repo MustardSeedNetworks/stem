@@ -61,7 +61,7 @@ Rates are information rates: frame bits, without preamble or gap.
 The test ran in a session with the paired reflector, which Stem identified by its certificate. The result is that reflector's.
 
 ## What these tests do not show
-Two-way throughput: Not the delay, or a rate above the one you enter. It does not say where on the path frames are lost.
+Two-way throughput: Not the delay, or a rate above the one you enter. It does not say where on the path frames are lost. As both ends send for 2 s after the measured part and then listen for 2 s, a queue on the path can hold measured frames back for up to about 4 s unnoticed. The shorter the trial, the further a rate can then be above what the path carries without the result showing it. The lowest rate is 0.2 Mbps.
 
 UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
 
