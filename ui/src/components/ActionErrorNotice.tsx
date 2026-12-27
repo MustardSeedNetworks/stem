@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { type ApiError, inPageLanguage } from '../lib/apiError';
 
 interface ActionErrorNoticeProps {
-  error: (ActionErrorValue & Pick<ApiError, 'text'>) | null;
+  error: (ActionErrorValue & Pick<ApiError, 'text' | 'details'>) | null;
   className?: string;
   /** Test id of an element around the error, for a page that has to find this action's error. */
   wrapperTestId?: string;

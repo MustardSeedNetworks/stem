@@ -78,16 +78,22 @@ function parseJsonObject(text: string): Record<string, unknown> | undefined {
 }
 
 /**
- * A refusal in the page's language. One without a text code, or with a code this
- * page does not know, keeps the daemon's own words. A component passes the language
- * it renders in, or the React compiler reuses the words of the last one.
+ * A refusal and its findings in the page's language. One without a text code, or with
+ * a code this page does not know, keeps the daemon's own words. A component passes the
+ * language it renders in, or the React compiler reuses the words of the last one.
  */
-export function inPageLanguage<E extends Pick<ApiError, 'message' | 'hint' | 'text'>>(
+export function inPageLanguage<E extends Pick<ApiError, 'message' | 'hint' | 'text' | 'details'>>(
   error: E,
   language: string = i18n.language,
 ): E {
   const known = error.text && codeText(error.text.code, error.text.values, language);
-  return known ? { ...error, ...known } : error;
+  const details = error.details?.map((detail) => ({
+    ...detail,
+    reason:
+      (detail.text && codeText(detail.text.code, detail.text.values, language)?.message) ??
+      detail.reason,
+  }));
+  return { ...error, ...known, ...(details && { details }) };
 }
 
 /** Reads a failed response into an `ApiError` in the page's language. Consumes the body. */

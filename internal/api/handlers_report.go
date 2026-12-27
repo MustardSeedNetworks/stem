@@ -196,7 +196,7 @@ func (r RunReportRequest) checkPrintable() error {
 		}
 		return refuse(apierr.InvalidInput, field.why, nil).
 			WithField(field.name).
-			WithDetails(apierr.Detail{Field: field.name, Reason: "cannot be printed: " + shown(unprintable)})
+			WithDetails(finding(i18n.RefusedReportCharacters, apierr.Values{"characters": shown(unprintable)}))
 	}
 	return nil
 }
