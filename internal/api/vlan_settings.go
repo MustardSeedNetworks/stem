@@ -88,23 +88,25 @@ func (c *TestConfig) WithMarks(testType string, marks MarkSettings) (*TestConfig
 func checkMarks(c MarkSettings) error {
 	switch {
 	case c.DSCP != nil && *c.DSCP > modtypes.MaxDSCP:
-		return apierr.Invalid("dscp", fmt.Sprintf("There is no DSCP value %d.", *c.DSCP),
-			"Enter a value from 0 to 63, or leave it out.")
+		return refuse(apierr.InvalidInput, i18n.RefusedDSCPRange, apierr.Values{"value": *c.DSCP}).WithField("dscp")
 	case c.VLANID > modtypes.MaxVLANID:
-		return apierr.Invalid("vlanId", fmt.Sprintf("There is no VLAN %d.", c.VLANID),
-			"Enter an ID from 1 to 4094, or leave it out to send the frames without a tag.")
+		return refuse(apierr.InvalidInput, i18n.RefusedVLANRange, apierr.Values{"vlan": c.VLANID}).WithField("vlanId")
 	case c.VLANPriority > modtypes.MaxVLANPriority:
-		return apierr.Invalid("vlanPriority", fmt.Sprintf("The priority %d is outside 0 to 7.", c.VLANPriority),
-			"Choose a priority from 0 to 7.")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedVLANPriorityRange,
+			apierr.Values{"priority": c.VLANPriority},
+		).WithField("vlanPriority")
 	case c.VLANID == 0 && c.VLANPriority != 0:
-		return apierr.Invalid("vlanPriority", "A priority is part of a VLAN tag, and no VLAN ID is set.",
-			"Enter the VLAN ID, or leave the priority out.")
+		return refuse(apierr.InvalidInput, i18n.RefusedVLANPriorityAlone, nil).WithField("vlanPriority")
 	case c.VLANID == 0 && c.VLANSource != "":
-		return apierr.Invalid("vlanSource", "An address in the VLAN is set, and no VLAN ID.",
-			"Enter the VLAN ID, or leave the address out.")
+		return refuse(apierr.InvalidInput, i18n.RefusedVLANSourceAlone, nil).WithField("vlanSource")
 	case c.VLANSource != "" && !isHostIPv4(c.VLANSource):
-		return apierr.Invalid("vlanSource", fmt.Sprintf("%q is not an IPv4 address of a computer.", c.VLANSource),
-			"Enter a free address of the VLAN's network, such as 192.0.2.10.")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedVLANSource,
+			apierr.Values{"address": c.VLANSource},
+		).WithField("vlanSource")
 	}
 	return nil
 }
@@ -190,8 +192,7 @@ func noVLANInterface(port string, id uint16, cause error) error {
 	if cause != nil {
 		why.cause += ": " + cause.Error()
 	}
-	text := failed(why.failure)
-	return apierr.Wrap(why, apierr.InvalidInput, text.Message, text.Hint).WithField("vlanId")
+	return refuseFor(apierr.InvalidInput, why.failure).WithCause(why).WithField("vlanId")
 }
 
 // checkPairedWay refuses a plan for a paired device whose certificate could not be checked
@@ -216,43 +217,37 @@ func (p vlanPort) check(step RunPlanStep) error {
 		return nil
 	}
 	if p.tags {
-		return apierr.Invalid("vlanId",
-			fmt.Sprintf("Interface %s already puts its frames on a VLAN, and a second tag would hide it.", p.name),
-			"Leave the VLAN ID out to test on that VLAN, or choose the port itself.")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedVLANOnVLAN,
+			apierr.Values{valueInterface: p.name},
+		).WithField("vlanId")
 	}
 	iface, err := p.interfaceOn(vlan.VLANID)
 	hasInterface := iface.name != ""
 	if errors.Is(err, netif.ErrServiceVLAN) && (vlan.VLANSource == "" || certify.NeedsPairing(step.TestType)) {
-		return apierr.Invalid(
-			"vlanId",
-			fmt.Sprintf(
-				"The interface that port %s has on VLAN %d is of the 802.1ad kind, and Stem sends 802.1Q frames.",
-				p.name,
-				vlan.VLANID,
-			),
-			fmt.Sprintf("Give this computer an 802.1Q interface for VLAN %d on %s.", vlan.VLANID, p.name),
-		)
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedVLANServiceTag,
+			apierr.Values{valueInterface: p.name, "vlan": vlan.VLANID},
+		).WithField("vlanId")
 	}
 	if err != nil && !errors.Is(err, netif.ErrServiceVLAN) {
-		return apierr.Wrap(err, apierr.Unavailable,
-			fmt.Sprintf("Stem could not find out whether port %s has an interface on VLAN %d.", p.name, vlan.VLANID),
-			"Try again. If it happens again, check the service log (`stem logs`).")
+		return refuse(
+			apierr.Unavailable,
+			i18n.RefusedVLANInterfaceUnread,
+			apierr.Values{valueInterface: p.name, "vlan": vlan.VLANID},
+		).WithCause(err)
 	}
 	if certify.NeedsPairing(step.TestType) && !iface.usable() {
 		return noVLANInterface(p.name, vlan.VLANID, nil)
 	}
 	if !hasInterface && vlan.VLANSource == "" {
-		return apierr.Invalid(
-			"vlanSource",
-			fmt.Sprintf("Port %s has no interface on VLAN %d, so Stem has no address there to find the peer from.",
-				p.name, vlan.VLANID),
-			fmt.Sprintf(
-				"Enter a free address of that VLAN's network for this computer. For a paired device, or a peer "+
-					"behind a router, give this computer a VLAN interface for VLAN %d on %s instead.",
-				vlan.VLANID,
-				p.name,
-			),
-		)
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedVLANNoAddress,
+			apierr.Values{valueInterface: p.name, "vlan": vlan.VLANID},
+		).WithField("vlanSource")
 	}
 	if vlan.VLANSource == "" {
 		if err = p.unusable(iface, step); err != nil {
@@ -261,27 +256,27 @@ func (p vlanPort) check(step RunPlanStep) error {
 	}
 	largest := largestFrame(step)
 	if limit := p.mtu + ethernetBytes + modtypes.TagBytes; p.mtu > 0 && largest > limit {
-		return apierr.Invalid("frameSize",
-			fmt.Sprintf("Port %s sends frames of up to %d bytes with a VLAN tag, and this test has one of %d.",
-				p.name, limit, largest),
-			"Choose smaller frames, or raise the port's MTU.")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedVLANFrameLarge,
+			apierr.Values{valueInterface: p.name, valueLimit: limit, "size": largest},
+		).WithField("frameSize")
 	}
 	return nil
 }
 
 // unusable refuses a VLAN interface that a step needs and that is off or has no address.
 func (p vlanPort) unusable(iface vlanInterface, step RunPlanStep) error {
-	id := step.Config.marks(step.TestType).VLANID
-	lacks, repair := "is turned off", "Turn it on, with an IPv4 address of that VLAN's network"
-	switch {
-	case iface.on && iface.hasAddress:
+	if iface.on && iface.hasAddress {
 		return nil
-	case iface.on:
-		lacks, repair = "has no IPv4 address", "Give it an IPv4 address of that VLAN's network"
 	}
-	message := fmt.Sprintf("Interface %s, which port %s has on VLAN %d, %s.", iface.name, p.name, id, lacks)
-	return apierr.Invalid("vlanSource", message,
-		repair+", or enter a free address of the network here for this computer.")
+	why := i18n.RefusedVLANInterfaceOff
+	if iface.on {
+		why = i18n.RefusedVLANInterfaceNoIPv4
+	}
+	return refuse(apierr.InvalidInput, why, apierr.Values{
+		valueInterface: iface.name, "port": p.name, "vlan": step.Config.marks(step.TestType).VLANID,
+	}).WithField("vlanSource")
 }
 
 // largestFrame is the longest frame a step sends, its tag and FCS included.
@@ -318,24 +313,21 @@ func validateTaggedSizes(step RunPlanStep) error {
 		sizes := []uint32{plan.moduleConfig("", step, run).FrameSize}
 		if run.mix != nil {
 			if err := checkMixTest(step.TestType, run.label); err != nil {
-				return apierr.Invalid("frameSize", err.Error()+".", "Leave the mix out for this test.")
+				return refuse(apierr.InvalidInput, i18n.RefusedMixNotHere,
+					apierr.Values{"test": step.TestType, "mix": run.label}).WithCause(err).WithField("frameSize")
 			}
 			if err := modtypes.ValidateFrameMix(run.mix, smallest); err != nil {
-				return taggedSizeError(run.label+": "+err.Error(), smallest)
+				return refuse(apierr.InvalidInput, i18n.RefusedVLANMix,
+					apierr.Values{"mix": run.label, valueLimit: smallest}).WithCause(err).WithField("frameSize")
 			}
 			sizes = nil
 		}
 		for _, size := range sizes {
 			if size < smallest {
-				return taggedSizeError(fmt.Sprintf(
-					"A frame of %d bytes has no room for a VLAN tag and the test's data", size), smallest)
+				return refuse(apierr.InvalidInput, i18n.RefusedVLANFrameSmall,
+					apierr.Values{"size": size, valueLimit: smallest}).WithField("frameSize")
 			}
 		}
 	}
 	return nil
-}
-
-func taggedSizeError(message string, smallest uint32) error {
-	return apierr.Invalid("frameSize", message+".",
-		fmt.Sprintf("With a VLAN tag, which the frame size counts, choose at least %d bytes.", smallest))
 }

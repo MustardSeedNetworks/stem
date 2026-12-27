@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
@@ -224,7 +225,7 @@ func (s *Server) requesterOf(r *http.Request) (requester, error) {
 func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodDelete {
 		if err := s.runs.Clear(); err != nil {
-			writeError(w, r, runHistoryError(err, "The run history could not be cleared in full."))
+			writeError(w, r, runHistoryError(err, i18n.RefusedRunsNotCleared))
 			return
 		}
 		logging.Info("Run history cleared", "event", "run.history_cleared", "user", s.startedBy(r).account)
@@ -254,7 +255,7 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 				continue // removed since it was listed
 			}
 			if err != nil {
-				writeError(w, r, runHistoryError(err, "A stored run could not be read."))
+				writeError(w, r, runHistoryError(err, i18n.RefusedRunUnread))
 				return
 			}
 		}
@@ -268,7 +269,7 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if r.Method == http.MethodDelete {
 		if err := s.runs.Delete(id); err != nil {
-			writeError(w, r, runHistoryError(err, "The run could not be deleted."))
+			writeError(w, r, runHistoryError(err, i18n.RefusedRunNotDeleted))
 			return
 		}
 		logging.Info("Run deleted", "event", "run.deleted", "suiteId", id, "user", s.startedBy(r).account)
@@ -277,19 +278,15 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := s.runs.Get(id)
 	if err != nil {
-		writeError(w, r, runHistoryError(err, "The stored run could not be read."))
+		writeError(w, r, runHistoryError(err, i18n.RefusedRunUnread))
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, record)
 }
 
-func runHistoryError(err error, message string) *apierr.Error {
+func runHistoryError(err error, why i18n.Refusal) *apierr.Error {
 	if errors.Is(err, runstore.ErrNotFound) {
-		return apierr.Wrap(err, apierr.NotFound, "Stem holds no run with that ID.",
-			"It may have been deleted, or removed to make room for newer runs. "+
-				"Refresh the Results page to see the runs it holds.")
+		return refuse(apierr.NotFound, i18n.RefusedRunMissing, nil).WithCause(err)
 	}
-	return apierr.Wrap(err, apierr.Internal, message,
-		"Check that the `runs` folder in Stem's data directory belongs to the service, and the service log "+
-			"(`stem logs`) for the cause, then retry.")
+	return refuse(apierr.Internal, why, nil).WithCause(err)
 }

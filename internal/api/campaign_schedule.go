@@ -37,7 +37,7 @@ const (
 )
 
 func errTooManyScheduled() *apierr.Error {
-	return refuse(apierr.Conflict, i18n.RefusedCampaignsFull, apierr.Values{"limit": campaign.MaxScheduled})
+	return refuse(apierr.Conflict, i18n.RefusedCampaignsFull, apierr.Values{valueLimit: campaign.MaxScheduled})
 }
 
 // campaignStart is when a campaign asked for by startAt starts: then, or now
@@ -77,7 +77,7 @@ func (s *Server) scheduleCampaign(c campaign.Campaign) (campaign.Campaign, error
 	}
 	c.Status = campaign.Scheduled
 	if err := s.campaigns.Put(c); err != nil {
-		return campaign.Campaign{}, storageError(err, "The campaign")
+		return campaign.Campaign{}, storageError(err, "the campaign")
 	}
 	logging.Info("Campaign scheduled", "event", "campaign.scheduled", "campaignId", c.ID, "startAt", c.StartAt,
 		"devices", len(c.Devices), "user", c.StartedBy, "tokenId", c.APITokenID)
@@ -134,7 +134,7 @@ func (s *Server) cancelPlanned(why i18n.Cause, match func(campaign.Summary) bool
 func (s *Server) cancelLocked(c campaign.Campaign, why i18n.Cause) error {
 	if err := s.closeScheduled(c, campaign.Cancelled, why); err != nil {
 		_ = s.campaigns.Put(c)
-		return storageError(err, "The cancellation")
+		return storageError(err, "the cancellation")
 	}
 	return nil
 }

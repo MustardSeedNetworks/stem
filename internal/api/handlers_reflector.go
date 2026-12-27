@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	reflectorConfig "github.com/MustardSeedNetworks/stem/internal/reflector/config"
@@ -51,9 +54,7 @@ func (s *Server) handleReflectorConfigUpdate(w http.ResponseWriter, r *http.Requ
 	exec := s.reflectorExec
 	s.statsMu.RUnlock()
 	if exec != nil && exec.IsRunning() {
-		writeError(w, r, apierr.New(apierr.Conflict,
-			"The reflector is running, and its configuration cannot change while it runs.",
-			"Stop the reflector, save the configuration, then start it again."))
+		writeError(w, r, refuse(apierr.Conflict, i18n.RefusedReflectorRunning, nil))
 		return
 	}
 
@@ -125,37 +126,39 @@ func (s *Server) buildReflectorConfigUpdate(cfg *ReflectorConfig) ([]string, *re
 		var ok bool
 		safePort, ok = safeIntToUint16(cfg.PortFilter)
 		if !ok {
-			return nil, nil, apierr.Invalid("portFilter",
-				fmt.Sprintf("Port %d is outside the UDP port range.", cfg.PortFilter),
-				fmt.Sprintf("Enter a port from 1 to %d, or 0 for the profile's default.", math.MaxUint16))
+			return nil, nil, refuse(
+				apierr.InvalidInput,
+				i18n.RefusedReflectorPort,
+				apierr.Values{"port": strconv.Itoa(cfg.PortFilter)},
+			).WithField("portFilter")
 		}
 	}
 	if cfg.SignatureFilter != nil {
 		if len(cfg.SignatureFilter) != 1 {
-			return nil, nil, apierr.Invalid(
-				"signatureFilter",
-				fmt.Sprintf(
-					"%d signature filters were given; the reflector takes exactly one.",
-					len(cfg.SignatureFilter),
-				),
-				"Send a single signature filter.",
-			)
+			return nil, nil, refuse(
+				apierr.InvalidInput,
+				i18n.RefusedReflectorSignatures,
+				apierr.Values{"count": len(cfg.SignatureFilter)},
+			).WithField("signatureFilter")
 		}
 		if err := reflectorConfig.ValidateSignatureFilter(cfg.SignatureFilter[0]); err != nil {
-			return nil, nil, apierr.Wrap(
-				err,
+			return nil, nil, refuse(
 				apierr.InvalidInput,
-				fmt.Sprintf("Signature filter %q is not one stem knows.", cfg.SignatureFilter[0]),
-				"Choose all, ito, probeot, dataot, latency, rfc2544, y1564, custom or msn.",
-			).WithField("signatureFilter")
+				i18n.RefusedReflectorSignature,
+				apierr.Values{"filter": cfg.SignatureFilter[0]},
+			).WithCause(err).
+				WithField("signatureFilter")
 		}
 	}
 	if cfg.OUIFilter != "" {
 		candidate := reflectorConfig.Config{Filtering: reflectorConfig.FilterConfig{OUI: cfg.OUIFilter}}
 		if _, err := candidate.ParseOUI(); err != nil {
-			return nil, nil, apierr.Wrap(err, apierr.InvalidInput,
-				fmt.Sprintf("OUI filter %q is not a vendor prefix.", cfg.OUIFilter),
-				"Enter three bytes in hex, such as 00:C0:17.").WithField("ouiFilter")
+			return nil, nil, refuse(
+				apierr.InvalidInput,
+				i18n.RefusedReflectorOUI,
+				apierr.Values{"filter": cfg.OUIFilter},
+			).WithCause(err).
+				WithField("ouiFilter")
 		}
 	}
 
@@ -272,7 +275,7 @@ func (s *Server) handleReflectorAutostart(w http.ResponseWriter, r *http.Request
 		}
 	}
 	if err := save(state); err != nil {
-		writeError(w, r, storageError(err, "The start-at-boot choice"))
+		writeError(w, r, storageError(err, "the start-at-boot choice"))
 		return
 	}
 	logging.Info("reflector start at boot changed",
@@ -305,9 +308,11 @@ func (s *Server) acceptReflectorAutostart(
 }
 
 func unknownReflectorProfile(profile string) *apierr.Error {
-	return apierr.Invalid("profile",
-		fmt.Sprintf("Reflector profile %q is not one stem knows.", profile),
-		"Choose "+reflectorConfig.ProfileChoices()+".")
+	return refuse(
+		apierr.InvalidInput,
+		i18n.RefusedReflectorProfile,
+		apierr.Values{"profile": profile, "choices": strings.Join(reflectorConfig.Profiles(), ", ")},
+	).WithField("profile")
 }
 
 // applyReflectorDataplaneUpdate applies the config update to the dataplane.

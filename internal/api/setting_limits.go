@@ -197,7 +197,6 @@ func settingsBlock(testType string) string {
 
 func outsideLimit(name string, limit modtypes.SettingLimit) error {
 	why := limit.Failure(name)
-	text := failed(why)
-	return apierr.Wrap(&failureError{failure: why, cause: "a setting is outside its range"},
-		apierr.InvalidInput, text.Message, text.Hint).WithField(name)
+	return refuseFor(apierr.InvalidInput, why).
+		WithCause(&failureError{failure: why, cause: "a setting is outside its range"}).WithField(name)
 }

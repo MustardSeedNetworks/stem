@@ -102,9 +102,7 @@ func (s *Server) launchRun(target *runDevice, req TestStartRequest, by requester
 		return TestStartResponse{Status: "started", SuiteID: runID}, nil
 	}
 	if plan.Peer == "" {
-		return TestStartResponse{}, apierr.Invalid("peer",
-			"No peer is set: test traffic needs a reflector to send to.",
-			"Enter the peer's IP address (a host running `stem reflect` or the Reflector page), then start again.")
+		return TestStartResponse{}, refuse(apierr.InvalidInput, i18n.RefusedRunNoPeer, nil).WithField("peer")
 	}
 
 	if target != nil {
@@ -174,9 +172,7 @@ func (s *Server) checkRun(req TestStartRequest, steps []RunPlanStep) (string, li
 	}
 	iface, err := s.resolveTestInterface(req.Interface)
 	if err != nil {
-		return "", link, apierr.Invalid("interface",
-			"No network interface is selected for this run.",
-			"Choose the interface to test from in the run form, or pass `-i <interface>` to `stem test`.")
+		return "", link, refuse(apierr.InvalidInput, i18n.RefusedRunNoInterface, nil).WithField("interface")
 	}
 	// Re-validate interface exists before starting test (#42).
 	if err = checkInterfaceExists(iface); err != nil {
@@ -214,16 +210,8 @@ func (s *Server) checkSteps(steps []RunPlanStep) error {
 		if feature, gated := featureForTestType(step.TestType); gated && !s.hasFeature(feature) {
 			return s.testNeedsPro(feature)
 		}
-		if frameErr := validateFrameSizes(step); frameErr != nil {
-			return apierr.Wrap(
-				frameErr,
-				apierr.InvalidInput,
-				"The "+frameErr.Error()+".",
-				fmt.Sprintf(
-					"Set the frame size to at least %d bytes, or 0 for the test's default.",
-					MinExtendedFrameSize,
-				),
-			).WithField("frameSize")
+		if err := validateFrameSizes(step); err != nil {
+			return err
 		}
 		if settingErr := cmp.Or(
 			validateTestSettings(step),
@@ -299,9 +287,7 @@ func (s *Server) handleTestStop(w http.ResponseWriter, r *http.Request) {
 		stopped = s.endWaitingCampaign(r.Context())
 	}
 	if !stopped {
-		writeError(w, r, apierr.New(apierr.Conflict,
-			"No test or reflector is running, so there is nothing to stop.",
-			"Refresh the page to see the current run state."))
+		writeError(w, r, refuse(apierr.Conflict, i18n.RefusedNothingToStop, nil))
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: statusStopped})

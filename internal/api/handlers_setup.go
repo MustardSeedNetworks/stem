@@ -150,7 +150,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	default:
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", "none", err.Error())
-		writeError(w, r, storageError(err, "The administrator account"))
+		writeError(w, r, storageError(err, "the administrator account"))
 		return
 	}
 	// An unclaimed daemon publishes no CLI credential; the claim gives it an

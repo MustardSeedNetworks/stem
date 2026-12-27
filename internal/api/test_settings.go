@@ -3,7 +3,6 @@
 package api
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -54,8 +53,11 @@ func RepeatsTrials(testType string) bool {
 func checkTrials(testType string, trials int) error {
 	switch {
 	case trials != 0 && !RepeatsTrials(testType):
-		return apierr.Invalid("trials", testType+" does not repeat its measurement.",
-			"Leave the number of trials out. It applies to rfc2544_back_to_back and rfc2544_system_recovery.")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedTrialsNotUsed,
+			apierr.Values{"test": testType},
+		).WithField("trials")
 	default:
 		return nil
 	}
@@ -64,9 +66,11 @@ func checkTrials(testType string, trials int) error {
 // checkPathCheck refuses a path check no measurement could meet.
 func checkPathCheck(c *PathCheckTestConfig) error {
 	if c.MaxRTTMs <= 0 || c.MaxRTTMs < c.MinRTTMs {
-		return apierr.Invalid("maxRTTMs",
-			fmt.Sprintf("No path can meet a maximum RTT of %g ms with a minimum of %g ms.", c.MaxRTTMs, c.MinRTTMs),
-			"Set the highest baseline RTT that passes, above 0 and at least the minimum.")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedPathRTT,
+			apierr.Values{"maximum": c.MaxRTTMs, "minimum": c.MinRTTMs},
+		).WithField("maxRTTMs")
 	}
 	return nil
 }
@@ -76,17 +80,17 @@ func checkPathCheck(c *PathCheckTestConfig) error {
 func checkBandwidthProfile(testType string, c *Y1564TestConfig) error {
 	switch {
 	case c.EIR != 0 && !servicetest.TestsAboveCIR(testType):
-		return apierr.Invalid("eir", testType+" runs at the CIR and does not test the excess information rate.",
-			"Leave the EIR out, or run y1564_config or y1564.")
+		return refuse(apierr.InvalidInput, i18n.RefusedEIRNotTested, apierr.Values{"test": testType}).WithField("eir")
 	case c.Policing && !servicetest.TestsAboveCIR(testType):
-		return apierr.Invalid("policing", testType+" does not test traffic policing.",
-			"Turn it off, or run y1564_config or y1564.")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedPolicingNotTested,
+			apierr.Values{"test": testType},
+		).WithField("policing")
 	case c.CBS != 0:
-		return apierr.Invalid("cbs", "Stem does not test burst sizes, which Y.1564 makes optional.",
-			"Leave the CBS out.")
+		return refuse(apierr.InvalidInput, i18n.RefusedBurstNotTested, nil).WithField("cbs")
 	case c.EBS != 0:
-		return apierr.Invalid("ebs", "Stem does not test burst sizes, which Y.1564 makes optional.",
-			"Leave the EBS out.")
+		return refuse(apierr.InvalidInput, i18n.RefusedBurstNotTested, nil).WithField("ebs")
 	default:
 		return nil
 	}
@@ -107,7 +111,6 @@ func checkBroadcastTime(step RunPlanStep) error {
 	if longest-warmup < time.Second {
 		field, why = "warmup", i18n.OverBroadcastWarmup((longest - time.Second).Seconds())
 	}
-	text := failed(why)
-	return apierr.Wrap(&failureError{failure: why, cause: "the broadcast test could outlast its session"},
-		apierr.InvalidInput, text.Message, text.Hint).WithField(field)
+	return refuseFor(apierr.InvalidInput, why).
+		WithCause(&failureError{failure: why, cause: "the broadcast test could outlast its session"}).WithField(field)
 }

@@ -127,7 +127,7 @@ func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
 		if before.Status == campaign.Scheduled {
 			_ = s.campaigns.Put(before)
 		}
-		return campaign.Campaign{}, storageError(err, "The campaign")
+		return campaign.Campaign{}, storageError(err, "the campaign")
 	}
 	ctx, end := context.WithCancelCause(context.Background())
 	active := &activeCampaign{id: c.ID, tags: s.vlanTags.Hold(), end: end, done: make(chan struct{})}

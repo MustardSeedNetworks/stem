@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
 	"github.com/MustardSeedNetworks/stem/internal/support"
@@ -57,9 +58,7 @@ func (s *Server) handleSettingsBackup(w http.ResponseWriter, r *http.Request) {
 	s.statsMu.RLock()
 	if s.stateRefused != nil {
 		s.statsMu.RUnlock()
-		writeError(w, r, apierr.New(apierr.Precondition,
-			"Stem cannot read its reflector settings, so a backup would hold the defaults in their place.",
-			"Save the reflector settings again, or restore an earlier backup, then back up."))
+		writeError(w, r, refuse(apierr.Precondition, i18n.RefusedBackupReflectorSettings, nil))
 		return
 	}
 	backup := SettingsBackup{
@@ -84,8 +83,7 @@ func (s *Server) handleSettingsRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if fromLaterVersion(file) {
-		writeError(w, r, apierr.Invalid("version", "A later version of Stem made this backup.",
-			"Restore it on that version or a newer one."))
+		writeError(w, r, refuse(apierr.InvalidInput, i18n.RefusedBackupNewer, nil).WithField("version"))
 		return
 	}
 	r.Body = io.NopCloser(bytes.NewReader(file))
@@ -103,15 +101,13 @@ func (s *Server) handleSettingsRestore(w http.ResponseWriter, r *http.Request) {
 	s.reflectorMu.Lock()
 	defer s.reflectorMu.Unlock()
 	if s.runActive() {
-		writeError(w, r, apierr.New(apierr.Conflict,
-			"A test or the reflector is running, and the settings cannot change under it.",
-			"Stop it, then restore the backup again."))
+		writeError(w, r, refuse(apierr.Conflict, i18n.RefusedRestoreWhileRunning, nil))
 		return
 	}
 
 	warning := s.fitToHost(&backup)
 	if err := s.adoptBackup(backup); err != nil {
-		writeError(w, r, storageError(err, "The settings"))
+		writeError(w, r, storageError(err, "the settings"))
 		return
 	}
 

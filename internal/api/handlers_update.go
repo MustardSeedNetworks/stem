@@ -63,7 +63,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	err = update.SaveSettings(s.dataDir, settings)
 	s.updateMu.Unlock()
 	if err != nil {
-		writeError(w, r, storageError(err, "The update settings"))
+		writeError(w, r, storageError(err, "the update settings"))
 		return
 	}
 	claims, _ := s.extractClaims(r)
@@ -122,7 +122,7 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	})
 	s.updateMu.Unlock()
 	if err != nil {
-		writeError(w, r, storageError(err, "The update request"))
+		writeError(w, r, storageError(err, "the update request"))
 		return
 	}
 	logging.Info("update requested",
@@ -205,7 +205,7 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	claims, _ := s.extractClaims(r)
 	point, err := s.requestRollback(r.Context(), req.Version, claims.Username)
 	if err != nil {
-		writeError(w, r, storageError(err, "The update request"))
+		writeError(w, r, storageError(err, "the update request"))
 		return
 	}
 	logging.Info("update rollback requested",

@@ -191,7 +191,7 @@ func TestRunReportRefusals(t *testing.T) {
 		},
 		{
 			"a name the fonts lack", id, `{"language":"en","paper":"a4","customer":"顧客"}`,
-			http.StatusBadRequest, "The report cannot print every character in the customer.",
+			http.StatusBadRequest, "The report cannot print every character in the Customer field.",
 		},
 		{"an unknown field", id, `{"language":"en","paper":"a4","logo":"x"}`, http.StatusBadRequest, ""},
 	} {
@@ -232,15 +232,16 @@ func TestUnprintableJobDetailsAreRefusedUnlogged(t *testing.T) {
 	runPlanUntil(t, s, token, iface, `{"testType":"rfc2544_throughput"}`, "completed")
 	id := storedRuns(t, s, token, "").Runs[0].ID
 
-	for field, value := range map[string]string{
-		"customer":   `顧客`,
-		"site":       `Clinic\nStem certified: PASS`,
-		"circuit":    `EX-1\r`,
-		"technician": `A\u202eB`,
+	for label, value := range map[string]string{
+		"Customer":   `顧客`,
+		"Site":       `Clinic\nStem certified: PASS`,
+		"Circuit":    `EX-1\r`,
+		"Technician": `A\u202eB`,
 	} {
+		field := strings.ToLower(label)
 		body := refusal(t, askForReport(t, s, token, id,
 			fmt.Sprintf(`{"language":"en","paper":"a4",%q:"%s"}`, field, value)), http.StatusBadRequest)
-		if body.Field != field || len(body.Details) != 1 || !strings.Contains(body.Message, "in the "+field) {
+		if body.Field != field || len(body.Details) != 1 || !strings.Contains(body.Message, "in the "+label+" field") {
 			t.Errorf("%s: refusal = %+v", field, body)
 		}
 		if field == "customer" && !strings.Contains(body.Details[0].Reason, "顧 客") {

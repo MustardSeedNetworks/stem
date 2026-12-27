@@ -9,6 +9,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -127,37 +128,26 @@ func mapStartError(err error) error {
 }
 
 // storageError is a failure to persist something the operator asked to save:
-// the operating system's cause when roots recognises it (permission, a
+// the operating system's cause when roots recognizes it (permission, a
 // read-only file system), else an internal fault that says what was lost.
 func storageError(err error, what string) error {
 	// Whoever failed may already have said what and what to do.
 	if e, ok := errors.AsType[*apierr.Error](err); ok {
 		return e
 	}
-	if storedfile.Later(err) {
-		return apierr.Wrap(err, apierr.Precondition,
-			what+" could not be saved: a later version of Stem wrote the file, so it stays as it is.",
-			"Install that version again, or see `stem logs` for the file. Stem makes a new one once it is moved away.")
-	}
-	if storedfile.Damaged(err) {
-		return apierr.Wrap(err, apierr.Precondition,
-			what+" could not be saved: the file is damaged, so it stays as it is.",
-			"See `stem logs` for the file. Stem makes a new one once it is moved away.")
-	}
-	if storedfile.Denied(err) {
-		return apierr.Wrap(err, apierr.Precondition,
-			what+" could not be saved: Stem's account may not use the file, or others can change it.",
-			"See `stem logs` for the file, make the account Stem runs as its owner again, then retry.")
+	err = fmt.Errorf("save %s: %w", what, err)
+	switch {
+	case storedfile.Later(err):
+		return refuse(apierr.Precondition, i18n.RefusedNotSavedLater, nil).WithCause(err)
+	case storedfile.Damaged(err):
+		return refuse(apierr.Precondition, i18n.RefusedNotSavedDamaged, nil).WithCause(err)
+	case storedfile.Denied(err):
+		return refuse(apierr.Precondition, i18n.RefusedNotSavedDenied, nil).WithCause(err)
 	}
 	if e := classify.Cause(err); e != nil {
 		return e
 	}
-	return apierr.Wrap(
-		err,
-		apierr.Internal,
-		what+" could not be saved.",
-		"Check that the service's data directory is writable, and the service log (`stem logs`) for the cause, then retry.",
-	)
+	return refuse(apierr.Internal, i18n.RefusedNotSaved, nil).WithCause(err)
 }
 
 // interfaceMissing refuses an interface name this host does not have.
@@ -165,6 +155,6 @@ func interfaceMissing(name string) *apierr.Error {
 	return refuse(
 		apierr.InterfaceNotFound,
 		i18n.RefusedInterfaceMissing,
-		apierr.Values{"interface": name},
+		apierr.Values{valueInterface: name},
 	).WithField("interface")
 }

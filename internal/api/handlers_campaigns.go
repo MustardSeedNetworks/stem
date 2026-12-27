@@ -180,7 +180,7 @@ func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, r, storageError(err, "The removal of the campaign"))
+		writeError(w, r, storageError(err, "the removal of the campaign"))
 		return
 	}
 	logging.Info("Campaign deleted", "event", "campaign.deleted", "campaignId", id, "user", s.startedBy(r).account)

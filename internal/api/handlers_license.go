@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
@@ -266,7 +267,7 @@ func (s *Server) deactivateLicense(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.licenseManager.Deactivate(); err != nil {
-		writeError(w, r, storageError(err, "The license removal"))
+		writeError(w, r, storageError(err, "the license removal"))
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, StatusResponse{Status: "deactivated"})
@@ -288,8 +289,7 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.LicenseKey == "" {
-		writeError(w, r, apierr.Invalid("licenseKey", "No license key was entered.",
-			"Paste the whole key, which starts with MSN1., then activate."))
+		writeError(w, r, refuse(apierr.InvalidInput, i18n.RefusedLicenseKeyMissing, nil).WithField("licenseKey"))
 		return
 	}
 

@@ -65,21 +65,29 @@ func (s *Server) handleInterfaceSpeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if link.Mbps > 0 && req.Mbps > link.Mbps {
-		writeError(w, r, apierr.Invalid("mbps",
-			fmt.Sprintf("Interface %s carries %g Mbps, and an entry cannot raise that.", req.Name, link.Mbps)+
-				linkspeed.Of(link, linkspeed.Entry{}).Why(),
-			"Enter the speed of the path when it is slower than the link, or clear the entry."))
+		why := i18n.RefusedLinkSpeedAbove
+		switch linkspeed.Of(link, linkspeed.Entry{}).Limit {
+		case linkspeed.HalfDuplex:
+			why = i18n.RefusedLinkSpeedAboveHalf
+		case linkspeed.BondMember:
+			why = i18n.RefusedLinkSpeedAboveBond
+		}
+		writeError(w, r, refuse(apierr.InvalidInput, why, apierr.Values{valueInterface: req.Name, "speed": link.Mbps}).
+			WithField("mbps"))
 		return
 	}
 	entry := linkspeed.Entry{Mbps: req.Mbps, Reported: link.Mbps, Card: link.Card}
 	err := s.linkSpeeds.Enter(req.Name, entry)
 	if errors.Is(err, linkspeed.ErrOutOfRange) {
-		writeError(w, r, apierr.Invalid("mbps", fmt.Sprintf("No link runs at %g Mbps.", req.Mbps),
-			"Enter a speed from 1 to 800000 Mbps, or 0 to clear the entry."))
+		writeError(
+			w,
+			r,
+			refuse(apierr.InvalidInput, i18n.RefusedLinkSpeedRange, apierr.Values{"speed": req.Mbps}).WithField("mbps"),
+		)
 		return
 	}
 	if err != nil {
-		writeError(w, r, storageError(err, "The link speed"))
+		writeError(w, r, storageError(err, "the link speed"))
 		return
 	}
 	logging.Info("Link speed changed",
@@ -108,16 +116,15 @@ func (s *Server) addLinkSpeeds(ifaces []netif.InterfaceInfo) {
 func (s *Server) linkSpeed(iface string) (linkspeed.Speed, error) {
 	entered, err := s.linkSpeeds.All()
 	if storedfile.Refused(err) {
-		return linkspeed.Speed{}, apierr.Wrap(err, apierr.Precondition,
-			"Stem cannot use the file with the link speeds entered on this computer: "+
-				"it is damaged, or a later version of Stem wrote it.",
-			"On the interface, enter the speed of the link or clear it. "+
-				"Stem then starts a new file and keeps the old one under another name.").WithField("interface")
+		return linkspeed.Speed{}, refuse(
+			apierr.Precondition,
+			i18n.RefusedLinkSpeedsUnusable,
+			nil,
+		).WithCause(err).
+			WithField("interface")
 	}
 	if err != nil {
-		return linkspeed.Speed{}, apierr.Wrap(err, apierr.Internal,
-			"The link speeds entered on this computer could not be read.",
-			"Check the service log (`stem logs`) for the cause, then start again.")
+		return linkspeed.Speed{}, refuse(apierr.Internal, i18n.RefusedLinkSpeedsUnread, nil).WithCause(err)
 	}
 	link := s.linkOrLast(iface)
 	speed := linkspeed.Of(link, entered[iface])
@@ -149,31 +156,31 @@ func (s *Server) linkOrLast(iface string) linkspeed.Link {
 // linkReturning refuses to test on iface, whose speed nobody read before its card restarted
 // the link. Nobody has to connect anything.
 func linkReturning(iface string) error {
-	return apierr.Invalid("linkSpeed",
-		fmt.Sprintf("The link of interface %s is coming back: Stem changed a setting of its card.", iface),
-		"Start again in a few seconds.",
-	).WithCause(errLinkSpeed)
+	return refuse(
+		apierr.InvalidInput,
+		i18n.RefusedLinkReturning,
+		apierr.Values{valueInterface: iface},
+	).WithField("linkSpeed").
+		WithCause(errLinkSpeed)
 }
 
 // unknownSpeed refuses to test on iface, whose speed nobody gave. A port without a cable
 // reports none either, and entering a speed does not help there.
 func unknownSpeed(iface string, link bool) error {
 	if !link {
-		return apierr.Invalid(
-			"linkSpeed",
-			fmt.Sprintf("Interface %s has no link, so Stem cannot test it.", iface),
-			"Connect its cable and check that the other end is on, then start again.",
-		).WithCause(errLinkSpeed)
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedInterfaceNoLink,
+			apierr.Values{valueInterface: iface},
+		).WithField("linkSpeed").
+			WithCause(errLinkSpeed)
 	}
-	return apierr.Invalid(
-		"linkSpeed",
-		fmt.Sprintf("Interface %s does not say how fast its link is, so Stem cannot test it.", iface),
-		fmt.Sprintf(
-			"Enter its speed beside the interface in the web UI, or run `stem interface speed %s 1000` for "+
-				"1000 Mbps, then start again. Many virtual machines do not report one.",
-			iface,
-		),
-	).WithCause(errLinkSpeed)
+	return refuse(
+		apierr.InvalidInput,
+		i18n.RefusedLinkSpeedUnknown,
+		apierr.Values{valueInterface: iface},
+	).WithField("linkSpeed").
+		WithCause(errLinkSpeed)
 }
 
 // sessionLinkMbps is how fast the link that a paired session's test arrives on is, or

@@ -127,7 +127,7 @@ func (s *Server) handleRecoveryPasskeyComplete(w http.ResponseWriter, r *http.Re
 	default:
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", prevAlgorithm, err.Error())
-		writeError(w, r, storageError(err, "The new password"))
+		writeError(w, r, storageError(err, "the new password"))
 		return
 	}
 	setPasskeyCookie(w, passkey.Recovery, "", -1)

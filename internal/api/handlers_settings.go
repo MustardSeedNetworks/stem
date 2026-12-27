@@ -131,7 +131,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 	if state.Mode != req.Mode && !notSaved {
 		state.Mode = req.Mode
 		if err := s.saveReflectorState(state); err != nil {
-			writeError(w, r, storageError(err, "The role"))
+			writeError(w, r, storageError(err, "the role"))
 			return
 		}
 	}

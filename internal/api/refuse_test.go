@@ -22,8 +22,16 @@ import (
 // code, and its text stays in English.
 func inEnglishOnly() []string {
 	return []string{
-		"mapAuthError", // an Authorization header that no browser sends
-		"refuseFor",    // makes the refusals that have one
+		"checkNamedOnce",       // a request no page writes
+		"checkSpelling",        // a request no page writes
+		"handleModuleByName",   // the page asks for no module by a name of its own
+		"handleRuns",           // a query the page writes itself
+		"handleUnknownAddress", // an address no page asks for
+		"mapAuthError",         // an Authorization header that no browser sends
+		"planRun",              // the page offers only tests there are, and starts none without one
+		"refuseFor",            // makes the refusals that have one
+		"unusableMix",          // the page checks the sizes of a mix, and offers one only where it runs
+		"validateStruct",       // the shape of a request
 	}
 }
 
@@ -31,21 +39,9 @@ func inEnglishOnly() []string {
 // number here only goes down.
 func notWordedYet() map[string]int {
 	return map[string]int{
-		"errors.go":             4,
-		"handlers_backup.go":    3,
-		"handlers_license.go":   5,
-		"handlers_modules.go":   2,
-		"handlers_reflector.go": 6,
-		"handlers_report.go":    6,
-		"handlers_runs.go":      3,
-		"handlers_testing.go":   5,
-		"link_speed.go":         8,
+		"handlers_license.go":   4,
+		"link_speed.go":         1,
 		"middleware_license.go": 1,
-		"routes.go":             1,
-		"setting_limits.go":     3,
-		"test_settings.go":      7,
-		"validate.go":           1,
-		"vlan_settings.go":      15,
 	}
 }
 
@@ -171,11 +167,16 @@ func keysOf(t *testing.T, values ast.Expr) []string {
 	}
 	var keys []string
 	for _, element := range literal.Elts {
-		key, err := strconv.Unquote(element.(*ast.KeyValueExpr).Key.(*ast.BasicLit).Value)
-		if err != nil {
-			t.Fatal(err)
+		switch key := element.(*ast.KeyValueExpr).Key.(type) {
+		case *ast.BasicLit:
+			name, err := strconv.Unquote(key.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			keys = append(keys, name)
+		case *ast.Ident: // valueLimit is "limit".
+			keys = append(keys, strings.ToLower(strings.TrimPrefix(key.Name, "value")))
 		}
-		keys = append(keys, key)
 	}
 	slices.Sort(keys)
 	return keys
