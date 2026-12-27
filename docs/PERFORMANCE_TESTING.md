@@ -240,7 +240,8 @@ sudo stem test -i eth0 --peer 192.0.2.10 -t two_way_throughput \
 Up is from the test master to the reflector. The rates count whole frames, without
 the preamble and the gap. The reflector has to be paired, and it refuses a rate
 that its own link does not carry. It sends from UDP port 3843 and receives there,
-so every firewall on the path must let that port through.
+whatever port the device or `--peer-port` names, so every firewall on the path must
+let that port through.
 
 The first trial has both rates as you enter them. If a direction loses more than
 you allow, Stem lowers its rate and searches for the highest one that holds while
@@ -331,7 +332,7 @@ Defaults that matter, all visible in the run banner before traffic starts:
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--peer` | none (required) | reflector host name or IPv4 address |
-| `--peer-port` | 3842 | reflector UDP port; the test sends from port 12345, or from a free one if that is taken |
+| `--peer-port` | 3842 | reflector UDP port; the test sends from port 12345, or from a free one if that is taken; the two-way test always uses 3843 |
 | `--duration` / `-d` | 60 | seconds per trial |
 | `--frame-sizes` | `64,128,256,512,1024,1280,1518` | RFC 2544's frame-size ladder; Y.1564 uses its own default size unless you pass this (minimum 70 bytes) |
 | `--imix` | `none` | a mixed-size stream measured after the sizes: `simple` or `SIZE:WEIGHT,...`; Y.1564 runs only the EMIX unless you pass `--frame-sizes` |

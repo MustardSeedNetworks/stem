@@ -175,10 +175,11 @@ func testCommandBasicFlags() []FlagHelp {
 			LaymanDesc: "The remote reflector the test sends traffic to and back from",
 		},
 		{
-			Long:       "--peer-port",
-			Type:       TypeInteger,
-			Default:    "3842",
-			TechDesc:   "Reflector UDP port; the test sends from port 12345, or from a free one if that is taken",
+			Long:    "--peer-port",
+			Type:    TypeInteger,
+			Default: "3842",
+			TechDesc: "Reflector UDP port; the test sends from port 12345, or from a free one if that is taken. " +
+				"The two-way test always uses 3843",
 			LaymanDesc: "UDP port used by the reflector",
 		},
 		{
