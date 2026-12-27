@@ -156,7 +156,7 @@ func configureDefaultLogger(cfg *Config, output io.Writer) error {
 		AddSource:   cfg.AddSource,
 		ReplaceAttr: jsonReplaceAttr(format == logsetup.JSON),
 	}
-	kept := &tail{limit: recentBytes}
+	kept := new(logsetup.Tail)
 	encoder := logsetup.Encoder(io.MultiWriter(output, kept), format, opts)
 	logger := slog.New(tailHandler{Handler: newRedactor().NewHandler(encoder), tail: kept})
 	if cfg.Component != "" {
