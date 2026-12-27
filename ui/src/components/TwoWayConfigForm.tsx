@@ -81,6 +81,10 @@ export function TwoWayConfigForm({
     limit !== undefined && isAbove(rate, limit)
       ? t('linkSpeed.above', { mbps: shownMbps(limit) })
       : undefined;
+  const rateHints = {
+    upMbps: t('help:tooltips.testConfig.twoWay.upMbpsHelp'),
+    downMbps: t('help:tooltips.testConfig.twoWay.downMbpsHelp'),
+  };
 
   return (
     <div data-testid="two-way-config-form">
@@ -91,7 +95,7 @@ export function TwoWayConfigForm({
               <div>
                 <FormField
                   label={t(`testConfig.twoWay.${rate}`)}
-                  hint={t(`help:tooltips.testConfig.twoWay.${rate}Help`)}
+                  hint={rateHints[rate]}
                   error={errors[rate]?.message ?? tooMuch(asked[rate])}
                 >
                   {(control) => (
