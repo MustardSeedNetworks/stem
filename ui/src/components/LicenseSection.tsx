@@ -83,13 +83,16 @@ async function readActivation(
         : error,
     };
   }
-  let body: { message?: string } = {};
-  try {
-    body = (await response.json()) as typeof body;
-  } catch (error) {
-    replyNotJSON(error);
+  const body = (await response.json().catch(replyNotJSON)) as { isTrialMode?: boolean } | null;
+  if (!body) {
+    return { ok: true, message: '' };
   }
-  return { ok: true, message: body.message ?? '' };
+  return {
+    ok: true,
+    message: t(
+      body.isTrialMode ? 'settings:license.trialRunning' : 'settings:license.licenseActive',
+    ),
+  };
 }
 
 function tierName(tier: number, t: TFunction<['common', 'settings', 'errors']>): string {
@@ -203,7 +206,7 @@ function LicenseFeatures({ licenseInfo }: LicenseStatusProps): ReactElement | nu
       <div className="text-sm text-text-muted mb-2">{t('settings:license.enabledFeatures')}</div>
       <div className="flex flex-wrap gap-tight">
         {licenseInfo.features.map((feature) => (
-          <CategoryChip key={feature} label={feature} />
+          <CategoryChip key={feature} label={t(`settings:license.features.${feature}`)} />
         ))}
       </div>
     </div>

@@ -127,6 +127,10 @@
       "unavailable": {
         "message": "La gestión de licencias no pudo iniciarse en este equipo, por lo que ahora solo funciona el reflector.",
         "hint": "Ejecute `stem logs` en este equipo para ver el motivo, corríjalo y reinicie el servicio."
+      },
+      "not_saved": {
+        "message": "Se produjo un error mientras Stem guardaba la licencia o la prueba, por lo que es posible que no se haya guardado.",
+        "hint": "Ejecute `stem logs` en este equipo para ver el motivo y corríjalo. Después, reinicie el servicio y consulte Configuración > Licencia."
       }
     }
   },

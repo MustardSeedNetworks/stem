@@ -25,6 +25,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { LicenseFeature } from '../lib/licenseReason';
 import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
 import { logWarn } from '../utils/logger';
@@ -55,7 +56,7 @@ interface LicenseContextValue {
   loading: boolean;
   refresh: () => Promise<void>;
   /** True iff the active licence grants the feature. */
-  hasFeature: (feature: string) => boolean;
+  hasFeature: (feature: LicenseFeature) => boolean;
 }
 
 const LicenseContext = createContext<LicenseContextValue | null>(null);
@@ -130,7 +131,7 @@ export function LicenseProvider({
   }, [status, refresh]);
 
   const hasFeature = useCallback(
-    (feature: string): boolean => status?.features?.includes(feature) === true,
+    (feature: LicenseFeature): boolean => status?.features?.includes(feature) === true,
     [status],
   );
 

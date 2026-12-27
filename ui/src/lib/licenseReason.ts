@@ -1,5 +1,6 @@
 import type { LicenseStatus } from '../types/generated/license-status';
 
+export type LicenseFeature = NonNullable<LicenseStatus['features']>[number];
 export type LicenseReason = NonNullable<LicenseStatus['reason']>;
 
 // A record, so that a reason the daemon gains does not compile until it is here.
@@ -24,6 +25,7 @@ const REASONS: Record<LicenseReason, true> = {
   unreadable: true,
   not_in_force: true,
   unavailable: true,
+  not_saved: true,
 };
 
 /** `value` as a reason this page has sentences for (errors.json, license.reason). */

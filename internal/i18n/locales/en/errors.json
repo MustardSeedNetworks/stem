@@ -127,6 +127,10 @@
       "unavailable": {
         "message": "Licensing could not start on this host, so only the reflector works now.",
         "hint": "Run `stem logs` on this host to see why, fix it, then restart the service."
+      },
+      "not_saved": {
+        "message": "An error occurred while Stem was saving the license or trial, so it may not be saved.",
+        "hint": "Run `stem logs` on this host to see why, and fix it. Then restart the service and look in Settings > License."
       }
     }
   },

@@ -26,6 +26,33 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
 
+// TestEveryFeatureHasItsName: the License page lists what a license holds.
+func TestEveryFeatureHasItsName(t *testing.T) {
+	t.Parallel()
+	for _, language := range []string{"en", "es"} {
+		raw, err := os.ReadFile(filepath.Join("..", "i18n", "locales", language, "settings.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names struct {
+			License struct {
+				Features map[string]string `json:"features"`
+			} `json:"license"`
+		}
+		if err = json.Unmarshal(raw, &names); err != nil {
+			t.Fatal(err)
+		}
+		for _, feature := range license.ProFeatures() {
+			if names.License.Features[feature] == "" {
+				t.Errorf("%s: no name for %q", language, feature)
+			}
+		}
+		if got, want := len(names.License.Features), len(license.ProFeatures()); got != want {
+			t.Errorf("%s: names for %d features, Pro has %d", language, got, want)
+		}
+	}
+}
+
 // TestEveryLicenseReasonHasItsSentences fails when the API gives a reason that the
 // page cannot say.
 func TestEveryLicenseReasonHasItsSentences(t *testing.T) {
@@ -184,6 +211,55 @@ func removeTrial(t *testing.T, mgr *license.Manager) {
 	startTrial(t, mgr)
 	if err := mgr.Deactivate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestEveryRefusalHasAReason: roots gives none when saving fails or when what is saved
+// stands in the way of a trial, and the page has no sentence for a refusal without one.
+func TestEveryRefusalHasAReason(t *testing.T) {
+	t.Parallel()
+	issuer := licensetest.NewIssuer(t)
+	key := issuer.Key(t, license.TierProfessional, time.Time{})
+	refusal := func(t *testing.T, dir string, spoil func() error, path, body string) LicenseRefused {
+		t.Helper()
+		s := &Server{licenseManager: issuer.Manager(t, dir)}
+		if err := spoil(); err != nil {
+			t.Fatal(err)
+		}
+		handler := s.handleLicenseActivate
+		if path == "trial" {
+			handler = s.handleLicenseTrial
+		}
+		w := httptest.NewRecorder()
+		handler(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/"+path, strings.NewReader(body)))
+		if strings.Contains(w.Body.String(), dir) {
+			t.Errorf("the answer names the directory: %s", w.Body)
+		}
+		return decodeRefusal(t, w)
+	}
+
+	for path, body := range map[string]string{"activate": `{"licenseKey":"` + key + `"}`, "trial": ""} {
+		dir := filepath.Join(t.TempDir(), "license")
+		refused := refusal(t, dir, func() error { // a file where the directory belongs
+			return errors.Join(os.RemoveAll(dir), os.WriteFile(dir, nil, 0o600))
+		}, path, body)
+		if refused.Reason != license.ReasonNotSaved || refused.Code != apierr.Internal || refused.Hint == "" {
+			t.Errorf("%s that cannot be saved: %+v", path, refused)
+		}
+	}
+
+	for reason, file := range map[fndlicense.Reason]func(path string) error{
+		fndlicense.ReasonWrongDevice: func(path string) error { return os.WriteFile(path, make([]byte, 64), 0o600) },
+		license.ReasonUnreadable:     func(path string) error { return os.Mkdir(path, 0o700) },
+	} {
+		dir := t.TempDir()
+		if err := file(filepath.Join(dir, license.FileName)); err != nil {
+			t.Fatal(err)
+		}
+		refused := refusal(t, dir, func() error { return nil }, "trial", "")
+		if refused.Reason != reason || refused.Hint == "" {
+			t.Errorf("a trial beside a file that is %s: %+v", reason, refused)
+		}
 	}
 }
 

@@ -90,6 +90,29 @@ test.describe('the end of a license', () => {
     await expect(drawer.getByPlaceholder('MSN1.<payload>.<signature>')).toBeVisible();
     await expect(drawer.getByRole('button', { name: /trial/i })).toHaveCount(0);
   });
+
+  test('the License page names the features in Spanish, on a desk and on a phone', async ({ page }, info) => {
+    await setLanguage(page, 'stem-language', 'es');
+    await stubLicense(page, {
+      activated: true,
+      daysRemaining: 200,
+      features: ['reflector', 'reports', 'trafficgen', 'campaigns', 'api_tokens', 'rfc2544'],
+    });
+    await page.goto('/');
+    await rail(page, 'rail-settings').click();
+    await openSettingsTab(page, 'Licencia y actualizaciones');
+    const drawer = page.getByTestId('settings-drawer');
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const name of ['Informes PDF', 'Generador de tráfico', 'Campañas', 'Tokens de API']) {
+        await expect(drawer.getByText(name, { exact: true })).toBeInViewport({ ratio: 1 });
+      }
+      await info.attach(`license-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    }
+  });
 });
 
 /**

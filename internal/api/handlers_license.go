@@ -145,8 +145,8 @@ func maskedKey(key string) string {
 	return "…" + key[len(key)-shownKeyEnd:]
 }
 
-// messageWithoutFile is the message for an API token, which is not told where the
-// license file is. The reason and the hint stay, so a message that names the file is
+// messageWithoutFile is the message for whoever is not told where the license file is, as
+// an API token. The reason and the hint stay, so a message that names the file is
 // replaced whole, whatever its reason.
 func messageWithoutFile(status LicenseStatus) string {
 	if strings.Contains(status.Message, license.FileName) {
@@ -198,24 +198,48 @@ var errLicensingUnavailable = apierr.New(apierr.Unavailable,
 	"Check the service log (`stem logs`) for the licensing start-up error, fix it, then restart the service.")
 
 // activationRefused is a refused activation or trial as the operator sees
-// it: a rejected key carries its typed reason's message and next step.
-func (s *Server) activationRefused(result *fndlicense.ActivationResult) error {
-	if result.Reason != "" {
-		return apierr.New(apierr.InvalidInput, result.Message, result.Hint).WithField("licenseKey")
-	}
-	return apierr.New(apierr.Precondition, result.Message, s.proHint())
+// it, with its reason's message and next step.
+func activationRefused(result *fndlicense.ActivationResult) error {
+	return apierr.New(apierr.InvalidInput, result.Message, result.Hint).WithField("licenseKey")
 }
 
-// refuseActivation answers a refused activation or trial.
+// refuseActivation answers a refused activation. Without a reason of its own, saving
+// it failed.
 func (s *Server) refuseActivation(w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult) {
-	refuseLicense(w, r, s.activationRefused(result), result.Reason, result.ExpiresAt)
+	if result.Reason == "" {
+		refuseLicense(w, r, notSaved(result), license.ReasonNotSaved, time.Time{})
+		return
+	}
+	refuseLicense(w, r, activationRefused(result), result.Reason, result.ExpiresAt)
+}
+
+// refuseTrial answers a refused trial. What is saved here may be why, and then the
+// status has the reason.
+func (s *Server) refuseTrial(w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult) {
+	if status := LicenseStatusOf(s.licenseManager); result.Reason == "" && status.Reason != "" {
+		status.Message = messageWithoutFile(status)
+		refuseForStatus(w, r, apierr.Precondition, status)
+		return
+	}
+	s.refuseActivation(w, r, result)
+}
+
+// notSaved keeps the cause, which can name a file, for the log.
+func notSaved(result *fndlicense.ActivationResult) error {
+	return apierr.Wrap(errors.New(result.Message), apierr.Internal,
+		"An error occurred while Stem was saving the license or trial, so it may not be saved.",
+		"Run `stem logs` on this host to see why, and fix it. Then restart the service and look in Settings > License.")
 }
 
 // refuseWithoutLicensing answers a license change on a host where licensing
 // could not start.
 func (s *Server) refuseWithoutLicensing(w http.ResponseWriter, r *http.Request) {
-	status := licensingUnavailable(s.licenseError)
-	refuseLicense(w, r, apierr.New(apierr.Unavailable, status.Message, status.Hint), status.Reason, time.Time{})
+	refuseForStatus(w, r, apierr.Unavailable, licensingUnavailable(s.licenseError))
+}
+
+// refuseForStatus writes a refusal whose reason is the state of the license itself.
+func refuseForStatus(w http.ResponseWriter, r *http.Request, code apierr.Code, status LicenseStatus) {
+	refuseLicense(w, r, apierr.New(code, status.Message, status.Hint), status.Reason, status.ExpiresAt)
 }
 
 // refuseLicense writes a refusal with its reason beside the text, so that the
@@ -298,7 +322,7 @@ func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		result := s.licenseManager.StartTrial()
 		if !result.Success {
-			s.refuseActivation(w, r, result)
+			s.refuseTrial(w, r, result)
 			return
 		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)

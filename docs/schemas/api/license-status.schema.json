@@ -34,7 +34,21 @@
         },
         "features": {
           "items": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "reflector",
+              "api_tokens",
+              "campaigns",
+              "mef",
+              "reports",
+              "rfc2544",
+              "rfc2889",
+              "rfc6349",
+              "trafficgen",
+              "tsn",
+              "y1564",
+              "y1731"
+            ]
           },
           "type": "array"
         },
@@ -79,7 +93,8 @@
             "trial_start",
             "unreadable",
             "not_in_force",
-            "unavailable"
+            "unavailable",
+            "not_saved"
           ]
         },
         "saved": {
