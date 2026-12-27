@@ -5,6 +5,7 @@ package refsession
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
@@ -142,7 +143,8 @@ type Server struct {
 
 	mu      sync.Mutex
 	current *Session
-	revoked bool
+	// refusing is why no more sessions are granted, or empty.
+	refusing Reason
 	// checked is when the last check was answered.
 	checked time.Time
 }
@@ -219,13 +221,16 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 // Revoke ends the session in progress and grants no more: the pairing was
 // replaced or turned off.
-func (s *Server) Revoke() {
+func (s *Server) Revoke() { s.refuse(ReasonRevoked) }
+
+// refuse ends the session in progress and grants no more, both for the first why given.
+func (s *Server) refuse(why Reason) {
 	s.mu.Lock()
-	s.revoked = true
+	s.refusing = cmp.Or(s.refusing, why)
 	current := s.current
 	s.mu.Unlock()
 	if current != nil {
-		current.end(ReasonRevoked)
+		current.end(why)
 	}
 }
 
@@ -331,14 +336,14 @@ func (s *Server) control(ctx context.Context, conn net.Conn, st *stranger, trust
 // that comes too soon after the last is dropped, and the test master asks again.
 func (s *Server) answerCheck(conn net.Conn) {
 	s.mu.Lock()
-	revoked, soon := s.revoked, time.Since(s.checked) < checkEvery
-	if !revoked && !soon {
+	refusing, soon := s.refusing, time.Since(s.checked) < checkEvery
+	if refusing == "" && !soon {
 		s.checked = time.Now()
 	}
 	s.mu.Unlock()
 	switch {
-	case revoked:
-		_ = writeMessage(conn, msgRefused, refusal{Reason: ReasonRevoked})
+	case refusing != "":
+		_ = writeMessage(conn, msgRefused, refusal{Reason: refusing})
 	case !soon:
 		state := s.state()
 		state.MaxMbps, state.SendsToo = s.limits.RateMbps, s.farEnd != nil
@@ -384,8 +389,8 @@ func (s *Server) begin(ctx context.Context, conn net.Conn, peer netip.Addr, r Re
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
-	case s.revoked:
-		return nil, ReasonRevoked
+	case s.refusing != "":
+		return nil, s.refusing
 	case s.current != nil && s.current.over():
 		return nil, ReasonEnding
 	case s.current != nil:

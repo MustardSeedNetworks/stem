@@ -84,6 +84,9 @@ func (h *Host) Unpair() error {
 func (h *Host) Close() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.server != nil {
+		h.server.refuse(ReasonIdle) // Not revoked: the test master's code stays good.
+	}
 	h.close()
 }
 
