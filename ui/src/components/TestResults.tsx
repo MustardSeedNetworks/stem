@@ -179,7 +179,9 @@ export function TestResults({
       headerAction={<StatusPill tone={outcome.tone} label={outcome.label} />}
       data-testid="test-results"
     >
-      <p className="text-base font-semibold text-text-primary">{testName(result.testType)}</p>
+      <p className="text-base font-semibold text-text-primary">
+        {result.testType && testName(result.testType)}
+      </p>
       <p className="text-sm text-text-muted">
         {t('results.moduleName', { module: moduleLabel(result.module) })}
       </p>

@@ -39,12 +39,6 @@ export const defaultTwoWayConfig: TwoWayConfig = {
   duration: 60,
 };
 
-/** Each direction with its rate and its allowed loss. */
-const DIRECTIONS = [
-  { title: 'toReflector', rate: 'upMbps', loss: 'maxLossUpPct' },
-  { title: 'fromReflector', rate: 'downMbps', loss: 'maxLossDownPct' },
-] as const;
-
 const SIZE_FIELDS: 'frameSize'[] = ['frameSize'];
 
 interface TwoWayConfigFormProps {
@@ -81,21 +75,35 @@ export function TwoWayConfigForm({
     limit !== undefined && isAbove(rate, limit)
       ? t('linkSpeed.above', { mbps: shownMbps(limit) })
       : undefined;
-  const rateHints = {
-    upMbps: t('help:tooltips.testConfig.twoWay.upMbpsHelp'),
-    downMbps: t('help:tooltips.testConfig.twoWay.downMbpsHelp'),
-  };
+  const directions = [
+    {
+      title: t('testConfig.twoWay.toReflector'),
+      rate: 'upMbps',
+      rateLabel: t('testConfig.twoWay.upMbps'),
+      rateHint: t('help:tooltips.testConfig.twoWay.upMbpsHelp'),
+      loss: 'maxLossUpPct',
+      lossLabel: t('testConfig.twoWay.maxLossUpPct'),
+    },
+    {
+      title: t('testConfig.twoWay.fromReflector'),
+      rate: 'downMbps',
+      rateLabel: t('testConfig.twoWay.downMbps'),
+      rateHint: t('help:tooltips.testConfig.twoWay.downMbpsHelp'),
+      loss: 'maxLossDownPct',
+      lossLabel: t('testConfig.twoWay.maxLossDownPct'),
+    },
+  ] as const;
 
   return (
     <div data-testid="two-way-config-form">
       <div className="stack-lg">
-        {DIRECTIONS.map(({ title, rate, loss }) => (
-          <FormSection key={rate} title={t(`testConfig.twoWay.${title}`)}>
+        {directions.map(({ title, rate, rateLabel, rateHint, loss, lossLabel }) => (
+          <FormSection key={rate} title={title}>
             <div className="grid gap-default sm:grid-cols-2">
               <div>
                 <FormField
-                  label={t(`testConfig.twoWay.${rate}`)}
-                  hint={rateHints[rate]}
+                  label={rateLabel}
+                  hint={rateHint}
                   error={errors[rate]?.message ?? tooMuch(asked[rate])}
                 >
                   {(control) => (
@@ -110,7 +118,7 @@ export function TwoWayConfigForm({
                 <RateLimit mbps={limit} />
               </div>
               <FormField
-                label={t(`testConfig.twoWay.${loss}`)}
+                label={lossLabel}
                 hint={t('help:tooltips.testConfig.twoWay.maxLossHelp')}
                 error={errors[loss]?.message}
               >
