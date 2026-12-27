@@ -238,6 +238,13 @@ describe('LicenseNotice', () => {
       'en Configuración > Licencia',
     ],
     [
+      'newer_version',
+      'A newer version of Stem',
+      'Install the newer version again',
+      'Una versión más reciente de Stem',
+      'Vuelva a instalar la versión de Stem que guardó la licencia',
+    ],
+    [
       'not_in_force',
       'not in force',
       'in Settings > License',

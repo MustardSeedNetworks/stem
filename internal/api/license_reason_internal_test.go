@@ -252,7 +252,7 @@ func TestALicenseOfANewerVersion(t *testing.T) {
 func TestNoReasonTellsAnAPITokenWhereTheLicenseIs(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	for _, reason := range fndlicense.Reasons() {
+	for _, reason := range license.Reasons() {
 		message, hint, said := unusableFile(&fndlicense.RejectError{
 			Reason: reason, Message: "The license file " + filepath.Join(dir, license.FileName) + " is refused.",
 		})
