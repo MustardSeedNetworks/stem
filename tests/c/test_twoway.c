@@ -86,7 +86,7 @@ static uint64_t      own_after;
 static uint64_t      own_returned;
 static uint64_t      own_badly_built;
 static uint64_t      own_hears;  /* Own frames that say that they are answered */
-static uint64_t      peer_hears; /* The other end's */
+static uint64_t      peer_hears; /* The other end's, while this end still sent */
 static bool          peer_never_ends;
 static uint32_t      bursts;
 static bool          drops_told;
@@ -166,6 +166,7 @@ static void peer_sends(void)
     while (peer_next_ns <= clock_ns && fake_echoed_count + 2 <= FAKE_ECHO_DEPTH) {
         static uint32_t number;
         const uint64_t  since = peer_next_ns - peer_began_ns;
+        const bool      sends = since + c->peer_late_ns < 3 * SECOND_NS; /* This end, still */
         uint8_t         phase = (uint8_t)(since / SECOND_NS);
         if (phase > 2) {
             if (!peer_never_ends) {
@@ -186,10 +187,10 @@ static void peer_sends(void)
             continue;
         }
         arrive(frame, sizeof(frame), 0);
-        peer_hears += hears;
+        peer_hears += hears && sends;
         if (measured && one_in(c->repeat_one_in, number + 1)) {
             path_repeated++;
-            peer_hears += hears;
+            peer_hears += hears && sends;
             arrive(frame, sizeof(frame), 0);
         }
     }
@@ -450,7 +451,9 @@ static void check_long_queue(rfc2544_ctx_t *ctx, bool never_ends, uint64_t want_
     twoway_progress_t    progress;
     const uint64_t       began = clock_ns;
     expect("result", (uint64_t)-twoway_run_trial(ctx, &trial, &out), 0);
-    expect("tenths of a second", (clock_ns - began) / (SECOND_NS / 10), want_tenths);
+    /* The last frame comes just before its half second is full. */
+    expect("tenths of a second", (clock_ns - began + SECOND_NS / 20) / (SECOND_NS / 10),
+           want_tenths);
     expect("received", (out.frames_received + 50) / 100, 50);
     expect("of", peer_sent, 10000);
     expect("overlapped", out.overlapped, false);
