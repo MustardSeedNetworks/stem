@@ -271,6 +271,7 @@
       "bannerBody": "Las pruebas y el reflector solo funcionan en Linux x86_64, instalado desde el paquete .deb o .rpm.",
       "startDisabledTooltip": "El modo Reflector no está disponible en esta plataforma. Necesita Linux x86_64 y el paquete .deb o .rpm."
     },
+    "notSaved": "Stem no puede usar el archivo con la configuración del reflector, así que este rol solo se mantiene hasta que Stem se reinicie. La página Reflector indica qué hacer.",
     "switchError": {
       "label": "Fallo el cambio de rol:",
       "dismiss": "Descartar",
@@ -347,6 +348,7 @@
         "memlock_limit": "El límite de memoria bloqueada es demasiado bajo para los búferes de recepción.",
         "not_built": "Esta edición no tiene ruta de paquetes XDP.",
         "vlan_stripping": "Stem no puede asegurar que la interfaz deje las etiquetas VLAN en las tramas recibidas, así que usa AF_PACKET para conservarlas.",
+        "vlan_file_unreadable": "Stem no puede usar el archivo en el que anota las tarjetas de red que ha cambiado (vlan-stripping.json), así que no cambia ninguna y usa AF_PACKET para conservar las etiquetas VLAN. La guía de despliegue (docs/DEPLOYMENT.md) indica qué hacer.",
         "jumbo_mtu": "El MTU de la interfaz es mayor de lo que cabe en una trama XDP, así que Stem usa AF_PACKET para conservar las tramas jumbo.",
         "library_missing": "Falta la biblioteca libxdp, así que Stem usa AF_PACKET, que es más lento. Instale el paquete libxdp (libxdp1 en Debian y Ubuntu)."
       }
@@ -483,7 +485,8 @@
     "limitLabel": "Límite de tasa (Mbps)",
     "limitHint": "Opcional. Déjelo vacío para que una prueba use toda la línea: un límite menor puede convertirse en el resultado de la prueba.",
     "limited": "Las pruebas pueden usar como máximo {{mbps}} Mbps.",
-    "restored": "Este emparejamiento procede de una copia de seguridad. Si el equipo en el que se hizo la copia sigue en uso, ambos responden ahora al mismo código. Sustituya el código en uno de ellos."
+    "restored": "Este emparejamiento procede de una copia de seguridad. Si el equipo en el que se hizo la copia sigue en uso, ambos responden ahora al mismo código. Sustituya el código en uno de ellos.",
+    "unreadable": "Este reflector tiene un emparejamiento guardado que Stem no puede leer: el archivo está dañado o lo escribió una versión posterior de Stem. Las pruebas que necesitan emparejamiento no se ejecutan hasta que cree un código nuevo y vuelva a emparejar el maestro de pruebas. Stem conservará el archivo anterior con otro nombre."
   },
   "paired": {
     "title": "Reflector emparejado",

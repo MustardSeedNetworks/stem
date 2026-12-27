@@ -11,12 +11,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 func open(t *testing.T, dir string) *device.Store {
 	t.Helper()
-	s, err := device.Open(dir)
+	s, err := device.Open(dir, trust(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +189,7 @@ func TestAnUnusableFileIsKept(t *testing.T) {
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			s, err := device.Open(dir)
+			s, err := device.Open(dir, trust(t))
 			if !errors.Is(err, device.ErrUnusable) {
 				t.Fatalf("Open = %v, want ErrUnusable", err)
 			}
@@ -263,7 +267,7 @@ func TestAFileThatWouldConfuseDevicesIsUnusable(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, device.FileName), []byte(content), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := device.Open(dir); !errors.Is(err, device.ErrUnusable) {
+			if _, err := device.Open(dir, trust(t)); !errors.Is(err, device.ErrUnusable) {
 				t.Errorf("Open = %v, want ErrUnusable", err)
 			}
 		})
@@ -279,5 +283,40 @@ func TestAFileIsReadAsItWouldBeStored(t *testing.T) {
 	}
 	if got := list(t, open(t, dir)); len(got) != 1 || got[0].Name != "Oslo" || got[0].Address != "192.0.2.1" {
 		t.Errorf("the list is %+v, want the name and address without spaces", got)
+	}
+}
+
+func trust(t *testing.T) securedir.Options {
+	t.Helper()
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return trust
+}
+
+func TestARefusedDeviceListStaysAsItIs(t *testing.T) {
+	t.Parallel()
+	for name, content := range storedfiletest.Refused(t, []byte(deviceFileOf(entry("x", "a", "192.0.2.1")))) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path := filepath.Join(dir, device.FileName)
+			storedfiletest.Put(t, path, content)
+			s, err := device.Open(dir, trust(t))
+			if !errors.Is(err, device.ErrUnusable) {
+				t.Errorf("Open = %v, want ErrUnusable", err)
+			}
+			if _, err = s.List(); !errors.Is(err, device.ErrUnusable) {
+				t.Errorf("List = %v, want ErrUnusable", err)
+			}
+			if _, err = s.Add(device.Target{Name: "b", Address: "192.0.2.9", Port: 1}); !errors.Is(
+				err,
+				device.ErrUnusable,
+			) {
+				t.Errorf("Add = %v, want ErrUnusable", err)
+			}
+			storedfiletest.Unchanged(t, path, content)
+		})
 	}
 }

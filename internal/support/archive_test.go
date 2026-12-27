@@ -368,7 +368,7 @@ func TestAFullRunHistoryCanBeRestored(t *testing.T) {
 	}
 	got := readTree(t, target)
 	delete(got, instance.LockFileName)
-	files[pairing.RestoredFile] = pairing.RestoredMark
+	files[pairing.RestoredFile] = `{"format":1,"restored":true}`
 	if !maps.Equal(got, files) {
 		t.Errorf("%d files came back of %d", len(got), len(files))
 	}
@@ -750,16 +750,13 @@ func TestARestoreLeavesOutAnUnknownPairingFile(t *testing.T) {
 
 // A backup replaces the devices, so the secrets of the ones there were must go.
 func TestARestoreLeavesNoPairingOfADeviceItReplaced(t *testing.T) {
-	trust, err := credstore.ProcessTrust()
-	if err != nil {
-		t.Fatal(err)
-	}
+	trust := processTrust(t)
 	pairedWith := func(name string) (string, string) {
 		dir := realTempDir(t)
-		devices, openErr := device.Open(dir)
+		devices, openErr := device.Open(dir, trust)
 		saved, addErr := devices.Add(device.Target{Name: name, Address: "192.0.2.10", Port: 3842})
 		_, code, codeErr := pairing.NewStore(realTempDir(t), trust).Create("192.0.2.10:3842", 0)
-		if err = errors.Join(
+		if err := errors.Join(
 			openErr, addErr, codeErr, pairing.NewStore(dir, trust).SaveDevice(saved.ID, code),
 		); err != nil {
 			t.Fatal(err)

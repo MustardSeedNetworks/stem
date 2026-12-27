@@ -10,6 +10,8 @@
   "campaigns": {
     "label": "Campaigns",
     "description": "One test plan, run against several devices in turn.",
+    "leftOut_one": "{{count}} campaign is not shown: another version of Stem wrote its file, or the file is damaged. It stays in {{folder}}.",
+    "leftOut_other": "{{count}} campaigns are not shown: another version of Stem wrote their files, or the files are damaged. They stay in {{folder}}.",
     "newTitle": "New campaign",
     "what": "Stem tests the devices one after the other, so that they do not measure each other. Nothing else can run meanwhile, and an update waits.",
     "devices": "Devices",
@@ -127,6 +129,8 @@
     "status": "Status",
     "scope_one": "Kept by this Stem · {{count}} of {{max}} runs",
     "scope_other": "Kept by this Stem · {{count}} of {{max}} runs",
+    "leftOut_one": "{{count}} run is not shown: another version of Stem wrote its file, or the file is damaged. It stays in {{folder}}.",
+    "leftOut_other": "{{count}} runs are not shown: another version of Stem wrote their files, or the files are damaged. They stay in {{folder}}.",
     "exportCsv": "Export CSV",
     "exportJson": "Export JSON",
     "confirmDeleteTitle": "Delete this run?",

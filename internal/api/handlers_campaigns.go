@@ -46,7 +46,8 @@ type CampaignRequest struct {
 type CampaignList struct {
 	Campaigns []campaign.Summary `json:"campaigns"`
 	// Limit is how many campaigns Stem keeps; the oldest is removed first.
-	Limit int `json:"limit"`
+	Limit   int      `json:"limit"`
+	LeftOut *LeftOut `json:"leftOut,omitempty"`
 }
 
 func (s *Server) campaignRoutes() []route.Route {
@@ -113,7 +114,10 @@ func openCampaigns(dataDir string, trust securedir.Options) (*campaign.Store, er
 func (s *Server) handleCampaigns(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK,
-			CampaignList{Campaigns: s.campaigns.List(), Limit: campaign.Limit})
+			CampaignList{
+				Campaigns: s.campaigns.List(), Limit: campaign.Limit,
+				LeftOut: leftOut(s.campaigns.Unread(), s.campaigns.Dir()),
+			})
 		return
 	}
 	var req CampaignRequest

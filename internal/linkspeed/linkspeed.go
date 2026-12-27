@@ -6,19 +6,16 @@
 package linkspeed
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
-	"os"
 	"path/filepath"
 	"sync"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
-	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 // FileName is the entered speeds' file in the data directory.
@@ -167,7 +164,8 @@ func (s *Store) All() (map[string]Entry, error) {
 	return s.read()
 }
 
-// Enter records an entry for iface; one of 0 Mbps forgets it.
+// Enter records an entry for iface; one of 0 Mbps forgets it. A file that cannot be read is
+// kept beside the new one, which holds this entry alone.
 func (s *Store) Enter(iface string, entry Entry) error {
 	if entry.Mbps != 0 && !inRange(entry.Mbps) {
 		return ErrOutOfRange
@@ -175,7 +173,7 @@ func (s *Store) Enter(iface string, entry Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	speeds, err := s.read()
-	if err != nil {
+	if err != nil && !storedfile.Refused(err) {
 		return err
 	}
 	speeds = maps.Clone(speeds)
@@ -186,15 +184,7 @@ func (s *Store) Enter(iface string, entry Entry) error {
 	if entry.Mbps == 0 {
 		delete(speeds, iface)
 	}
-	data, err := json.Marshal(speeds)
-	if err != nil {
-		return fmt.Errorf("save the link speeds: %w", err)
-	}
-	dir, err := securedir.Canonical(s.dataDir, s.trust)
-	if err != nil {
-		return fmt.Errorf("open the data directory: %w", err)
-	}
-	if err = securedir.WriteFile(filepath.Join(dir, FileName), data, s.trust); err != nil {
+	if err = storedfile.Replace(fileKind(), s.path(), speedFile{Speeds: speeds}, s.trust); err != nil {
 		return fmt.Errorf("save the link speeds: %w", err)
 	}
 	return nil
@@ -203,30 +193,32 @@ func (s *Store) Enter(iface string, entry Entry) error {
 // inRange refuses NaN too.
 func inRange(mbps float64) bool { return mbps >= minMbps && mbps <= maxMbps }
 
-func (s *Store) read() (map[string]Entry, error) {
-	dir, err := securedir.Canonical(s.dataDir, s.trust)
-	if err != nil {
-		return nil, fmt.Errorf("open the data directory: %w", err)
+func (s *Store) path() string { return filepath.Join(s.dataDir, FileName) }
+
+func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+
+// speedFile holds the speeds by interface.
+type speedFile struct {
+	Speeds map[string]Entry `json:"speeds"`
+}
+
+// Check refuses speeds that nobody could enter.
+func (f speedFile) Check() error {
+	for iface, entry := range f.Speeds {
+		if !inRange(entry.Mbps) {
+			return fmt.Errorf("%q: %w", iface, ErrOutOfRange)
+		}
 	}
-	file, err := securedir.OpenFile(filepath.Join(dir, FileName), os.O_RDONLY, s.trust)
+	return nil
+}
+
+func (s *Store) read() (map[string]Entry, error) {
+	content, err := storedfile.Read[speedFile](fileKind(), s.path(), s.trust)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]Entry{}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read the link speeds: %w", err)
 	}
-	defer func() { _ = file.Close() }()
-	var speeds map[string]Entry
-	err = json.NewDecoder(io.LimitReader(file, maxFileBytes)).Decode(&speeds)
-	for iface, entry := range speeds {
-		if !inRange(entry.Mbps) {
-			err = errors.Join(err, fmt.Errorf("%s: %w", iface, ErrOutOfRange))
-		}
-	}
-	if err != nil {
-		logging.Warn("the file of entered link speeds is damaged and counts as empty",
-			"event", "linkspeed.damaged", "file", FileName, "error", err)
-		return map[string]Entry{}, nil
-	}
-	return speeds, nil
+	return content.Speeds, nil
 }

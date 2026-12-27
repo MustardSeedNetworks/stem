@@ -43,6 +43,8 @@ function renderSwitch(overrides: Partial<RoleContextValue> = {}) {
     isSwitchingRole: false,
     roleSwitchError: null,
     clearRoleSwitchError,
+    roleNotSaved: false,
+    markRoleSaved: vi.fn(),
     ...overrides,
   };
   render(<Harness />);
@@ -61,6 +63,12 @@ describe('useRoleSwitch', () => {
     renderSwitch();
 
     expect(screen.getByTestId('rail-product-slot')).toHaveTextContent('Reflector');
+  });
+
+  it('says that a role holds only until a restart when it was not saved', () => {
+    renderSwitch({ roleNotSaved: true });
+
+    expect(screen.getByTestId('role-not-saved')).toHaveTextContent(/only until Stem restarts/);
   });
 
   it('does not switch without a confirmation', async () => {

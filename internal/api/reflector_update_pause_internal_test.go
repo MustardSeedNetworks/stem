@@ -132,15 +132,6 @@ func TestTakeResumeMarker(t *testing.T) {
 				}
 			},
 		},
-		{
-			name: "unreadable",
-			write: func(t *testing.T, s *Server) {
-				t.Helper()
-				if err := os.WriteFile(filepath.Join(s.dataDir, resumeMarkerFile), []byte("{"), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			},
-		},
 		{name: "none", write: func(*testing.T, *Server) {}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

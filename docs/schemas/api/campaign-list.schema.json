@@ -13,6 +13,9 @@
         },
         "limit": {
           "type": "integer"
+        },
+        "leftOut": {
+          "$ref": "#/$defs/LeftOut"
         }
       },
       "additionalProperties": false,
@@ -35,6 +38,22 @@
       "type": "object",
       "required": [
         "code"
+      ]
+    },
+    "LeftOut": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "folder": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "count",
+        "folder"
       ]
     },
     "Summary": {

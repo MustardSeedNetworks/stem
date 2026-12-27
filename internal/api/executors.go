@@ -62,6 +62,9 @@ func (s *Server) startReflector(run ReflectorConfig, release func()) error {
 	if s.twoWay.held() == "restart" {
 		return errFarEndGoesOn
 	}
+	if err := s.refusedSettings(); err != nil {
+		return err
+	}
 	if err := s.validateReflectorProfile(run.Profile); err != nil {
 		return err
 	}

@@ -19,6 +19,9 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
@@ -119,6 +122,14 @@ func dataDir(t *testing.T) string {
 	return dir
 }
 
+// nothing is a file that names no card.
+const nothing = `{"format":1,"cards":{}}`
+
+// noting is a file that names the card of [fakeCard]s with that address on iface.
+func noting(iface string) string {
+	return `{"format":1,"cards":{"` + iface + `":"02:00:00:00:00:01"}}`
+}
+
 // noted is what the file says, "" for no file.
 func noted(t *testing.T, dir string) string {
 	t.Helper()
@@ -133,7 +144,7 @@ func TestStrippingIsOffWhileSomebodyNeedsTheTags(t *testing.T) {
 	dir := dataDir(t)
 	card := &fakeCard{strips: true, address: "02:00:00:00:00:01"}
 	card.onChange = func() {
-		if got := noted(t, dir); got != `{"eth7":"02:00:00:00:00:01"}` {
+		if got := noted(t, dir); got != noting("eth7") {
 			t.Errorf("the card changes while the file says %q", got)
 		}
 	}
@@ -152,7 +163,7 @@ func TestStrippingIsOffWhileSomebodyNeedsTheTags(t *testing.T) {
 		t.Error("stripping is on again while the test still needs the tags")
 	}
 	test()
-	if !card.strips || noted(t, dir) != "{}" {
+	if !card.strips || noted(t, dir) != nothing {
 		t.Errorf("after the last one: strips %v, file %q", card.strips, noted(t, dir))
 	}
 }
@@ -202,7 +213,7 @@ func TestACardThatCannotBeStoppedIsRestored(t *testing.T) {
 			if !tc.card.strips {
 				t.Error("the card was left changed")
 			}
-			if left := noted(t, dir); left != "{}" {
+			if left := noted(t, dir); left != nothing {
 				t.Errorf("the next start would restore %s, and nothing is changed", left)
 			}
 		})
@@ -269,11 +280,11 @@ func TestTheNextStartRestoresTheCard(t *testing.T) {
 		strips bool
 		file   string
 	}{
-		"same card":             {&fakeCard{address: same}, true, "{}"},
-		"another card":          {&fakeCard{address: other}, false, "{}"},
-		"card gone":             {&fakeCard{gone: true}, false, "{}"},
-		"address unreadable":    {&fakeCard{address: same, unreadable: true}, false, `{"eth7":"` + same + `"}`},
-		"tried again next time": {&fakeCard{address: same, refuses: errDriver}, false, `{"eth7":"` + same + `"}`},
+		"same card":             {&fakeCard{address: same}, true, nothing},
+		"another card":          {&fakeCard{address: other}, false, nothing},
+		"card gone":             {&fakeCard{gone: true}, false, nothing},
+		"address unreadable":    {&fakeCard{address: same, unreadable: true}, false, noting("eth7")},
+		"tried again next time": {&fakeCard{address: same, refuses: errDriver}, false, noting("eth7")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := dataDir(t)
@@ -314,32 +325,32 @@ func TestALinkThatRestartsIsWaitedFor(t *testing.T) {
 	}
 }
 
-// What the file cannot have said is not acted on, and not lost either.
-func TestADamagedFileIsPutAside(t *testing.T) {
-	for name, content := range map[string]string{
-		"cut short":     `{"eth7":"02:00`,
-		"no such names": `{"eth7\u0000x":"02:00:00:00:00:01"}`,
-		"a path":        `{"../eth7":"02:00:00:00:00:01"}`,
-	} {
+// The file may name a card that has to be changed back, so nothing is written over one
+// that cannot be read, and no other card is changed without a note of it.
+func TestARefusedFileStaysAndNoCardChanges(t *testing.T) {
+	files := storedfiletest.Refused(t, []byte(noting("eth7")))
+	files["no such name"] = []byte(noting(`eth7\u0000x`))
+	files["a path"] = []byte(noting("../eth7"))
+	for name, content := range files {
 		t.Run(name, func(t *testing.T) {
 			dir := dataDir(t)
 			path := filepath.Join(dir, "vlan-stripping.json")
-			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			storedfiletest.Put(t, path, content)
 			card := &fakeCard{address: "02:00:00:00:00:01"}
 			keeper := vlantags.NewWith(dir, securedir.Options{}, card)
 			keeper.Restore()
 			if card.strips {
 				t.Error("a card was changed")
 			}
-			if aside, err := os.ReadFile(path + ".damaged"); err != nil || string(aside) != content {
-				t.Errorf("put aside: %q, %v", aside, err)
-			}
 			card.strips = true
-			if _, err := keeper.Keep(t.Context(), port); err != nil {
-				t.Errorf("with a new file: %v", err)
+			if _, err := keeper.Keep(t.Context(), port); !storedfile.Refused(err) || !card.strips {
+				t.Errorf("a test: %v, strips %v; want it refused and the card as it was", err, card.strips)
 			}
+			_, err := keeper.Keep(t.Context(), port)
+			if why := vlantags.WhyKept(err); why != packetpath.ReasonVLANFile {
+				t.Errorf("the reason for the slower path is %q", why)
+			}
+			storedfiletest.Unchanged(t, path, content)
 		})
 	}
 }

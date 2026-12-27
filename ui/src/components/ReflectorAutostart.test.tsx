@@ -11,6 +11,11 @@ vi.mock('../lib/reflectorAutostart', () => ({
   saveReflectorAutostart: vi.fn(),
 }));
 
+const { markRoleSaved } = vi.hoisted(() => ({ markRoleSaved: vi.fn() }));
+vi.mock('../contexts/RoleContext', () => ({
+  useRole: () => ({ role: 'test_master', markRoleSaved }),
+}));
+
 const config = (overrides: Partial<ReflectorConfig> = {}): ReflectorConfig => ({
   profile: 'all',
   signatureFilter: [],
@@ -59,6 +64,7 @@ describe('ReflectorAutostart', () => {
     });
     await waitFor(() => expect(toggle()).toBeChecked());
     expect(toggle()).toHaveAccessibleDescription(/on eth0/);
+    expect(markRoleSaved).toHaveBeenCalledWith('reflector');
   });
 
   it('shows what is recorded, and turns it off without an interface selected', async () => {
@@ -75,6 +81,7 @@ describe('ReflectorAutostart', () => {
 
     expect(saveReflectorAutostart).toHaveBeenCalledWith({ enabled: false });
     await waitFor(() => expect(toggle()).not.toBeChecked());
+    expect(markRoleSaved).toHaveBeenCalledWith('test_master');
   });
 
   it('offers the current selection when something else is recorded', async () => {
@@ -102,6 +109,7 @@ describe('ReflectorAutostart', () => {
     await userEvent.click(toggle());
 
     expect(await screen.findByTestId('start-error-approve')).toBeInTheDocument();
+    expect(markRoleSaved).not.toHaveBeenCalled();
     expect(toggle()).not.toBeChecked();
   });
 

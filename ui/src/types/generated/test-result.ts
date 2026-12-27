@@ -256,6 +256,7 @@ export interface PacketPath {
         | 'jumbo_mtu'
         | 'library_missing'
         | 'vlan_stripping'
+        | 'vlan_file_unreadable'
         | 'setup_failed'
       )
     | null;

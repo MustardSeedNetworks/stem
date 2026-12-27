@@ -5,13 +5,14 @@ package linkspeed_test
 import (
 	"errors"
 	"math"
-	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 func TestAnEntryLowersASpeedButNeverRaisesIt(t *testing.T) {
@@ -105,22 +106,24 @@ func TestEnteredSpeedsAreKeptByInterface(t *testing.T) {
 	}
 }
 
-// A damaged file must not keep anyone from testing or from entering a speed again.
-func TestADamagedFileCountsAsEmptyAndCanBeWrittenAgain(t *testing.T) {
-	for name, content := range map[string]string{
-		"not JSON": "eth0=1000", "no such speed": `{"eth0":{"mbps":-5}}`, "cut short": `{"eth0":{"mbps":100}`,
-	} {
+// An entry stands for a path slower than the link, so a file that cannot be read is no
+// empty one. Entering a speed starts a new file.
+func TestARefusedFileIsReplacedByAnEntry(t *testing.T) {
+	files := storedfiletest.Refused(t, []byte(`{"format":1,"speeds":{"eth0":{"mbps":50}}}`))
+	files["no such speed"] = []byte(`{"format":1,"speeds":{"eth0":{"mbps":-5}}}`)
+	for name, content := range files {
 		t.Run(name, func(t *testing.T) {
 			store, dir := newStore(t)
-			if err := os.WriteFile(filepath.Join(dir, linkspeed.FileName), []byte(content), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if all, err := store.All(); err != nil || len(all) != 0 {
+			path := filepath.Join(dir, linkspeed.FileName)
+			storedfiletest.Put(t, path, content)
+			if all, err := store.All(); !storedfile.Refused(err) {
 				t.Errorf("read as %v, %v", all, err)
 			}
+			storedfiletest.Unchanged(t, path, content)
 			if err := store.Enter("eth1", linkspeed.Entry{Mbps: 100}); err != nil {
 				t.Fatal(err)
 			}
+			storedfiletest.SetAside(t, path, content)
 			if all, err := store.All(); err != nil || len(all) != 1 || all["eth1"].Mbps != 100 {
 				t.Errorf("after an entry: %v, %v", all, err)
 			}

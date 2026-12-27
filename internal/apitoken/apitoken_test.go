@@ -5,15 +5,18 @@ package apitoken_test
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 func startTime() time.Time { return time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC) }
@@ -394,16 +397,16 @@ func assertUnusable(t *testing.T, s *apitoken.Store, openErr error, plaintext st
 	}
 }
 
+func refusedNames(t *testing.T) []string {
+	t.Helper()
+	return slices.Collect(maps.Keys(storedfiletest.Refused(t, []byte(`{"format":1,"tokens":[]}`))))
+}
+
 // A file this version cannot read refuses everything, is not overwritten by a
 // new token, and is replaced only when every token is revoked.
 func TestAFileItCannotUseRefusesEveryToken(t *testing.T) {
 	t.Parallel()
-	for name, change := range map[string]func(string) string{
-		"newer format": func(s string) string { return strings.Replace(s, `"format":1`, `"format":2`, 1) },
-		"no format":    func(s string) string { return strings.Replace(s, `"format":1,`, "", 1) },
-		"damaged":      func(s string) string { return s[:len(s)/2] },
-		"empty":        func(string) string { return "" },
-	} {
+	for _, name := range refusedNames(t) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
@@ -412,18 +415,15 @@ func TestAFileItCannotUseRefusesEveryToken(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			changed := change(string(original))
-			if err = os.WriteFile(tokenPath(dir), []byte(changed), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			changed := storedfiletest.Refused(t, original)[name]
+			storedfiletest.Put(t, tokenPath(dir), changed)
 			s, err := open(t, dir)
 			assertUnusable(t, s, err, plaintext)
-			if after, _ := os.ReadFile(tokenPath(dir)); string(after) != changed {
-				t.Error("the unusable file was changed")
-			}
+			storedfiletest.Unchanged(t, tokenPath(dir), changed)
 			if _, err = s.RevokeAll(); err != nil {
 				t.Fatalf("RevokeAll: %v", err)
 			}
+			storedfiletest.SetAside(t, tokenPath(dir), changed)
 			if _, err = mustOpen(t, dir).Authenticate(plaintext); !errors.Is(err, apitoken.ErrInvalid) {
 				t.Errorf("after RevokeAll: %v, want ErrInvalid", err)
 			}

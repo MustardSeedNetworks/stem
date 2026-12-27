@@ -92,6 +92,11 @@ function PairingCard(): ReactElement {
             })}
           </p>
         ) : null}
+        {pairing?.unreadable ? (
+          <Alert tone="warning">
+            <p data-testid="reflector-pairing-unreadable">{t('pairing.unreadable')}</p>
+          </Alert>
+        ) : null}
         {pairing?.restored ? (
           <Alert tone="warning">
             <p data-testid="reflector-pairing-restored">{t('pairing.restored')}</p>

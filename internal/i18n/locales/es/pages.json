@@ -10,6 +10,8 @@
   "campaigns": {
     "label": "Campañas",
     "description": "Un plan de pruebas para varios dispositivos, uno tras otro.",
+    "leftOut_one": "No se muestra {{count}} campaña: otra versión de Stem escribió su archivo, o el archivo está dañado. Sigue en {{folder}}.",
+    "leftOut_other": "No se muestran {{count}} campañas: otra versión de Stem escribió sus archivos, o los archivos están dañados. Siguen en {{folder}}.",
     "newTitle": "Nueva campaña",
     "what": "Stem prueba los dispositivos uno tras otro, para que no se midan entre sí. Mientras tanto no se puede ejecutar nada más, y una actualización espera.",
     "devices": "Dispositivos",
@@ -127,6 +129,8 @@
     "metrics": "Métricas",
     "scope_one": "Guardado en este Stem · {{count}} de {{max}} ejecuciones",
     "scope_other": "Guardado en este Stem · {{count}} de {{max}} ejecuciones",
+    "leftOut_one": "No se muestra {{count}} ejecución: otra versión de Stem escribió su archivo, o el archivo está dañado. Sigue en {{folder}}.",
+    "leftOut_other": "No se muestran {{count}} ejecuciones: otra versión de Stem escribió sus archivos, o los archivos están dañados. Siguen en {{folder}}.",
     "exportCsv": "Exportar CSV",
     "exportJson": "Exportar JSON",
     "confirmDeleteTitle": "¿Eliminar esta ejecución?",

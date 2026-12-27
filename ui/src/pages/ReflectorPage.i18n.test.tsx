@@ -79,6 +79,8 @@ function renderPage(stats: Partial<Stats> = {}, reflectorSupported = true): void
     isSwitchingRole: false,
     roleSwitchError: null,
     clearRoleSwitchError: vi.fn(),
+    roleNotSaved: false,
+    markRoleSaved: vi.fn(),
   };
   appContext.current = {
     interfaces: [eth0],

@@ -12,6 +12,8 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 func codeOfNewReflector(t *testing.T) pairing.Code {
@@ -122,26 +124,37 @@ func TestADeviceIDCannotLeaveTheDirectory(t *testing.T) {
 	}
 }
 
-func TestADamagedDevicePairingIsRefused(t *testing.T) {
-	s, dir := newStore(t)
+func TestARefusedDevicePairingIsReplacedByANewOne(t *testing.T) {
+	source, sourceDir := newStore(t)
 	code := codeOfNewReflector(t)
-	if err := s.SaveDevice("oslo", code); err != nil {
+	if err := source.SaveDevice("oslo", code); err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(dir, pairing.DevicesDir, "oslo.json")
-	for _, content := range []string{
-		"", "{}", `{"fingerprint":"` + code.Fingerprint + `","port":"3842","secret":"c2hvcnQ="}`,
-		`{"fingerprint":"AA:BB","port":"3842","secret":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}`,
-	} {
-		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := s.Device("oslo"); err == nil || errors.Is(err, pairing.ErrNotPaired) {
-			t.Errorf("%q: %v, want it refused as damaged", content, err)
-		}
-	}
-	// It does not keep the reflector from being paired again.
-	if err := s.SaveDevice("bergen", code); err != nil {
-		t.Error(err)
+	files := storedfiletest.RefusedAt(t, filepath.Join(sourceDir, pairing.DevicesDir, "oslo.json"))
+	files["a short secret"] = []byte(
+		`{"format":1,"fingerprint":"` + code.Fingerprint + `","port":"3842","secret":"c2hvcnQ="}`,
+	)
+	files["a short fingerprint"] = []byte(
+		`{"format":1,"fingerprint":"AA:BB","port":"3842","secret":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}`)
+	for name, content := range files {
+		t.Run(name, func(t *testing.T) {
+			s, dir := newStore(t)
+			if err := s.SaveDevice("oslo", code); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(dir, pairing.DevicesDir, "oslo.json")
+			storedfiletest.Put(t, file, content)
+			if _, err := s.Device("oslo"); !storedfile.Refused(err) {
+				t.Errorf("%v, want it refused", err)
+			}
+			storedfiletest.Unchanged(t, file, content)
+			if err := s.SaveDevice("oslo", code); err != nil {
+				t.Fatal(err)
+			}
+			storedfiletest.SetAside(t, file, content)
+			if _, err := s.Device("oslo"); err != nil {
+				t.Errorf("paired again: %v", err)
+			}
+		})
 	}
 }

@@ -14,6 +14,7 @@ export interface ReflectorPairing {
   fingerprint?: string;
   maxMbps?: number;
   restored?: boolean;
+  unreadable?: boolean;
   port: number;
   twoWay?: 'ending' | 'restart';
   firewall: FirewallCommand[];

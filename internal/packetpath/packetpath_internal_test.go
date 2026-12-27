@@ -68,7 +68,7 @@ func TestEveryReasonHasASentence(t *testing.T) {
 	reasons := []Reason{
 		ReasonUnprivilegedContainer, ReasonMissingCapability, ReasonKernelTooOld,
 		ReasonDriverRejected, ReasonInterfaceBusy, ReasonMemlockLimit, ReasonNotBuilt,
-		ReasonJumboMTU, ReasonLibraryMissing, ReasonVLANStripping, ReasonSetupFailed,
+		ReasonJumboMTU, ReasonLibraryMissing, ReasonVLANStripping, ReasonVLANFile, ReasonSetupFailed,
 	}
 	for _, r := range reasons {
 		if reasonDetail(r, syscall.EINVAL) == "" {

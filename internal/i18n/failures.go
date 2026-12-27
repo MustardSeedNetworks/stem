@@ -42,6 +42,8 @@ const (
 	AnswersPort        Code = "answers_port"
 	AnswersVendor      Code = "answers_vendor"
 	SettingsUnreadable Code = "settings_unreadable"
+	SettingsDamaged    Code = "settings_damaged"
+	SettingsNewer      Code = "settings_newer"
 	AddressTaken       Code = "address_taken"
 	RecordedBefore     Code = "recorded_before"
 	NoLink             Code = "no_link"
@@ -236,6 +238,17 @@ func AnswersOnlyVendor(vendor, iface string) Failure {
 // cannot be read. The operating system words cause.
 func CannotReadSettings(path, cause string) Failure {
 	return Failure{SettingsUnreadable, map[string]any{"path": path, "cause": cause}}
+}
+
+// DamagedSettings is a reflector that does not run because its settings at path are damaged.
+func DamagedSettings(path string) Failure {
+	return Failure{SettingsDamaged, map[string]any{"path": path}}
+}
+
+// LaterSettings is a reflector that does not run because a later version of Stem wrote its
+// settings at path.
+func LaterSettings(path string) Failure {
+	return Failure{SettingsNewer, map[string]any{"path": path}}
 }
 
 // AddressTakenBy is an address for this computer on the VLAN that user answered for.

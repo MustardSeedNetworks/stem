@@ -100,6 +100,27 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+describe('HistoryPage — runs it cannot show', () => {
+  it('says how many there are and where, and never that there are none', async () => {
+    daemon = new FakeRunHistory([]);
+    daemon.leftOut = { count: 2, folder: '/var/lib/stem/runs' };
+    renderWithQueries(<HistoryPage />);
+
+    expect(await screen.findByTestId('history-left-out')).toHaveTextContent(
+      /^2 runs are not shown: another version of Stem .* \/var\/lib\/stem\/runs\.$/,
+    );
+    expect(screen.queryByText('No runs yet')).toBeNull();
+  });
+
+  it('says so beside the runs it shows, in Spanish too', async () => {
+    await i18n.changeLanguage('es');
+    daemon.leftOut = { count: 1, folder: '/var/lib/stem/runs' };
+    await renderHistory();
+
+    expect(screen.getByTestId('history-left-out')).toHaveTextContent(/^No se muestra 1 ejecución/);
+  });
+});
+
 describe('HistoryPage — list + detail', () => {
   it('says the verdict is missing for a run that recorded none, never passed', async () => {
     await renderHistory();

@@ -67,6 +67,13 @@ export interface RunHistory {
   runs: HistoricalResult[];
   /** How many runs the daemon keeps. */
   limit: number;
+  leftOut?: LeftOut;
+}
+
+/** What a list does not show: another version wrote the files, or they are damaged. */
+export interface LeftOut {
+  count: number;
+  folder: string;
 }
 
 type RunRecord = StoredRun & { result?: TestResult };
@@ -140,8 +147,8 @@ export async function fetchRuns(
       options.signal ? { signal: options.signal } : {},
     ),
   );
-  const body = (await response.json()) as { runs: RunRecord[]; limit: number };
-  return { runs: body.runs.map(toHistorical), limit: body.limit };
+  const body = (await response.json()) as Omit<RunHistory, 'runs'> & { runs: RunRecord[] };
+  return { ...body, runs: body.runs.map(toHistorical) };
 }
 
 export async function fetchRun(id: string, signal?: AbortSignal): Promise<HistoricalResult> {

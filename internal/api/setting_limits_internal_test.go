@@ -158,7 +158,7 @@ func modulesGet(t *testing.T, body string) []*modtypes.TestConfig {
 }
 
 // leftOut is a request for testType with nothing said about name, in every way to do that.
-func leftOut(testType, block, name string) map[string]string {
+func settingLeftOut(testType, block, name string) map[string]string {
 	return map[string]string{
 		"an empty block": requestWith(testType, fmt.Sprintf(`{%q:{}}`, block)),
 		"a null":         requestWith(testType, fmt.Sprintf(`{%q:{%q:null}}`, block, name)),
@@ -177,7 +177,7 @@ func TestASettingLeftOutIsItsDefault(t *testing.T) {
 			return // TestARunKeepsTheRateThatItsLinkGaveIt
 		}
 		written := modulesGet(t, requestWith(testType, fmt.Sprintf(`{%q:{%q:%s}}`, block, name, *limit.Default)))
-		for from, body := range leftOut(testType, block, name) {
+		for from, body := range settingLeftOut(testType, block, name) {
 			if got := modulesGet(t, body); !reflect.DeepEqual(got, written) {
 				t.Errorf("%s runs with %+v, want %+v", from, got[0], written[0])
 			}

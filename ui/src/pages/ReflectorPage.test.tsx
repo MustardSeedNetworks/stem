@@ -114,6 +114,8 @@ function renderPage(options: Options = {}) {
     isSwitchingRole: false,
     roleSwitchError: null,
     clearRoleSwitchError: vi.fn(),
+    roleNotSaved: false,
+    markRoleSaved: vi.fn(),
   };
 
   appContext.current = {
