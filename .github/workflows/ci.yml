@@ -1362,6 +1362,7 @@ jobs:
               -o "update/${version}/stem.exe" ./cmd/stem
           done
           go test -c -o update/updatepolicy.test.exe ./internal/updatepolicy
+          cp "$(cygpath -u "$(go tool -n test2json)")" update/test2json.exe
 
       - name: Build the MSI to update from
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@15485b006c2bc0c8a2758e2c47a838124aaf9444 # v3.1.0
@@ -1416,6 +1417,7 @@ jobs:
           path: |
             stem-*.msi
             update/updatepolicy.test.exe
+            update/test2json.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -1433,6 +1435,10 @@ jobs:
     env:
       EXPECTED_VERSION: 0.0.0-ci.${{ github.run_number }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Fetch the packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1459,11 +1465,14 @@ jobs:
         if: matrix.part == 'unfinished'
         # Not pwsh: Windows PowerShell started from it inherits its module path
         # and then finds no Get-Package, which the test uninstalls with.
-        shell: bash
+        shell: bash # with pipefail
         run: |
-          STEM_TEST_MSI_OLDER="$(cygpath -aw stem-0.0.1.msi)" \
-          STEM_TEST_MSI_NEWER="$(cygpath -aw stem-0.0.2.msi)" \
-            update/updatepolicy.test.exe -test.v -test.run TestUpdateReplacesTheInstalledPackage
+          {
+            STEM_TEST_MSI_OLDER="$(cygpath -aw stem-0.0.1.msi)" \
+            STEM_TEST_MSI_NEWER="$(cygpath -aw stem-0.0.2.msi)" \
+              update/test2json.exe -p github.com/MustardSeedNetworks/stem/internal/updatepolicy \
+              update/updatepolicy.test.exe -test.v=test2json -test.run TestUpdateReplacesTheInstalledPackage
+          } | ./scripts/shared-check.sh skipped-tests -- --job windows-installer
 
       # A local account that is not an Administrator, to own things it should
       # not. The password is generated here and never leaves the job.

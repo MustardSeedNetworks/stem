@@ -14,11 +14,15 @@
 
 # It asks the system for the updater of an installed Stem, so only a job says that there is none.
 ./internal/updatepolicy TestTheUpdaterOnThisHost windows
+# It installs, updates and removes real packages.
+./internal/updatepolicy TestUpdateReplacesTheInstalledPackage windows-installer
 
 ./cmd/stem TestServiceHelper none: the service of TestServiceStatusSaysWhyItStopped
 
 # From here on: tests that skip themselves on Windows. It has no mode bits that keep an
 # account from a file.
+./internal/apitoken TestAReadableTokenFileIsMadePrivate backend
+./internal/apitoken TestATokenFileOthersCouldChangeIsRefused backend
 ./cmd/stem TestBackupNamesWhatItCouldNotCheck backend
 ./cmd/stem TestInstallCAUnreadableCertificateNamesThePath backend
 ./cmd/stem TestLicenseCmdWarnsOnAnUnusableFile/unreadable backend
