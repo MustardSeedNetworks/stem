@@ -457,14 +457,14 @@ func between(t *testing.T, address string, there, back overheard) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	carry := func(near net.Conn) {
+	there.over, back.over = t.Context().Done(), t.Context().Done()
+	carry := func(near net.Conn, there, back overheard) { // Each connection has its own two.
 		defer func() { _ = near.Close() }()
 		far, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", address)
 		if dialErr != nil {
 			return
 		}
 		there.to, back.to = far, near
-		there.over, back.over = t.Context().Done(), t.Context().Done()
 		go func() {
 			_, _ = io.Copy(there, near)
 			there.hold()
@@ -479,7 +479,7 @@ func between(t *testing.T, address string, there, back overheard) string {
 			if acceptErr != nil {
 				return
 			}
-			go carry(near)
+			go carry(near, there, back)
 		}
 	}()
 	return ln.Addr().String()
