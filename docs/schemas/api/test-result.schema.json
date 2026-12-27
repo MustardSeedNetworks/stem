@@ -467,7 +467,6 @@
             "passed",
             "failed",
             "inconclusive",
-            "notJudged",
             "skipped",
             "cancelled"
           ]
@@ -688,8 +687,7 @@
             "pass",
             "fail",
             "inconclusive",
-            "error",
-            "notJudged"
+            "error"
           ]
         },
         "error": {

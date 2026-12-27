@@ -17,10 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 )
 
-var (
-	saysPass = regexp.MustCompile(`"\w*[pP]ass(ed)?":true|:"pass(ed)?"`)
-	saysFail = regexp.MustCompile(`:"fail(ed)?"`)
-)
+var saysPass = regexp.MustCompile(`"\w*[pP]ass(ed)?":true|:"pass(ed)?"`)
 
 func phasesIn(testType string) int {
 	if testType == "y1564" || testType == "mef" {
@@ -112,56 +109,6 @@ func sameEachTime(t *testing.T, record runstore.Record) runstore.Record {
 	}
 	return runstore.Record{
 		ID: record.TestType, TestType: record.TestType, Module: record.Module, Status: record.Status,
-		Verdict: record.Verdict, LimitMarks: record.LimitMarks, StemVersion: "0.55.0", Result: encoded,
-	}
-}
-
-// The runs of an earlier version keep what they measured and show no verdict of it, in
-// the list and by themselves. What is stored does not change.
-func TestAnOldRunIsNotJudged(t *testing.T) {
-	const why = "This was recorded by Stem 0.55.0, before limits were judged this way."
-	const measured = `"flrPct":0.10,"framesTx":9007199254740993`
-	step := func(status, verdict, data string) string {
-		return `{"error":"old reason","testType":"y1564_config","status":"` + status + `","result":{"verdict":"` +
-			verdict + `","error":"old reason","data":` + data + `}}`
-	}
-	data := `{"servicePass":true,"steps":[{"FLRPass":true,` + measured + `,"passed":false}]}`
-	for _, tc := range []struct {
-		name, status, verdict string // as stored
-		wantStatus, want      string
-	}{
-		{"passed", "completed", "pass", "completed", "notJudged"},
-		{"failed", "error", "fail", "completed", "notJudged"},
-		{"inconclusive", "completed", "inconclusive", "completed", "notJudged"},
-		{"did not measure", "error", "error", "error", "error"},
-		{"stopped", "stopped", "inconclusive", "stopped", "inconclusive"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s, token, _ := reportServer(t, throughput)
-			stored := json.RawMessage(`{"status":"` + tc.status + `","verdict":"` + tc.verdict + `","steps":[` +
-				step("passed", "pass", data) + "," + step("failed", "fail", data) + "," +
-				step("passed", "pass", `[{"frameSize":64,"verdict":"pass","data":`+data+`}]`) + `]}`)
-			api.StoreRunForTest(t, s, runstore.Record{
-				ID: "old", TestType: "y1564_config", Status: tc.status, Verdict: tc.verdict, StemVersion: "0.55.0",
-				Result: stored,
-			})
-			for path, seen := range map[string]int{
-				"/api/v1/runs": 0, "/api/v1/runs/old": 3, "/api/v1/runs?results=true": 3,
-			} {
-				body := signedIn(t, s, token, http.MethodGet, path).Body.String()
-				if !strings.Contains(body, `"status":"`+tc.wantStatus+`","verdict":"`+tc.want+`"`) ||
-					strings.Count(body, measured) != seen || tc.want == "notJudged" && !strings.Contains(body, why) ||
-					saysPass.MatchString(body) || saysFail.MatchString(body) || strings.Contains(body, "Pass") {
-					t.Errorf("%s answers %s", path, body)
-				}
-			}
-			w := askForReport(t, s, token, "old", plainReport)
-			if body := refusal(t, w, http.StatusUnprocessableEntity); !strings.Contains(body.Message, why) {
-				t.Errorf("the report is refused with %q", body.Message)
-			}
-			if again, err := api.StoredRunForTest(s, "old"); err != nil || string(again.Result) != string(stored) {
-				t.Errorf("the stored run is now %s, %v", again.Result, err)
-			}
-		})
+		Verdict: record.Verdict, StemVersion: "0.55.0", Result: encoded,
 	}
 }

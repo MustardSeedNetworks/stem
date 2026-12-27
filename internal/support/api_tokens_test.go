@@ -20,6 +20,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
@@ -58,13 +59,13 @@ func TestRestoreBringsNoAPITokenBack(t *testing.T) {
 	kept, _ := newToken(t, tokens)
 
 	var archive bytes.Buffer
-	if err := support.Backup(dir, &archive); err != nil {
+	if _, err := support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tokens.Revoke(record.ID); err != nil {
 		t.Fatal(err)
 	}
-	restored, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime())
+	restored, err := support.Restore(bytes.NewReader(archive.Bytes()), dir, restoreTime(), license.LoadFromDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,11 +90,11 @@ func TestBackupHoldsNoAPITokens(t *testing.T) {
 	writeTree(t, dir, managedFiles())
 	newToken(t, openTokens(t, dir))
 	var archive bytes.Buffer
-	if err := support.Backup(dir, &archive); err != nil {
+	if _, err := support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	empty := t.TempDir()
-	if _, err := support.Restore(&archive, empty, restoreTime()); err != nil {
+	if _, err := support.Restore(&archive, empty, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatal(err)
 	}
 	for name := range readTree(t, empty) {

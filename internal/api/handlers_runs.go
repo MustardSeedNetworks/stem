@@ -164,7 +164,6 @@ func (s *Server) recordRunLocked(result *TestResultResponse) {
 		StartedBy:   origin.startedBy.account,
 		APIToken:    origin.startedBy.token.Name,
 		APITokenID:  origin.startedBy.token.ID,
-		LimitMarks:  true,
 		StemVersion: result.StemVersion,
 		StemCommit:  result.StemCommit,
 		Result:      encoded,
@@ -247,10 +246,10 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		LeftOut: leftOut(s.runs.Unread(), s.runs.Dir()),
 	}
 	for _, run := range summaries {
-		record := runstore.Record{Run: withoutOldVerdict(run)}
+		record := runstore.Record{Run: run}
 		if withResults {
 			var err error
-			record, err = s.storedRun(run.ID)
+			record, err = s.runs.Get(run.ID)
 			if errors.Is(err, runstore.ErrNotFound) {
 				continue // removed since it was listed
 			}
@@ -276,7 +275,7 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	record, err := s.storedRun(id)
+	record, err := s.runs.Get(id)
 	if err != nil {
 		writeError(w, r, runHistoryError(err, "The stored run could not be read."))
 		return

@@ -10,6 +10,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -26,13 +27,13 @@ func TestTheDeviceListSurvivesABackupAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer
-	if err = support.Backup(dir, &archive); err != nil {
+	if _, err = support.Backup(dir, backupChecks(), &archive); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = devices.Remove(saved.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = support.Restore(&archive, dir, restoreTime()); err != nil {
+	if _, err = support.Restore(&archive, dir, restoreTime(), license.LoadFromDir); err != nil {
 		t.Fatal(err)
 	}
 	restored, err := device.Open(dir, processTrust(t))

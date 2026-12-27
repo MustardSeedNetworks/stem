@@ -27,6 +27,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -160,10 +161,10 @@ func TestWindowsServiceAdminCommandsKeepTheServiceStartable(t *testing.T) {
 		{"update --mode", func() error { return updateCmd([]string{"--mode", "check"}) }},
 		{"restore", func() error {
 			var archive bytes.Buffer
-			if err := support.Backup(dir, &archive); err != nil {
+			if _, err := support.Backup(dir, backupChecks(dir, io.Discard), &archive); err != nil {
 				return err
 			}
-			_, err := support.Restore(&archive, dir, time.Now())
+			_, err := support.Restore(&archive, dir, time.Now(), license.LoadFromDir)
 			return err
 		}},
 	}

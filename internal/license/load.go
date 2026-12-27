@@ -29,7 +29,7 @@ import (
 // and a root CLI reading the service account's directory names that account
 // too (cmd/stem readerTrust), or the state would load as unreadable.
 func Load(trust securedir.Options) (*Manager, error) {
-	return loadFrom(daemonconn.ServiceDataDir(), trust)
+	return LoadFrom(daemonconn.ServiceDataDir(), trust)
 }
 
 // LoadFromDir is Load rooted at configDir. Tests use it to keep activation
@@ -39,10 +39,11 @@ func LoadFromDir(configDir string) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	return loadFrom(configDir, trust)
+	return LoadFrom(configDir, trust)
 }
 
-func loadFrom(configDir string, trust securedir.Options) (*Manager, error) {
+// LoadFrom is [Load] rooted at configDir. It only reads there.
+func LoadFrom(configDir string, trust securedir.Options) (*Manager, error) {
 	abs, err := filepath.Abs(configDir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve the license directory %q: %w", configDir, err)

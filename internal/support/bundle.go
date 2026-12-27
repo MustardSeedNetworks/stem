@@ -24,6 +24,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
 	"github.com/MustardSeedNetworks/stem/internal/report"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -204,6 +205,11 @@ func addSettings(bundle *supportbundle.Bundle, root *os.Root, summary *manifest)
 			continue
 		}
 		bundle.Secrets(removed...)
+		if laterVersion(root, file.name) {
+			summary.Unreadable = append(summary.Unreadable,
+				file.name+": not carried, a later version of Stem wrote it")
+			continue
+		}
 		if addErr := bundle.Add(
 			path.Join("state", strings.TrimPrefix(file.name, ".")),
 			string(redacted),
@@ -212,6 +218,16 @@ func addSettings(bundle *supportbundle.Bundle, root *os.Root, summary *manifest)
 		}
 	}
 	return nil
+}
+
+// laterVersion reports a file of which this version cannot tell what is a secret.
+func laterVersion(root *os.Root, name string) bool {
+	data, err := root.ReadFile(name)
+	if err != nil {
+		return false // it was read before, and a file without a number is not a later one
+	}
+	_, err = storedfile.Decode[map[string]json.RawMessage](storedfile.First(maxEntryBytes), name, data)
+	return storedfile.Later(err)
 }
 
 // redactSettings reads one settings file and returns it redacted, with the

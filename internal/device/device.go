@@ -37,8 +37,8 @@ const (
 	// MaxNameLength bounds a device's name, in characters.
 	MaxNameLength = 64
 
-	// maxFileBytes is far more than MaxDevices of the longest entries take.
-	maxFileBytes = 1 << 20
+	// MaxFileBytes is far more than MaxDevices of the longest entries take.
+	MaxFileBytes = 1 << 20
 )
 
 // idPattern is what an ID looks like: it is part of a URL.
@@ -86,7 +86,7 @@ type Device struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+func fileKind() storedfile.Kind { return storedfile.First(MaxFileBytes) }
 
 type deviceFile struct {
 	Devices []Device `json:"devices"`
@@ -129,20 +129,37 @@ func (s *Store) load() ([]Device, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
 	}
-	// A restored or edited file gets the checks an entry gets, because its
-	// addresses are where traffic will be sent.
-	if len(content.Devices) > MaxDevices {
-		return nil, fmt.Errorf("%w: %s holds %d devices, more than %d",
-			ErrUnusable, s.path, len(content.Devices), MaxDevices)
+	devices, err := content.checked()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrUnusable, s.path, err)
 	}
-	devices := make([]Device, 0, len(content.Devices))
-	for _, d := range content.Devices {
+	return devices, nil
+}
+
+// CheckFile refuses what [Open] refuses.
+func CheckFile(data []byte) error {
+	content, err := storedfile.Decode[deviceFile](fileKind(), FileName, data)
+	if err != nil {
+		return err
+	}
+	_, err = content.checked()
+	return err
+}
+
+// checked gives a restored or edited file the checks an entry gets, because its
+// addresses are where traffic will be sent.
+func (f deviceFile) checked() ([]Device, error) {
+	if len(f.Devices) > MaxDevices {
+		return nil, fmt.Errorf("%d devices, more than %d", len(f.Devices), MaxDevices)
+	}
+	devices := make([]Device, 0, len(f.Devices))
+	for _, d := range f.Devices {
 		if !IsID(d.ID) || slices.ContainsFunc(devices, func(o Device) bool { return o.ID == d.ID }) {
-			return nil, fmt.Errorf("%w: the device ID %q in %s is missing, not one or used twice",
-				ErrUnusable, d.ID, s.path)
+			return nil, fmt.Errorf("the device ID %q is missing, not one or used twice", d.ID)
 		}
+		var err error
 		if d.Target, err = check(d.Target, devices, d.ID); err != nil {
-			return nil, fmt.Errorf("%w: device %q in %s: %w", ErrUnusable, d.Name, s.path, err)
+			return nil, fmt.Errorf("device %q: %w", d.Name, err)
 		}
 		devices = append(devices, d)
 	}

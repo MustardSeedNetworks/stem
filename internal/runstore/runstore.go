@@ -85,11 +85,8 @@ type Run struct {
 	StartedBy string `json:"startedBy,omitempty"`
 	// APIToken is the name of the API token that request came with, if one did,
 	// and APITokenID its ID: a name can be used again once its token is gone.
-	APIToken   string `json:"apiToken,omitempty"`
-	APITokenID string `json:"apiTokenId,omitempty"`
-	// LimitMarks is that the run's verdict comes from one mark per limit. A run without
-	// it was judged by an earlier version, whose verdict is not shown.
-	LimitMarks  bool   `json:"limitMarks,omitempty"`
+	APIToken    string `json:"apiToken,omitempty"`
+	APITokenID  string `json:"apiTokenId,omitempty"`
 	StemVersion string `json:"stemVersion"`
 	StemCommit  string `json:"stemCommit"`
 }
@@ -285,8 +282,21 @@ func (s *Store) read(id string) (Record, error) {
 	if err != nil {
 		return Record{}, fmt.Errorf("read run %s: %w", id, err)
 	}
-	if record.ID != id {
-		return Record{}, fmt.Errorf("the file of run %s holds run %q", id, record.ID)
+	return record, record.checkID(id)
+}
+
+func (r Record) checkID(id string) error {
+	if r.ID != id {
+		return fmt.Errorf("the file of run %s holds run %q", id, r.ID)
 	}
-	return record, nil
+	return nil
+}
+
+// CheckFile refuses what a [Store] leaves out. name is that of the file in the directory.
+func CheckFile(name string, data []byte) error {
+	record, err := storedfile.Decode[Record](fileKind(), name, data)
+	if err != nil {
+		return err
+	}
+	return record.checkID(strings.TrimSuffix(name, fileSuffix))
 }

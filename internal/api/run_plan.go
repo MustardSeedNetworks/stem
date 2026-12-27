@@ -32,9 +32,7 @@ const (
 	// stepInconclusive is a step that measured and had nothing to judge the
 	// measurement against. It does not stop the plan.
 	stepInconclusive = "inconclusive"
-	// stepNotJudged is a stored step that an earlier version judged.
-	stepNotJudged = "notJudged"
-	stepSkipped   = "skipped"
+	stepSkipped      = "skipped"
 
 	// runPlanWorker names the supervised worker in the log line an operator
 	// reads when a run faults.
@@ -496,7 +494,7 @@ func stepStatusOf(verdict modtypes.Verdict) string {
 		return stepPassed
 	case modtypes.VerdictInconclusive:
 		return stepInconclusive
-	case modtypes.VerdictFail, modtypes.VerdictError, modtypes.VerdictNotJudged:
+	case modtypes.VerdictFail, modtypes.VerdictError:
 	}
 	return stepFailed
 }

@@ -45,7 +45,6 @@ const (
 	SettingsDamaged    Code = "settings_damaged"
 	SettingsNewer      Code = "settings_newer"
 	AddressTaken       Code = "address_taken"
-	RecordedBefore     Code = "recorded_before"
 	NoLink             Code = "no_link"
 	SettingOutside     Code = "setting_outside"
 	SettingNotWhole    Code = "setting_not_whole"
@@ -254,12 +253,6 @@ func LaterSettings(path string) Failure {
 // AddressTakenBy is an address for this computer on the VLAN that user answered for.
 func AddressTakenBy(address, user string) Failure {
 	return Failure{AddressTaken, map[string]any{"address": address, "user": user}}
-}
-
-// RecordedBy is a run that an earlier version judged in its own way, so that its verdict
-// is not shown.
-func RecordedBy(version string) Failure {
-	return Failure{RecordedBefore, map[string]any{"version": version}}
 }
 
 // Text is what an operator is told about a failure.

@@ -255,15 +255,29 @@ func (s *Store) read(id string) (stored, error) {
 	if err != nil {
 		return stored{}, fmt.Errorf("read campaign %s: %w", id, err)
 	}
+	return c, c.check(id)
+}
+
+func (c stored) check(id string) error {
 	if c.ID != id {
-		return stored{}, fmt.Errorf("the file of campaign %s holds campaign %q", id, c.ID)
+		return fmt.Errorf("the file of campaign %s holds campaign %q", id, c.ID)
 	}
 	// A restored file has not been through the device list, its names are printed
 	// in reports, and one that has yet to start sends traffic to its addresses.
 	for _, d := range c.Devices {
-		if err = device.Check(device.Target{Name: d.Name, Address: d.Address, Port: d.Port}); err != nil {
-			return stored{}, fmt.Errorf("campaign %s: %w", id, err)
+		if err := device.Check(device.Target{Name: d.Name, Address: d.Address, Port: d.Port}); err != nil {
+			return fmt.Errorf("campaign %s: %w", id, err)
 		}
 	}
-	return c, nil
+	return nil
+}
+
+// ReadFile is the status of the campaign that data holds. It refuses what a [Store] leaves
+// out. name is that of the file in the directory.
+func ReadFile(name string, data []byte) (Status, error) {
+	c, err := storedfile.Decode[stored](fileKind(), name, data)
+	if err != nil {
+		return "", err
+	}
+	return c.Status, c.check(strings.TrimSuffix(name, fileSuffix))
 }

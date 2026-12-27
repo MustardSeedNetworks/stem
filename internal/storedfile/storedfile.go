@@ -81,19 +81,50 @@ func Read[T any](kind Kind, path string, trust securedir.Options) (T, error) {
 		return none, err
 	}
 	file := fileformat.Private{Format: kind.Format, Path: path, Trust: trust, Limit: kind.MaxBytes}
-	err = file.Read(&v)
-	if checked, ok := any(&v).(Checked); ok && err == nil {
-		if checkErr := checked.Check(); checkErr != nil {
-			err = fmt.Errorf("%s: %w: %w", path, fileformat.ErrUnreadable, checkErr)
-		}
+	if err = file.Read(&v); err == nil {
+		err = check(path, &v)
 	}
-	switch {
-	case err == nil:
-		return v, nil
-	case kind.Secret && Damaged(err):
-		return none, fmt.Errorf("%s: %w", path, fileformat.ErrUnreadable)
+	if err != nil {
+		return none, kind.quiet(path, err)
 	}
-	return none, err
+	return v, nil
+}
+
+// Decode is [Read] for the content of a file that was read by a way of its own.
+func Decode[T any](kind Kind, name string, data []byte) (T, error) {
+	var v, none T
+	if int64(len(data)) > kind.MaxBytes {
+		return none, fmt.Errorf("%s: %w: larger than %d bytes", name, fileformat.ErrUnreadable, kind.MaxBytes)
+	}
+	err := kind.Format.Decode(data, &v)
+	if err != nil {
+		err = fmt.Errorf("%s: %w", name, err)
+	} else {
+		err = check(name, &v)
+	}
+	if err != nil {
+		return none, kind.quiet(name, err)
+	}
+	return v, nil
+}
+
+func check(name string, v any) error {
+	checked, ok := v.(Checked)
+	if !ok {
+		return nil
+	}
+	if err := checked.Check(); err != nil {
+		return fmt.Errorf("%s: %w: %w", name, fileformat.ErrUnreadable, err)
+	}
+	return nil
+}
+
+// quiet is err, without what a damaged file with a secret in it holds.
+func (k Kind) quiet(name string, err error) error {
+	if k.Secret && Damaged(err) {
+		return fmt.Errorf("%s: %w", name, fileformat.ErrUnreadable)
+	}
+	return err
 }
 
 // Write writes v to the file at path, unless [Read] would refuse the one that is there.

@@ -26,15 +26,11 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
-const (
-	// reflectorStateFile holds the persisted reflector configuration.
-	reflectorStateFile = "reflector.json"
-
-	// maxReflectorStateBytes caps the state file; a real one is a few hundred.
-	maxReflectorStateBytes = 64 << 10
-)
+// reflectorStateFile holds the persisted reflector configuration.
+const reflectorStateFile = support.ReflectorSettings
 
 // reflectorStatePath returns the state file inside dataDir.
 func reflectorStatePath(dataDir string) string {
@@ -50,7 +46,7 @@ type savedReflectorState struct {
 	Mode string `json:"mode,omitempty"`
 }
 
-func reflectorStateKind() storedfile.Kind { return storedfile.First(maxReflectorStateBytes) }
+func reflectorStateKind() storedfile.Kind { return storedfile.First(support.MaxReflectorBytes) }
 
 // Check refuses a role that this version does not have.
 func (s savedReflectorState) Check() error {
@@ -59,6 +55,12 @@ func (s savedReflectorState) Check() error {
 		return nil
 	}
 	return fmt.Errorf("unknown role %q", s.Mode)
+}
+
+// CheckReflectorSettings refuses the content of a reflector.json that the daemon refuses.
+func CheckReflectorSettings(data []byte) error {
+	_, err := storedfile.Decode[savedReflectorState](reflectorStateKind(), reflectorStateFile, data)
+	return err
 }
 
 // persistReflectorState writes the current reflector configuration and role with save.
