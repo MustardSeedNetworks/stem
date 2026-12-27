@@ -315,6 +315,53 @@ func TestBackupIsMadeWithoutALicenseOfAnotherComputer(t *testing.T) {
 	}
 }
 
+// foreignBackup is a backup made on another computer, which could open its license.
+func foreignBackup(t *testing.T) string {
+	t.Helper()
+	source := stateDir(t)
+	if err := os.WriteFile(filepath.Join(source, license.FileName), []byte("sealed there"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var backup bytes.Buffer
+	if _, err := support.Backup(source, nil, &backup); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "b.tar.gz")
+	if err := os.WriteFile(archive, backup.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return archive
+}
+
+// The license page says it too, but who restores is at the terminal.
+func TestRestoreSaysWhatBecameOfALicenseOfAnotherComputer(t *testing.T) {
+	const foreign, kept = "belongs to another computer, so this one runs as Free (Reflector) until you enter a " +
+		"license key for it in Settings > License.", "The license on this computer stays"
+	archive := foreignBackup(t)
+	for name, tc := range map[string]struct {
+		own            bool
+		says, saysNone string
+	}{
+		"without a license of its own": {false, foreign, kept},
+		"with one":                     {true, kept, foreign},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := stateDir(t)
+			manager, err := license.LoadFromDir(dir)
+			if err != nil || tc.own && !manager.StartTrial().Success {
+				t.Fatalf("no trial for this computer: %v", err)
+			}
+			var stdout bytes.Buffer
+			if err = restoreCmd([]string{archive}, &stdout, io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			if said := stdout.String(); !strings.Contains(said, tc.says) || strings.Contains(said, tc.saysNone) {
+				t.Errorf("it does not say %q alone:\n%s", tc.says, said)
+			}
+		})
+	}
+}
+
 // The file may be good: only this account cannot tell.
 func TestBackupNamesWhatItCouldNotCheck(t *testing.T) {
 	if runtime.GOOS == "windows" {

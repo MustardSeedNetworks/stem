@@ -289,6 +289,13 @@ func runRestore(args []string, stdout io.Writer) error {
 	if restored.KeptLicense {
 		_, _ = fmt.Fprintln(stdout, "The license on this computer stays: the backup holds none that works here.")
 	}
+	if restored.ForeignLicense {
+		_, _ = fmt.Fprintln(
+			stdout,
+			"The license in the backup belongs to another computer, so this one runs as Free (Reflector) "+
+				"until you enter a license key for it in Settings > License.",
+		)
+	}
 	if restored.ReplacedLicense {
 		_, _ = fmt.Fprintf(
 			stdout,
