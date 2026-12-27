@@ -675,10 +675,10 @@ func (s *Server) finishPlanStep(
 // endStep keeps why the step came to no result, and measured is what it had by then, or nil.
 func endStep(step *RunPlanStep, err error, measured *TestResultResponse) runFailure {
 	why := classifyRunFailure(err).onVLAN(*step)
-	step.Error, step.Failure = why.Message, why.Failure
+	step.Error, step.Failure, step.Unreachable = why.Message, why.Failure, why.Unreachable
 	switch {
 	case why.Failure == nil:
-		step.Hint, step.Unreachable = why.Hint, why.Unreachable
+		step.Hint = why.Hint
 	case measured != nil:
 		if step.Failure = codeOfResult(measured, why.Failure); step.Failure == nil {
 			step.Error = cmp.Or(measured.Error, why.Message)

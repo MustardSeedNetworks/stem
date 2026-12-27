@@ -57,12 +57,11 @@ type Result struct {
 // Load is the highest rate a test's settings make it send.
 type Load struct {
 	Field string // the request's setting
-	Name  string // how a message begins that says what the rate is
 	Mbps  float64
 	// WireShare is how many bits the wire carries for each bit that Mbps counts.
 	WireShare float64
-	Frames    string // what the share depends on, if it does
-	Hint      string // what to change; the default is the rate or the frame size
+	// Values are what a message says about it beside the rate.
+	Values map[string]any
 }
 
 // WireOverheadBytes is what each Ethernet frame takes beside its own bytes: the

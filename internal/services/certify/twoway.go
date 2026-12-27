@@ -4,7 +4,6 @@ package certify
 
 import (
 	"cmp"
-	"fmt"
 	"sync"
 	"time"
 
@@ -63,11 +62,11 @@ func frameWireShare(cfg *modtypes.TestConfig) float64 {
 func twoWayLoad(cfg *modtypes.TestConfig) modtypes.Load {
 	asked := BuildTwoWayTest(cfg).Asked
 	load := modtypes.Load{
-		Field: "upMbps", Name: "The rate to the reflector", Mbps: asked[twoway.Up].Mbps,
-		WireShare: frameWireShare(cfg), Frames: fmt.Sprintf("%d-byte frames", cfg.FrameSize),
+		Field: "upMbps", Mbps: asked[twoway.Up].Mbps,
+		WireShare: frameWireShare(cfg), Values: map[string]any{"size": cfg.FrameSize},
 	}
 	if down := asked[twoway.Down].Mbps; down > load.Mbps {
-		load.Field, load.Name, load.Mbps = "downMbps", "The rate from the reflector", down
+		load.Field, load.Mbps = "downMbps", down
 	}
 	return load
 }

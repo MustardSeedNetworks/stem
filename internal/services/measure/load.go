@@ -3,8 +3,6 @@
 package measure
 
 import (
-	"fmt"
-
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
@@ -14,11 +12,10 @@ func Load(cfg *modtypes.TestConfig) modtypes.Load {
 	probe := buildProbeConfig(cfg)
 	return modtypes.Load{
 		Field: "intervalMs",
-		Name:  fmt.Sprintf("One %d-byte frame every %d ms", probe.FrameSize, probe.IntervalMs),
 		Mbps: float64(
 			probe.FrameSize+modtypes.WireOverheadBytes,
 		) * bitsPerByte / (float64(probe.IntervalMs) * perMillisecond),
 		WireShare: 1,
-		Hint:      "Send the frames further apart, or make them smaller.",
+		Values:    map[string]any{"size": probe.FrameSize, "interval": probe.IntervalMs},
 	}
 }

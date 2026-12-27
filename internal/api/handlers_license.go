@@ -82,9 +82,8 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 // licensingUnavailable is the status of a host on which no license manager could
 // be built, such as one without a machine ID.
 func licensingUnavailable(cause error) LicenseStatus {
-	refusal := errLicensingUnavailable
 	status := LicenseStatus{
-		Message: refusal.Message, Hint: refusal.Hint, Reason: license.ReasonUnavailable,
+		Message: licensingUnavailableMessage, Hint: licensingUnavailableHint, Reason: license.ReasonUnavailable,
 		Features: license.FreeFeatures(),
 	}
 	if reject, ok := errors.AsType[*fndlicense.RejectError](cause); ok {
@@ -192,11 +191,13 @@ const trialStartHint = "Set the date and time of this host, then restart the ser
 const renewHint = "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License, " +
 	"or run `stem license --activate <KEY>`."
 
-// errLicensingUnavailable answers a licence request on a daemon whose licence
-// manager could not be built, for a cause that has no reason of its own.
-var errLicensingUnavailable = apierr.New(apierr.Unavailable,
-	"Licensing could not start on this host.",
-	"Check the service log (`stem logs`) for the licensing start-up error, fix it, then restart the service.")
+// What a host shows whose license manager could not be built, for a cause that has no
+// reason of its own.
+const (
+	licensingUnavailableMessage = "Licensing could not start on this host."
+	licensingUnavailableHint    = "Check the service log (`stem logs`) for the licensing start-up error, fix it, " +
+		"then restart the service."
+)
 
 // activationRefused is a refused activation or trial as the operator sees
 // it, with its reason's message and next step.
@@ -212,6 +213,20 @@ func (s *Server) refuseActivation(w http.ResponseWriter, r *http.Request, result
 		return
 	}
 	refuseLicense(w, r, activationRefused(result), result.Reason, result.ExpiresAt)
+}
+
+// refuseKey answers a refused key. Saving it can fail at its last step with the new license
+// in place, and then the manager holds a license activated since began. A key that has a
+// reason of its own keeps it: that license is another request's.
+func (s *Server) refuseKey(
+	w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult, began time.Time,
+) {
+	held := s.licenseManager.GetState()
+	if result.Reason == "" && held != nil && !held.ActivatedAt.Before(began) {
+		refuseLicense(w, r, savedWithError(result), license.ReasonSavedWithError, time.Time{})
+		return
+	}
+	s.refuseActivation(w, r, result)
 }
 
 // refuseTrial answers a refused trial. What is saved here may be why, and then the
@@ -230,6 +245,13 @@ func notSaved(result *fndlicense.ActivationResult) error {
 	return apierr.Wrap(errors.New(result.Message), apierr.Internal,
 		"An error occurred while Stem was saving the license or trial, so it may not be saved.",
 		"Run `stem logs` on this host to see why, and fix it. Then restart the service and look in Settings > License.")
+}
+
+// savedWithError keeps the disk's error for the log.
+func savedWithError(result *fndlicense.ActivationResult) error {
+	return apierr.Wrap(errors.New(result.Message), apierr.Internal,
+		"The license was saved, but the disk reported an error.",
+		"Restart the service and look in Settings > License. Run `stem logs` on this host to see the error.")
 }
 
 // refuseWithoutLicensing answers a license change on a host where licensing
@@ -255,6 +277,7 @@ func refuseLicense(
 		Hint:      refusal.Hint,
 		Field:     refusal.Field,
 		RequestID: id,
+		Text:      refusal.Text,
 		Reason:    reason,
 		ExpiresAt: expired,
 	})
@@ -293,9 +316,10 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	began := time.Now()
 	result := s.licenseManager.Activate(req.LicenseKey)
 	if !result.Success {
-		s.refuseActivation(w, r, result)
+		s.refuseKey(w, r, result, began)
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)

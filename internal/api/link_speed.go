@@ -3,10 +3,10 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -329,26 +329,41 @@ func checkLoad(load modtypes.Load, link linkspeed.Speed, carried float64) error 
 	if load.Mbps <= highest*(1+rounding) {
 		return nil
 	}
-	carries := fmt.Sprintf("%s Mbps", roundedDown(highest))
-	if load.Frames != "" {
-		carries += " with " + load.Frames
+	const hundredths = 100
+	values := apierr.Values{
+		"rate": load.Mbps, "link": link.Mbps, valueLimit: math.Floor(highest*hundredths) / hundredths,
 	}
-	return apierr.Invalid(
-		load.Field,
-		fmt.Sprintf(
-			"%s is %.7g Mbps, and a %g Mbps link carries at most %s.",
-			load.Name,
-			load.Mbps,
-			link.Mbps,
-			carries,
-		)+link.Why(),
-		cmp.Or(load.Hint, "Lower the rate, or use larger frames: each frame also takes 20 bytes of preamble and gap."),
-	).WithCause(errLinkSpeed)
+	maps.Copy(values, load.Values)
+	return refuse(apierr.InvalidInput, loadRefusal(load.Field, link.Limit), values).
+		WithField(load.Field).WithCause(errLinkSpeed)
 }
 
-func roundedDown(mbps float64) string {
-	const hundredths = 100
-	return fmt.Sprintf("%.2f", math.Floor(mbps*hundredths)/hundredths)
+// loadRefusal is why a link does not carry the load that the setting field asks for.
+func loadRefusal(field string, limit linkspeed.Limit) i18n.Refusal {
+	switch limit {
+	case linkspeed.HalfDuplex:
+		return i18n.RefusedLoadHalf
+	case linkspeed.BondMember:
+		return i18n.RefusedLoadBond
+	}
+	switch field {
+	case "eir":
+		return i18n.RefusedLoadEIR
+	case "targetRateMbps":
+		return i18n.RefusedLoadTarget
+	case "bottleneckMbps":
+		return i18n.RefusedLoadPath
+	case "intervalMs":
+		return i18n.RefusedLoadProbe
+	case "upMbps":
+		return i18n.RefusedLoadUp
+	case "downMbps":
+		return i18n.RefusedLoadDown
+	case "ratePct":
+		return i18n.RefusedLoadPercent
+	default:
+		return i18n.RefusedLoadCIR
+	}
 }
 
 // errLinkFell ends a run whose link became slower than the speed it paces against.

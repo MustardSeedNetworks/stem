@@ -26,6 +26,7 @@ const REASONS: Record<LicenseReason, true> = {
   not_in_force: true,
   unavailable: true,
   not_saved: true,
+  saved_with_error: true,
 };
 
 /** `value` as a reason this page has sentences for (errors.json, license.reason). */

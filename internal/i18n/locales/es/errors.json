@@ -131,6 +131,10 @@
       "not_saved": {
         "message": "Se produjo un error mientras Stem guardaba la licencia o la prueba, por lo que es posible que no se haya guardado.",
         "hint": "Ejecute `stem logs` en este equipo para ver el motivo y corríjalo. Después, reinicie el servicio y consulte Configuración > Licencia."
+      },
+      "saved_with_error": {
+        "message": "La licencia se guardó, pero el disco notificó un error.",
+        "hint": "Reinicie el servicio y consulte Configuración > Licencia. Ejecute `stem logs` en este equipo para ver el error."
       }
     }
   },

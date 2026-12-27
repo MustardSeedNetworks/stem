@@ -4,7 +4,6 @@ package servicetest
 
 import (
 	"cmp"
-	"fmt"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -17,14 +16,9 @@ func TestsAboveCIR(testType string) bool { return modtypes.UsesSetting(testType,
 // bits, so the wire carries more of them the smaller the frames are.
 func Load(testType string, cfg *modtypes.TestConfig) modtypes.Load {
 	service := (&Executor{}).buildY1564Service(cfg)
-	frames := fmt.Sprintf("%d-byte frames", service.FrameSize)
-	if cfg.FrameMix != nil {
-		frames = "this frame mix"
-	}
 	load := modtypes.Load{
-		Field: "cir", Name: "The CIR", Mbps: service.SLA.CIRMbps,
-		WireShare: wireShare(cfg, service.FrameSize), Frames: frames,
-		Hint: "Lower the CIR, or use larger frames: each frame also takes 20 bytes of preamble and gap.",
+		Field: "cir", Mbps: service.SLA.CIRMbps,
+		WireShare: wireShare(cfg, service.FrameSize),
 	}
 	if highest := highestRateMbps(
 		testType,
@@ -32,8 +26,7 @@ func Load(testType string, cfg *modtypes.TestConfig) modtypes.Load {
 		service.SLA.EIRMbps,
 		service.Policing,
 	); highest > load.Mbps {
-		load.Field, load.Name, load.Mbps = "eir", "The highest rate this test sends, above the CIR,", highest
-		load.Hint = "Lower the EIR or the CIR, turn off the policing check, or use larger frames."
+		load.Field, load.Mbps = "eir", highest
 	}
 	return load
 }

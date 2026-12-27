@@ -184,6 +184,7 @@ func scopeFor(routeScope, method string) apitoken.Scope {
 // featureGate is the Route.Feature hook: a route's state-changing methods need
 // the licence feature. Reading what a lapsed licence left behind does not.
 func (s *Server) featureGate(feature string) route.Middleware {
+	_ = routeNeedsPro(feature) // at registration, not at the first refusal
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.hasFeature(feature) {

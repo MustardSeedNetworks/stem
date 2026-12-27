@@ -10,7 +10,6 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
@@ -23,8 +22,7 @@ import (
 // /api/v1/stats. It is never the raw error: that names sockets and internals
 // and belongs in the daemon log, which keeps it for support.
 type runFailure struct {
-	// Failure is nil for a cause that only the operating system knows. It has no code
-	// yet, so its text stays in English.
+	// Failure is nil for a refusal that only a program can cause: that has no code.
 	Failure *i18n.Failure
 	Message string
 	Hint    string
@@ -96,8 +94,13 @@ func classifyRunFailure(err error) runFailure {
 	case matches(err, dataplane.ErrY1564NothingTransmitted), matches(err, dataplane.ErrNoTrialsRun):
 		return failed(i18n.NothingSent.Failure())
 	}
-	if e := classify.Cause(err); e != nil {
-		return runFailure{Message: e.Message, Hint: e.Hint, Unreachable: e.Code == apierr.Unreachable}
+	if e := osCause(err); e != nil {
+		why := runFailure{Message: e.Message, Hint: e.Hint}
+		if e.Text != nil {
+			why = failed(i18n.Failure{Code: i18n.Code(e.Text.Code), Values: e.Text.Values})
+		}
+		why.Unreachable = e.Code == apierr.Unreachable
+		return why
 	}
 	return failed(i18n.TestFailed.Failure())
 }

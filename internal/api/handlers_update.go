@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
@@ -491,7 +490,7 @@ func errUpdateSettingsRefused() *apierr.Error {
 // rather than not read at all. roots types only the mode error, so anything
 // the OS did not cause counts as the content.
 func settingsRefused(err error) bool {
-	return errors.Is(err, update.ErrMode) || classify.Cause(err) == nil
+	return errors.Is(err, update.ErrMode) || osCause(err) == nil
 }
 
 // updateSettingsUnreadable is an update settings file the daemon could not use.
@@ -504,7 +503,7 @@ func updateSettingsUnreadable(err error) error {
 
 // updateFileUnreadable is an update file the daemon could not read.
 func updateFileUnreadable(err error) error {
-	if e := classify.Cause(err); e != nil {
+	if e := osCause(err); e != nil {
 		return e
 	}
 	return refuse(

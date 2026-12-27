@@ -57,6 +57,7 @@ export interface LicenseStatus {
     | 'unreadable'
     | 'not_in_force'
     | 'unavailable'
-    | 'not_saved';
+    | 'not_saved'
+    | 'saved_with_error';
   saved: boolean;
 }

@@ -350,10 +350,11 @@ export function LicenseSection(): ReactElement {
       if (result.ok) {
         setSuccess(result.message);
         afterSuccess();
-        await Promise.all([fetchLicenseStatus(), refresh()]);
       } else {
         setError(result.error);
       }
+      // After a refusal too: the license can be saved although the disk reported an error.
+      await Promise.all([fetchLicenseStatus(), refresh()]);
     } catch (thrown) {
       setError(toActionError(thrown));
     } finally {

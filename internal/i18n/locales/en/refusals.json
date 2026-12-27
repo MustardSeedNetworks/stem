@@ -11,6 +11,18 @@
     "message": "{{address}} is this Stem's own address.",
     "hint": "Correct the device's address."
   },
+  "api_access_needs_pro": {
+    "message": "Using API tokens needs a Pro license, and this install does not have one.",
+    "hint": "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
+  },
+  "api_access_needs_pro_expired": {
+    "message": "Using API tokens needs a Pro license, and this install's license expired on {{date}} (UTC).",
+    "hint": "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License, or run `stem license --activate <KEY>`."
+  },
+  "api_access_needs_pro_trial": {
+    "message": "Using API tokens needs a Pro license, and this install does not have one.",
+    "hint": "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, or activate a Pro key with `stem license --activate <KEY>`."
+  },
   "api_access_unusable": {
     "message": "Stem cannot read its API tokens, so every token is refused.",
     "hint": "Check the service log (`stem logs`) for event=auth.api_tokens.unusable; it names the file and the cause."
@@ -111,6 +123,38 @@
     "message": "There are already {{limit}} campaigns waiting to start, the most Stem keeps.",
     "hint": "Cancel one that is no longer needed, then plan this one again."
   },
+  "campaigns_need_pro": {
+    "message": "Testing several devices needs a Pro license, and this install does not have one.",
+    "hint": "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
+  },
+  "campaigns_need_pro_expired": {
+    "message": "Testing several devices needs a Pro license, and this install's license expired on {{date}} (UTC).",
+    "hint": "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License, or run `stem license --activate <KEY>`."
+  },
+  "campaigns_need_pro_trial": {
+    "message": "Testing several devices needs a Pro license, and this install does not have one.",
+    "hint": "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, or activate a Pro key with `stem license --activate <KEY>`."
+  },
+  "cors_origin_refused": {
+    "message": "Stem does not accept requests from the address that this page came from.",
+    "hint": "Open Stem at its own address, or ask the administrator to allow this page's address."
+  },
+  "csrf_token_expired": {
+    "message": "The security token of this page has expired, so Stem changed nothing.",
+    "hint": "Reload the page, then try again. A script has to get a new token for its session and send it in the `X-CSRF-Token` header."
+  },
+  "csrf_token_invalid": {
+    "message": "The security token of this page is not valid, so Stem changed nothing.",
+    "hint": "Reload the page, then try again. A script has to get a new token for its session and send it in the `X-CSRF-Token` header."
+  },
+  "csrf_token_missing": {
+    "message": "The request had no security token, so Stem changed nothing.",
+    "hint": "Reload the page, then try again. A script has to get a token for its session and send it in the `X-CSRF-Token` header."
+  },
+  "csrf_unavailable": {
+    "message": "Stem cannot check the security token of this page, so it changed nothing.",
+    "hint": "Restart the Stem service. If it fails again, report it with the request ID {{request}}."
+  },
   "device_address": {
     "message": "The address must be the IPv4 address of one device.",
     "hint": "Enter the reflector's own address, such as 192.0.2.10. Host names, and loopback, multicast and broadcast addresses, cannot be used."
@@ -187,6 +231,10 @@
     "message": "Interface {{interface}} needs administrator approval before Stem sends test traffic on it.",
     "hint": "An administrator approves it once in the web UI: choose Approve beside this error, or open Settings > Daemon > Interfaces, and confirm with the password. Without the web UI, run `{{command}}` on this host."
   },
+  "internal_fault": {
+    "message": "Something went wrong inside Stem.",
+    "hint": "Try again once. If it fails again, report it with the request ID {{request}}. The cause is in the service log (`stem logs`) under that ID."
+  },
   "license_key_missing": {
     "message": "No license key was entered.",
     "hint": "Paste the whole key, which starts with MSN1., then activate."
@@ -223,6 +271,50 @@
     "message": "Stem cannot use the file with the link speeds entered on this computer: it is damaged, or a later version of Stem wrote it.",
     "hint": "On the interface, enter the speed of the link or clear it. Stem then starts a new file and keeps the old one under another name."
   },
+  "load_bond": {
+    "message": "The settings make this test send {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps. The interface is a bond, and a test uses one member, so its slowest active member's speed counts.",
+    "hint": "Lower the rate, or use larger frames: each frame also takes 20 bytes of preamble and gap, and a VLAN tag adds 4."
+  },
+  "load_cir": {
+    "message": "The CIR is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps with these frames.",
+    "hint": "Lower the CIR, or use larger frames: each frame also takes 20 bytes of preamble and gap, and a VLAN tag adds 4."
+  },
+  "load_down": {
+    "message": "The rate from the reflector is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps with {{size}}-byte frames.",
+    "hint": "Lower the rate, or use larger frames: each frame also takes 20 bytes of preamble and gap, and a VLAN tag adds 4."
+  },
+  "load_eir": {
+    "message": "The highest rate this test sends, above the CIR, is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps with these frames.",
+    "hint": "Lower the EIR or the CIR, turn off \"Check that a policer caps the service\", or use larger frames: each frame also takes 20 bytes of preamble and gap, and a VLAN tag adds 4."
+  },
+  "load_half": {
+    "message": "The settings make this test send {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps. The link is half duplex: the frames come back over it too, so half its speed counts.",
+    "hint": "Lower the rate, or use larger frames: each frame also takes 20 bytes of preamble and gap, and a VLAN tag adds 4."
+  },
+  "load_path": {
+    "message": "The path's rate is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps.",
+    "hint": "Enter the rate of the slowest link on the path, or 0 for this one's."
+  },
+  "load_percent": {
+    "message": "A rate of {{percent, number(useGrouping: false)}} % is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps.",
+    "hint": "Choose at most 100 % of the link's speed."
+  },
+  "load_probe": {
+    "message": "One {{size}}-byte frame every {{interval}} ms is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps.",
+    "hint": "Send the frames further apart, or make them smaller."
+  },
+  "load_target": {
+    "message": "The target rate is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps with {{size}}-byte segments.",
+    "hint": "Lower the target, or set 0 for what the link carries. It counts only the segments' data."
+  },
+  "load_up": {
+    "message": "The rate to the reflector is {{rate, number(useGrouping: false)}} Mbps, and a {{link, number(useGrouping: false)}} Mbps link carries at most {{limit, number(useGrouping: false)}} Mbps with {{size}}-byte frames.",
+    "hint": "Lower the rate, or use larger frames: each frame also takes 20 bytes of preamble and gap, and a VLAN tag adds 4."
+  },
+  "method_not_allowed": {
+    "message": "Stem does not accept this kind of request here.",
+    "hint": "Reload the page. If a script sent the request, correct its method."
+  },
   "mfa_already_on": {
     "message": "An authenticator is already set up.",
     "hint": "Turn the current authenticator off in Settings first if you want to replace it."
@@ -242,6 +334,10 @@
   "mix_not_here": {
     "message": "{{test}} cannot run {{mix}}.",
     "hint": "Leave the mix out for this test. IMIX runs with rfc2544_throughput and rfc2544_latency, and EMIX with the Y.1564 tests."
+  },
+  "more_findings": {
+    "message": "Findings not shown: {{count}}.",
+    "hint": "Correct the ones that are shown, then try again."
   },
   "no_dataplane": {
     "message": "This build of Stem cannot transmit test traffic.",
@@ -275,6 +371,10 @@
     "message": "The change could not be saved: Stem's account may not use the file, or others can change it.",
     "hint": "See `stem logs` for the file, make the account Stem runs as its owner again, then retry."
   },
+  "not_saved_full": {
+    "message": "The change could not be saved because the disk of the computer Stem runs on is full.",
+    "hint": "Make room on that disk and try again."
+  },
   "not_saved_later": {
     "message": "The change could not be saved: a later version of Stem wrote the file, so it stays as it is.",
     "hint": "Install that version again, or see `stem logs` for the file. Stem makes a new one once it is moved away."
@@ -282,6 +382,78 @@
   "nothing_to_stop": {
     "message": "No test or reflector is running, so there is nothing to stop.",
     "hint": "Refresh the page to see the current run state."
+  },
+  "os_access_denied": {
+    "message": "The service cannot access {{path}}: permission denied.",
+    "hint": "Give the account that the service runs as access to it; check with `{{command}}`."
+  },
+  "os_address_in_use": {
+    "message": "Address {{address}} is already in use by another process.",
+    "hint": "Find the process that holds it with `{{command}}` and stop it, or choose another port."
+  },
+  "os_address_in_use_unnamed": {
+    "message": "The address is already in use by another process.",
+    "hint": "Find the process that holds it with `{{command}}` and stop it, or choose another port."
+  },
+  "os_address_not_assigned": {
+    "message": "Address {{address}} is not assigned to any interface on this host.",
+    "hint": "List this host's addresses with `{{command}}`, then use one of them."
+  },
+  "os_address_not_assigned_unnamed": {
+    "message": "The address is not assigned to any interface on this host.",
+    "hint": "List this host's addresses with `{{command}}`, then use one of them."
+  },
+  "os_connection_refused": {
+    "message": "Peer {{address}} refused the connection.",
+    "hint": "Check that the service on the peer is running and listening on that port."
+  },
+  "os_connection_refused_unnamed": {
+    "message": "The peer refused the connection.",
+    "hint": "Check that the service on the peer is running and listening on that port."
+  },
+  "os_interface_missing": {
+    "message": "The network interface does not exist on this host.",
+    "hint": "List the interfaces with `{{command}}`, then pick one that exists."
+  },
+  "os_no_capture_linux": {
+    "message": "The service does not have the privilege to open the network interface.",
+    "hint": "Grant the program raw-socket access with `{{command}}`, then retry."
+  },
+  "os_no_capture_macos": {
+    "message": "The service does not have the privilege to open the network interface.",
+    "hint": "Run it as root: `{{command}}`. Packet capture on macOS needs read and write access to /dev/bpf*."
+  },
+  "os_no_capture_windows": {
+    "message": "The service does not have the privilege to open the network interface.",
+    "hint": "Run it in PowerShell as administrator, and make sure Npcap is installed."
+  },
+  "os_no_route": {
+    "message": "There is no route to {{host}}.",
+    "hint": "Check the address and the route with `{{command}}`."
+  },
+  "os_no_route_unnamed": {
+    "message": "There is no route to the peer.",
+    "hint": "Check the address and the route with `{{command}}`."
+  },
+  "os_not_found": {
+    "message": "{{path}} does not exist.",
+    "hint": "Check the path, or create the file or directory it names."
+  },
+  "os_read_only": {
+    "message": "{{path}} is on a read-only file system.",
+    "hint": "Choose a writable location, or remount the file system read-write."
+  },
+  "os_read_only_unnamed": {
+    "message": "The location is on a read-only file system.",
+    "hint": "Choose a writable location, or remount the file system read-write."
+  },
+  "os_timeout": {
+    "message": "Peer {{address}} did not answer in time.",
+    "hint": "Check that the peer is up and that no firewall drops the traffic, then retry."
+  },
+  "os_timeout_unnamed": {
+    "message": "The peer did not answer in time.",
+    "hint": "Check that the peer is up and that no firewall drops the traffic, then retry."
   },
   "pairing_code_damaged": {
     "message": "The pairing code is incomplete or has a mistake in it.",
@@ -483,6 +655,18 @@
     "message": "This run holds too many results for one report.",
     "hint": "Run fewer tests or frame sizes at a time, and make a report of each run."
   },
+  "reports_need_pro": {
+    "message": "Making a PDF report needs a Pro license, and this install does not have one.",
+    "hint": "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
+  },
+  "reports_need_pro_expired": {
+    "message": "Making a PDF report needs a Pro license, and this install's license expired on {{date}} (UTC).",
+    "hint": "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License, or run `stem license --activate <KEY>`."
+  },
+  "reports_need_pro_trial": {
+    "message": "Making a PDF report needs a Pro license, and this install does not have one.",
+    "hint": "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, or activate a Pro key with `stem license --activate <KEY>`."
+  },
   "restore_while_running": {
     "message": "A test or the reflector is running, and the settings cannot change under it.",
     "hint": "Stop it, then restore the backup again."
@@ -602,6 +786,18 @@
   "step_up_password": {
     "message": "That password is not correct.",
     "hint": "Re-enter your Stem password. After {{attempts}} wrong passwords in a row, sign-in and confirmation are refused for {{minutes}} minutes."
+  },
+  "test_needs_pro": {
+    "message": "The {{test}} test needs a Pro license, and this install does not have one.",
+    "hint": "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
+  },
+  "test_needs_pro_expired": {
+    "message": "The {{test}} test needs a Pro license, and this install's license expired on {{date}} (UTC).",
+    "hint": "To renew, contact Mustard Seed Networks, then enter the new key in Settings > License, or run `stem license --activate <KEY>`."
+  },
+  "test_needs_pro_trial": {
+    "message": "The {{test}} test needs a Pro license, and this install does not have one.",
+    "hint": "Start a 14-day Pro trial in Settings > License or with `stem license --trial`, or activate a Pro key with `stem license --activate <KEY>`."
   },
   "token_expired": {
     "message": "The API token has expired.",

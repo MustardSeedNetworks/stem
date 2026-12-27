@@ -11,6 +11,18 @@
     "message": "{{address}} es la dirección propia de este Stem.",
     "hint": "Corrija la dirección del dispositivo."
   },
+  "api_access_needs_pro": {
+    "message": "El uso de tokens de API necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Active una clave Pro en Configuración > Licencia o con `stem license --activate <KEY>`."
+  },
+  "api_access_needs_pro_expired": {
+    "message": "El uso de tokens de API necesita una licencia Pro, y la licencia de esta instalación venció el {{date}} (UTC).",
+    "hint": "Para renovarla, contacte con Mustard Seed Networks y luego introduzca la clave nueva en Configuración > Licencia, o ejecute `stem license --activate <KEY>`."
+  },
+  "api_access_needs_pro_trial": {
+    "message": "El uso de tokens de API necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Inicie una prueba Pro de 14 días en Configuración > Licencia o con `stem license --trial`, o active una clave Pro con `stem license --activate <KEY>`."
+  },
   "api_access_unusable": {
     "message": "Stem no puede leer sus tokens de API, así que los rechaza todos.",
     "hint": "Busque event=auth.api_tokens.unusable en el registro del servicio (`stem logs`); allí figuran el archivo y la causa."
@@ -111,6 +123,38 @@
     "message": "Ya hay {{limit}} campañas a la espera de empezar, el máximo que Stem guarda.",
     "hint": "Cancele una que ya no haga falta y vuelva a planificar esta."
   },
+  "campaigns_need_pro": {
+    "message": "La prueba de varios dispositivos necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Active una clave Pro en Configuración > Licencia o con `stem license --activate <KEY>`."
+  },
+  "campaigns_need_pro_expired": {
+    "message": "La prueba de varios dispositivos necesita una licencia Pro, y la licencia de esta instalación venció el {{date}} (UTC).",
+    "hint": "Para renovarla, contacte con Mustard Seed Networks y luego introduzca la clave nueva en Configuración > Licencia, o ejecute `stem license --activate <KEY>`."
+  },
+  "campaigns_need_pro_trial": {
+    "message": "La prueba de varios dispositivos necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Inicie una prueba Pro de 14 días en Configuración > Licencia o con `stem license --trial`, o active una clave Pro con `stem license --activate <KEY>`."
+  },
+  "cors_origin_refused": {
+    "message": "Stem no acepta solicitudes desde la dirección de la que procede esta página.",
+    "hint": "Abra Stem en su propia dirección, o pida al administrador que permita la dirección de esta página."
+  },
+  "csrf_token_expired": {
+    "message": "El token de seguridad de esta página caducó, así que Stem no cambió nada.",
+    "hint": "Vuelva a cargar la página e inténtelo de nuevo. Un script tiene que obtener un token nuevo para su sesión y enviarlo en el encabezado `X-CSRF-Token`."
+  },
+  "csrf_token_invalid": {
+    "message": "El token de seguridad de esta página no es válido, así que Stem no cambió nada.",
+    "hint": "Vuelva a cargar la página e inténtelo de nuevo. Un script tiene que obtener un token nuevo para su sesión y enviarlo en el encabezado `X-CSRF-Token`."
+  },
+  "csrf_token_missing": {
+    "message": "La solicitud no tenía token de seguridad, así que Stem no cambió nada.",
+    "hint": "Vuelva a cargar la página e inténtelo de nuevo. Un script tiene que obtener un token para su sesión y enviarlo en el encabezado `X-CSRF-Token`."
+  },
+  "csrf_unavailable": {
+    "message": "Stem no puede comprobar el token de seguridad de esta página, así que no cambió nada.",
+    "hint": "Reinicie el servicio de Stem. Si falla de nuevo, comuníquelo con el ID de solicitud {{request}}."
+  },
   "device_address": {
     "message": "La dirección debe ser la dirección IPv4 de un solo dispositivo.",
     "hint": "Introduzca la dirección propia del reflector, por ejemplo, 192.0.2.10. No sirven los nombres de host ni las direcciones de loopback, multidifusión o difusión."
@@ -187,6 +231,10 @@
     "message": "La interfaz {{interface}} requiere la aprobación de un administrador antes de que Stem envíe tráfico de prueba por ella.",
     "hint": "Un administrador la aprueba una sola vez en la página web de Stem: elija «Aprobar» junto a este error, o abra Configuración > Daemon > Interfaces, y confirme con la contraseña. Sin la página web, ejecute `{{command}}` en el equipo donde se ejecuta Stem."
   },
+  "internal_fault": {
+    "message": "Se produjo un error interno en Stem.",
+    "hint": "Vuelva a intentarlo una vez. Si falla de nuevo, comuníquelo con el ID de solicitud {{request}}. La causa está en el registro del servicio (`stem logs`) con ese ID."
+  },
   "license_key_missing": {
     "message": "No se introdujo ninguna clave de licencia.",
     "hint": "Pegue la clave completa, que empieza por MSN1., y actívela."
@@ -223,6 +271,50 @@
     "message": "Stem no puede usar el archivo con las velocidades de enlace introducidas en este equipo: está dañado o lo escribió una versión posterior de Stem.",
     "hint": "Introduzca o borre la velocidad del enlace en la interfaz. Stem empieza entonces un archivo nuevo y conserva el anterior con otro nombre."
   },
+  "load_bond": {
+    "message": "Con estos ajustes, la prueba envía {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps. La interfaz es una agregación de enlaces, y una prueba usa un solo miembro, así que cuenta la velocidad de su miembro activo más lento.",
+    "hint": "Reduzca la tasa o use tramas más grandes: cada trama ocupa además 20 bytes de preámbulo y espacio entre tramas, y una etiqueta VLAN añade 4."
+  },
+  "load_cir": {
+    "message": "El CIR es de {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps con estas tramas.",
+    "hint": "Reduzca el CIR o use tramas más grandes: cada trama ocupa además 20 bytes de preámbulo y espacio entre tramas, y una etiqueta VLAN añade 4."
+  },
+  "load_down": {
+    "message": "La tasa desde el reflector es de {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps con tramas de {{size}} bytes.",
+    "hint": "Reduzca la tasa o use tramas más grandes: cada trama ocupa además 20 bytes de preámbulo y espacio entre tramas, y una etiqueta VLAN añade 4."
+  },
+  "load_eir": {
+    "message": "La tasa más alta que envía esta prueba, por encima del CIR, es de {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps con estas tramas.",
+    "hint": "Reduzca el EIR o el CIR, desactive «Comprobar que un policer limita el servicio» o use tramas más grandes: cada trama ocupa además 20 bytes de preámbulo y espacio entre tramas, y una etiqueta VLAN añade 4."
+  },
+  "load_half": {
+    "message": "Con estos ajustes, la prueba envía {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps. El enlace es semidúplex: las tramas también vuelven por él, así que cuenta la mitad de su velocidad.",
+    "hint": "Reduzca la tasa o use tramas más grandes: cada trama ocupa además 20 bytes de preámbulo y espacio entre tramas, y una etiqueta VLAN añade 4."
+  },
+  "load_path": {
+    "message": "La tasa de la ruta es de {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps.",
+    "hint": "Introduzca la tasa del enlace más lento de la ruta, o 0 para usar la de este enlace."
+  },
+  "load_percent": {
+    "message": "Una tasa del {{percent, number(useGrouping: false)}} % equivale a {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps.",
+    "hint": "Elija como máximo el 100 % de la velocidad del enlace."
+  },
+  "load_probe": {
+    "message": "Una trama de {{size}} bytes cada {{interval}} ms equivale a {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps.",
+    "hint": "Envíe las tramas más espaciadas o hágalas más pequeñas."
+  },
+  "load_target": {
+    "message": "La tasa objetivo es de {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps con segmentos de {{size}} bytes.",
+    "hint": "Reduzca el objetivo, o indique 0 para usar lo que transporta el enlace. El objetivo cuenta solo los datos de los segmentos."
+  },
+  "load_up": {
+    "message": "La tasa hacia el reflector es de {{rate, number(useGrouping: false)}} Mbps, y un enlace de {{link, number(useGrouping: false)}} Mbps transporta como máximo {{limit, number(useGrouping: false)}} Mbps con tramas de {{size}} bytes.",
+    "hint": "Reduzca la tasa o use tramas más grandes: cada trama ocupa además 20 bytes de preámbulo y espacio entre tramas, y una etiqueta VLAN añade 4."
+  },
+  "method_not_allowed": {
+    "message": "Stem no acepta aquí este tipo de solicitud.",
+    "hint": "Vuelva a cargar la página. Si la solicitud la envió un script, corrija su método."
+  },
   "mfa_already_on": {
     "message": "Ya hay una app de autenticación configurada.",
     "hint": "Si quiere sustituirla, desactive antes la actual en Configuración."
@@ -242,6 +334,10 @@
   "mix_not_here": {
     "message": "{{test}} no puede ejecutar {{mix}}.",
     "hint": "No indique la mezcla para esta prueba. IMIX se ejecuta con rfc2544_throughput y rfc2544_latency, y EMIX con las pruebas Y.1564."
+  },
+  "more_findings": {
+    "message": "Problemas que no se muestran: {{count}}.",
+    "hint": "Corrija los que se muestran e inténtelo de nuevo."
   },
   "no_dataplane": {
     "message": "Esta compilación de Stem no puede enviar tráfico de prueba.",
@@ -275,6 +371,10 @@
     "message": "No se pudo guardar el cambio: la cuenta de Stem no tiene permiso para usar el archivo, o bien otras cuentas pueden modificarlo.",
     "hint": "Consulte en `stem logs` de qué archivo se trata, haga que la cuenta con la que se ejecuta Stem vuelva a ser su propietaria y vuelva a intentarlo."
   },
+  "not_saved_full": {
+    "message": "No se pudo guardar el cambio porque el disco del equipo en el que se ejecuta Stem está lleno.",
+    "hint": "Libere espacio en ese disco y vuelva a intentarlo."
+  },
   "not_saved_later": {
     "message": "No se pudo guardar el cambio: una versión posterior de Stem escribió el archivo, así que se queda como está.",
     "hint": "Vuelva a instalar esa versión, o consulte en `stem logs` de qué archivo se trata. Si lo mueve a otro lugar, Stem crea uno nuevo."
@@ -282,6 +382,78 @@
   "nothing_to_stop": {
     "message": "No hay ninguna prueba ni ningún reflector en curso, así que no hay nada que detener.",
     "hint": "Actualice la página para ver el estado actual."
+  },
+  "os_access_denied": {
+    "message": "El servicio no puede acceder a {{path}}: permiso denegado.",
+    "hint": "Dé a la cuenta con la que se ejecuta el servicio acceso a esa ruta; compruébelo con `{{command}}`."
+  },
+  "os_address_in_use": {
+    "message": "Otro proceso ya usa la dirección {{address}}.",
+    "hint": "Busque con `{{command}}` el proceso que la ocupa y deténgalo, o elija otro puerto."
+  },
+  "os_address_in_use_unnamed": {
+    "message": "Otro proceso ya usa la dirección.",
+    "hint": "Busque con `{{command}}` el proceso que la ocupa y deténgalo, o elija otro puerto."
+  },
+  "os_address_not_assigned": {
+    "message": "La dirección {{address}} no está asignada a ninguna interfaz de este equipo.",
+    "hint": "Consulte las direcciones de este equipo con `{{command}}` y use una de ellas."
+  },
+  "os_address_not_assigned_unnamed": {
+    "message": "La dirección no está asignada a ninguna interfaz de este equipo.",
+    "hint": "Consulte las direcciones de este equipo con `{{command}}` y use una de ellas."
+  },
+  "os_connection_refused": {
+    "message": "El par {{address}} rechazó la conexión.",
+    "hint": "Compruebe que el servicio del par esté en ejecución y escuche en ese puerto."
+  },
+  "os_connection_refused_unnamed": {
+    "message": "El par rechazó la conexión.",
+    "hint": "Compruebe que el servicio del par esté en ejecución y escuche en ese puerto."
+  },
+  "os_interface_missing": {
+    "message": "La interfaz de red no existe en este equipo.",
+    "hint": "Consulte las interfaces con `{{command}}` y elija una que exista."
+  },
+  "os_no_capture_linux": {
+    "message": "El servicio no tiene el privilegio necesario para abrir la interfaz de red.",
+    "hint": "Dé al programa permiso para abrir raw sockets con `{{command}}` y vuelva a intentarlo."
+  },
+  "os_no_capture_macos": {
+    "message": "El servicio no tiene el privilegio necesario para abrir la interfaz de red.",
+    "hint": "Ejecútelo como root: `{{command}}`. En macOS, la captura de paquetes necesita acceso de lectura y escritura a /dev/bpf*."
+  },
+  "os_no_capture_windows": {
+    "message": "El servicio no tiene el privilegio necesario para abrir la interfaz de red.",
+    "hint": "Ejecútelo en PowerShell como administrador y compruebe que Npcap esté instalado."
+  },
+  "os_no_route": {
+    "message": "No hay ninguna ruta hacia {{host}}.",
+    "hint": "Compruebe la dirección y la ruta con `{{command}}`."
+  },
+  "os_no_route_unnamed": {
+    "message": "No hay ninguna ruta hacia el par.",
+    "hint": "Compruebe la dirección y la ruta con `{{command}}`."
+  },
+  "os_not_found": {
+    "message": "{{path}} no existe.",
+    "hint": "Compruebe la ruta, o cree el archivo o la carpeta que indica."
+  },
+  "os_read_only": {
+    "message": "{{path}} está en un sistema de archivos de solo lectura.",
+    "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura."
+  },
+  "os_read_only_unnamed": {
+    "message": "La ubicación está en un sistema de archivos de solo lectura.",
+    "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura."
+  },
+  "os_timeout": {
+    "message": "El par {{address}} no respondió a tiempo.",
+    "hint": "Compruebe que el par esté encendido y que ningún cortafuegos descarte el tráfico, y vuelva a intentarlo."
+  },
+  "os_timeout_unnamed": {
+    "message": "El par no respondió a tiempo.",
+    "hint": "Compruebe que el par esté encendido y que ningún cortafuegos descarte el tráfico, y vuelva a intentarlo."
   },
   "pairing_code_damaged": {
     "message": "El código de emparejamiento está incompleto o contiene un error.",
@@ -483,6 +655,18 @@
     "message": "Esta ejecución contiene demasiados resultados para un solo informe.",
     "hint": "Ejecute menos pruebas o tamaños de trama cada vez y cree un informe de cada ejecución."
   },
+  "reports_need_pro": {
+    "message": "La creación de un informe PDF necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Active una clave Pro en Configuración > Licencia o con `stem license --activate <KEY>`."
+  },
+  "reports_need_pro_expired": {
+    "message": "La creación de un informe PDF necesita una licencia Pro, y la licencia de esta instalación venció el {{date}} (UTC).",
+    "hint": "Para renovarla, contacte con Mustard Seed Networks y luego introduzca la clave nueva en Configuración > Licencia, o ejecute `stem license --activate <KEY>`."
+  },
+  "reports_need_pro_trial": {
+    "message": "La creación de un informe PDF necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Inicie una prueba Pro de 14 días en Configuración > Licencia o con `stem license --trial`, o active una clave Pro con `stem license --activate <KEY>`."
+  },
   "restore_while_running": {
     "message": "Hay una prueba o el reflector en curso, y la configuración no puede cambiar mientras tanto.",
     "hint": "Detenga lo que esté en curso y restaure entonces la copia de seguridad."
@@ -602,6 +786,18 @@
   "step_up_password": {
     "message": "Esa contraseña no es correcta.",
     "hint": "Vuelva a escribir su contraseña de Stem. Tras {{attempts}} contraseñas incorrectas seguidas, se rechazan los inicios de sesión y las confirmaciones durante {{minutes}} minutos."
+  },
+  "test_needs_pro": {
+    "message": "La prueba {{test}} necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Active una clave Pro en Configuración > Licencia o con `stem license --activate <KEY>`."
+  },
+  "test_needs_pro_expired": {
+    "message": "La prueba {{test}} necesita una licencia Pro, y la licencia de esta instalación venció el {{date}} (UTC).",
+    "hint": "Para renovarla, contacte con Mustard Seed Networks y luego introduzca la clave nueva en Configuración > Licencia, o ejecute `stem license --activate <KEY>`."
+  },
+  "test_needs_pro_trial": {
+    "message": "La prueba {{test}} necesita una licencia Pro, y esta instalación no la tiene.",
+    "hint": "Inicie una prueba Pro de 14 días en Configuración > Licencia o con `stem license --trial`, o active una clave Pro con `stem license --activate <KEY>`."
   },
   "token_expired": {
     "message": "El token de API caducó.",
