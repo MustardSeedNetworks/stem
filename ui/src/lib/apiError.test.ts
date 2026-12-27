@@ -146,6 +146,29 @@ describe('the language of a refusal', () => {
   });
 
   it.each([
+    [
+      'launchctl',
+      'com.stem.update',
+      'sudo launchctl enable system/com.stem.update && sudo launchctl bootstrap system /Library/LaunchDaemons/com.stem.update.plist',
+      'sudo log show --predicate \'process == "stem"\' --last 1h',
+    ],
+    [
+      'schtasks',
+      'Stem Update',
+      'schtasks /Run /TN "Stem Update"',
+      'schtasks /Query /TN "Stem Update" /V /FO LIST',
+    ],
+  ])('shows the commands of %s as they are to be typed', async (_name, name, fix, log) => {
+    await i18n.changeLanguage('es');
+    const error = await failureFromResponse(
+      refused({ code: 'updater_failed', values: { name, fix, log } }),
+    );
+    expect(error.message).toContain(`(${name})`);
+    expect(error.hint).toContain(`\`${log}\``);
+    expect(error.hint).toContain(`\`${fix}\``);
+  });
+
+  it.each([
     ['without a code', undefined],
     ['with a code of a newer Stem', { code: 'from_a_newer_stem' }],
   ])("keeps the daemon's words for one %s", async (_name, text) => {

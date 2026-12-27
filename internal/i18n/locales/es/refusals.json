@@ -272,8 +272,8 @@
     "hint": "Espere a que la actualización termine y el servicio se reinicie, y vuelva a iniciar la ejecución."
   },
   "update_request_kept": {
-    "message": "No se pudo iniciar el actualizador y tampoco se pudo retirar la solicitud.",
-    "hint": "Es posible que la ejecución diaria del actualizador todavía la atienda. El registro del servicio indica por qué no se pudo retirar."
+    "message": "No se pudo iniciar el componente de Stem que instala las actualizaciones y tampoco se pudo retirar la solicitud.",
+    "hint": "Es posible que la actualización diaria todavía atienda la solicitud. El registro del servicio indica por qué no se pudo retirar."
   },
   "update_settings_refused": {
     "message": "Hay que elegir de nuevo la configuración de actualizaciones.",
