@@ -16,7 +16,20 @@ export interface LicenseStatus {
   daysRemaining: number;
   term?: 'active' | 'ending' | 'last_days' | 'expired';
   trialAvailable: boolean;
-  features: string[];
+  features: (
+    | 'reflector'
+    | 'api_tokens'
+    | 'campaigns'
+    | 'mef'
+    | 'reports'
+    | 'rfc2544'
+    | 'rfc2889'
+    | 'rfc6349'
+    | 'trafficgen'
+    | 'tsn'
+    | 'y1564'
+    | 'y1731'
+  )[];
   deviceHash: string;
   platform?: string;
   licenseKey?: string;
@@ -43,6 +56,7 @@ export interface LicenseStatus {
     | 'trial_start'
     | 'unreadable'
     | 'not_in_force'
-    | 'unavailable';
+    | 'unavailable'
+    | 'not_saved';
   saved: boolean;
 }

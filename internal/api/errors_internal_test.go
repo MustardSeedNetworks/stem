@@ -208,7 +208,7 @@ func TestActivationRefusedCarriesTheTypedReason(t *testing.T) {
 	writeError(
 		rec,
 		httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", nil),
-		(&Server{}).activationRefused(rejected),
+		activationRefused(rejected),
 	)
 
 	body := requireActionable(t, rec, http.StatusBadRequest, apierr.InvalidInput)

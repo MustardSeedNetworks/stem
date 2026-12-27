@@ -18,10 +18,13 @@ const (
 	// ReasonUnavailable is licensing that could not start, for a cause that has
 	// no reason of its own.
 	ReasonUnavailable fnd.Reason = "unavailable"
+	// ReasonNotSaved is a key or trial that was accepted, but saving it failed.
+	ReasonNotSaved fnd.Reason = "not_saved"
 )
 
 // Reasons are all the reasons that Stem gives.
 func Reasons() []fnd.Reason {
 	return append(fnd.Reasons(),
-		ReasonTrialEnded, ReasonTrialStart, ReasonUnreadable, ReasonNotInForce, ReasonUnavailable)
+		ReasonTrialEnded, ReasonTrialStart, ReasonUnreadable, ReasonNotInForce, ReasonUnavailable,
+		ReasonNotSaved)
 }

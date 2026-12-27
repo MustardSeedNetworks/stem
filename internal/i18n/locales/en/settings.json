@@ -74,7 +74,23 @@
     "trialTooltip": "Enable all licensed features for {{days}} days without a license key; trial can only be started once per device",
     "type": "License Type",
     "unreadable": "The server answered, but not with license information.",
-    "unreadableHint": "Check that this address reaches the stem service and not a proxy, then reopen Settings."
+    "unreadableHint": "Check that this address reaches the stem service and not a proxy, then reopen Settings.",
+    "licenseActive": "The license is active.",
+    "trialRunning": "The trial is active.",
+    "features": {
+      "api_tokens": "API tokens",
+      "campaigns": "Campaigns",
+      "mef": "MEF",
+      "reflector": "Reflector",
+      "reports": "PDF reports",
+      "rfc2544": "RFC 2544",
+      "rfc2889": "RFC 2889",
+      "rfc6349": "RFC 6349",
+      "trafficgen": "Traffic generator",
+      "tsn": "TSN",
+      "y1564": "Y.1564",
+      "y1731": "Y.1731"
+    }
   },
   "update": {
     "available": "Version {{version}} is available.",

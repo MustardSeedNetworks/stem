@@ -12,9 +12,11 @@
  * three should show the form, not a pitch for what is already paid for.
  */
 
+import type { LicenseFeature } from '../lib/licenseReason';
+
 export interface ModuleFeatures {
   /** Feature ids from internal/license/policy.go. */
-  features: readonly string[];
+  features: readonly LicenseFeature[];
   /** Locale key under `license.gated.modules.*` for the name and the pitch. */
   i18nKey: string;
 }

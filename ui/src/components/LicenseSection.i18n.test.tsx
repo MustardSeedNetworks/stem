@@ -105,6 +105,23 @@ describe('LicenseSection — real locale copy', () => {
     }
   });
 
+  it('names the features in the language of the page', async () => {
+    stubLicense({
+      activated: true,
+      isTrialMode: false,
+      tier: 2,
+      deviceHash: 'abcdef0123456789',
+      features: ['api_tokens', 'reports', 'rfc2544', 'trafficgen'],
+    });
+    await i18n.changeLanguage('es');
+    renderSection();
+
+    for (const name of ['Tokens de API', 'Informes PDF', 'RFC 2544', 'Generador de tráfico']) {
+      expect(await screen.findByText(name)).toBeInTheDocument();
+    }
+    expect(screen.queryByText('api_tokens')).toBeNull();
+  });
+
   it("counts a trial's last day as less than a day, not as ended", async () => {
     stubLicense({
       activated: true,

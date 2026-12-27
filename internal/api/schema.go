@@ -118,4 +118,10 @@ func (LicenseStatus) JSONSchemaExtend(schema *jsonschema.Schema) {
 		names[i] = string(reason)
 	}
 	oneOfConstants(schema, "reason", names...)
+	// The page has a name for each feature.
+	if features, ok := schema.Properties.Get("features"); ok {
+		for _, feature := range license.ProFeatures() {
+			features.Items.Enum = append(features.Items.Enum, feature)
+		}
+	}
 }

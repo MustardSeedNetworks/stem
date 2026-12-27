@@ -4,6 +4,8 @@ package api
 
 import (
 	"crypto/ed25519"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -113,7 +115,18 @@ func TestARefusedTestFitsTheInstall(t *testing.T) {
 			!got.ExpiresAt.Equal(time.Now().Add(-day)) {
 			t.Errorf("an ended trial: reason %q, saved %v, ended %s", got.Reason, got.Saved, got.ExpiresAt)
 		}
+		requireTrialEndedRefusal(t, tried)
 	})
+}
+
+func requireTrialEndedRefusal(t *testing.T, mgr *license.Manager) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	(&Server{licenseManager: mgr}).handleLicenseTrial(w,
+		httptest.NewRequest(http.MethodPost, "/api/v1/license/trial", http.NoBody))
+	if refused := decodeRefusal(t, w); refused.Reason != license.ReasonTrialEnded || refused.Hint == "" {
+		t.Errorf("a second trial: %+v", refused)
+	}
 }
 
 // TestATrialThatHasNotBegun: on a host whose clock went back, the trial is not

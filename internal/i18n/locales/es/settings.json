@@ -74,7 +74,23 @@
     "trialTooltip": "Habilite todas las funciones con licencia durante {{days}} días sin clave de licencia; la prueba solo puede iniciarse una vez por dispositivo",
     "type": "Tipo de Licencia",
     "unreadable": "El servidor respondió, pero no con información de licencia.",
-    "unreadableHint": "Compruebe que esta dirección llega al servicio stem y no a un proxy, y vuelva a abrir Configuración."
+    "unreadableHint": "Compruebe que esta dirección llega al servicio stem y no a un proxy, y vuelva a abrir Configuración.",
+    "licenseActive": "La licencia está activa.",
+    "trialRunning": "La prueba está activa.",
+    "features": {
+      "api_tokens": "Tokens de API",
+      "campaigns": "Campañas",
+      "mef": "MEF",
+      "reflector": "Reflector",
+      "reports": "Informes PDF",
+      "rfc2544": "RFC 2544",
+      "rfc2889": "RFC 2889",
+      "rfc6349": "RFC 6349",
+      "trafficgen": "Generador de tráfico",
+      "tsn": "TSN",
+      "y1564": "Y.1564",
+      "y1731": "Y.1731"
+    }
   },
   "update": {
     "available": "La versión {{version}} está disponible.",

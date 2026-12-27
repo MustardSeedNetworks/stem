@@ -154,6 +154,22 @@ describe('LicenseSection — requests the daemon actually serves', () => {
     expect(new Headers(init.headers).get('X-Csrf-Token')).toBe(CSRF_TOKEN);
   });
 
+  it('says in Spanish that a license or a trial is active', async () => {
+    await i18n.changeLanguage('es');
+    respondWith(
+      jsonResponse({ success: true, message: 'License activated successfully! Tier: 2' }),
+    );
+    renderSection();
+    await userEvent.type(await screen.findByPlaceholderText('MSN1.<payload>.<signature>'), KEY);
+    await userEvent.click(screen.getByRole('button', { name: /Activar/ }));
+    expect(await screen.findByText('La licencia está activa.')).toBeInTheDocument();
+
+    respondWith(jsonResponse({ success: true, message: 'Trial started!', isTrialMode: true }));
+    await userEvent.click(screen.getByRole('button', { name: /Iniciar Prueba/ }));
+    expect(await screen.findByText('La prueba está activa.')).toBeInTheDocument();
+    expect(screen.queryByText(/started|activated/)).toBeNull();
+  });
+
   it('shows the daemon rejection, not "connection failed", on a 400', async () => {
     respondWith(
       jsonResponse(
