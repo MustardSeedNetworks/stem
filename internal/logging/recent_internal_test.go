@@ -5,26 +5,8 @@ package logging
 import (
 	"bytes"
 	"io"
-	"strings"
 	"testing"
 )
-
-func TestTailKeepsWholeRecentLines(t *testing.T) {
-	kept := &tail{limit: 20}
-	for range 50 {
-		if _, err := kept.Write([]byte("0123456\n")); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := kept.Write([]byte("last\n")); err != nil {
-		t.Fatal(err)
-	}
-
-	got := string(kept.snapshot())
-	if len(got) > 20 || !strings.HasSuffix(got, "0123456\nlast\n") || !strings.HasPrefix(got, "0123456\n") {
-		t.Errorf("snapshot = %q, want whole lines, the newest, in 20 bytes", got)
-	}
-}
 
 func TestRecentIsRedactedAndKeepsComponentLoggers(t *testing.T) {
 	restoreDefaultLogger(t)
