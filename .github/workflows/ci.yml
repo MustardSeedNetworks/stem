@@ -1706,6 +1706,7 @@ jobs:
       # used through an update and an uninstall, a license that cannot be removed
       # holds up neither the service nor the uninstall, and PURGE=1 deletes it all.
       - name: Update, remove and purge the package after a trial
+        if: matrix.part == 'install'
         shell: pwsh
         run: |
           $stem = 'C:\Program Files\Stem\stem.exe'
