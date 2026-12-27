@@ -1074,7 +1074,7 @@ off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.s
 
 | Command | What it does |
 | ------- | ------------ |
-| `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready` |
+| `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready`. For the daemon on this host it also names the reflector's packet path (XDP or AF_PACKET) and why XDP is not used |
 | `stem logs [-f] [-n N]` | Shows the end of the service log: the systemd journal on Linux, `<data directory>/logs/stem.log` on macOS; `--file` names any other log |
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
 | `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, link speeds entered, TLS pair, report signing key, license, published descriptor, run history, campaigns. Do not copy the data directory with hard links (`cp -al`) instead: Stem does not start while such a copy exists, and names the file |
