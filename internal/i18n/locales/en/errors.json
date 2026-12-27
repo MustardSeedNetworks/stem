@@ -131,6 +131,10 @@
       "not_saved": {
         "message": "An error occurred while Stem was saving the license or trial, so it may not be saved.",
         "hint": "Run `stem logs` on this host to see why, and fix it. Then restart the service and look in Settings > License."
+      },
+      "saved_with_error": {
+        "message": "The license was saved, but the disk reported an error.",
+        "hint": "Restart the service and look in Settings > License. Run `stem logs` on this host to see the error."
       }
     }
   },

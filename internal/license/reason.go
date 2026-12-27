@@ -20,11 +20,13 @@ const (
 	ReasonUnavailable fnd.Reason = "unavailable"
 	// ReasonNotSaved is a key or trial that was accepted, but saving it failed.
 	ReasonNotSaved fnd.Reason = "not_saved"
+	// ReasonSavedWithError is a key that was saved although the disk reported an error.
+	ReasonSavedWithError fnd.Reason = "saved_with_error"
 )
 
 // Reasons are all the reasons that Stem gives.
 func Reasons() []fnd.Reason {
 	return append(fnd.Reasons(),
 		ReasonTrialEnded, ReasonTrialStart, ReasonUnreadable, ReasonNotInForce, ReasonUnavailable,
-		ReasonNotSaved)
+		ReasonNotSaved, ReasonSavedWithError)
 }

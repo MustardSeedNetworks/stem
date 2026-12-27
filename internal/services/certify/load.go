@@ -4,7 +4,6 @@ package certify
 
 import (
 	"cmp"
-	"fmt"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
@@ -14,8 +13,7 @@ import (
 func Load(testType string, cfg *modtypes.TestConfig) (modtypes.Load, bool) {
 	if testType == TestTCPThroughput {
 		return modtypes.Load{
-			Field: "bottleneckMbps", Name: "The path's rate", Mbps: BuildTCPConfig(cfg).BottleneckMbps, WireShare: 1,
-			Hint: "Enter the rate of the slowest link on the path, or 0 for this one's.",
+			Field: "bottleneckMbps", Mbps: BuildTCPConfig(cfg).BottleneckMbps, WireShare: 1,
 		}, BuildTCPConfig(cfg).BottleneckMbps > 0
 	}
 	if testType == TestTwoWay {
@@ -24,11 +22,9 @@ func Load(testType string, cfg *modtypes.TestConfig) (modtypes.Load, bool) {
 	path := buildPathCheckConfig(cfg)
 	return modtypes.Load{
 		Field:     "targetRateMbps",
-		Name:      "The target rate",
 		Mbps:      path.TargetRateMbps,
 		WireShare: segmentWireShare(path.MSS, cfg.VLAN.Bytes()),
-		Frames:    fmt.Sprintf("%d-byte segments", path.MSS),
-		Hint:      "Lower the target, or set 0 for what the link carries. It counts only the segments' data.",
+		Values:    map[string]any{"size": path.MSS},
 	}, path.TargetRateMbps > 0
 }
 

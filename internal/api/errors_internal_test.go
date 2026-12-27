@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -22,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
 
@@ -229,13 +231,22 @@ func TestStorageError(t *testing.T) {
 		t.Errorf("permission failure = %+v, want permission_denied naming the path", e)
 	}
 
-	for _, err := range []error{
-		errors.New("disk exploded"),
-		&fs.PathError{Op: "write", Path: "/var/lib/stem/update.json", Err: syscall.ENOSPC},
-	} {
+	want := map[error]i18n.Refusal{errors.New("disk exploded"): i18n.RefusedNotSaved}
+	full := []syscall.Errno{syscall.ENOSPC}
+	if runtime.GOOS == "windows" {
+		full = []syscall.Errno{39, 112} // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL
+	}
+	for _, code := range full {
+		want[&fs.PathError{Op: "write", Path: "/var/lib/stem/update.json", Err: code}] = i18n.RefusedNotSavedFull
+	}
+	for err, text := range want {
+		code := apierr.Precondition
+		if text == i18n.RefusedNotSaved {
+			code = apierr.Internal
+		}
 		e, ok := apierr.As(storageError(err, "the setting"))
-		if !ok || e.Code != apierr.Internal || !strings.Contains(e.Message, "could not be saved") {
-			t.Fatalf("%v = %+v, want an internal fault", err, e)
+		if !ok || e.Code != code || e.Text == nil || e.Text.Code != string(text) {
+			t.Fatalf("%v = %+v, want %s and %s", err, e, code, text)
 		}
 		if !errors.Is(e, err) || !strings.Contains(e.Cause().Error(), "save the setting") {
 			t.Errorf("cause = %v, want %v and what was not saved, for the log", e.Cause(), err)

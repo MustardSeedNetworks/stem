@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -33,6 +34,9 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 		return scripted.executor(module)
 	})
 	oslo := addOslo(t, s, token)
+	noCapture := map[string]i18n.Code{
+		"darwin": "os_no_capture_macos", "linux": "os_no_capture_linux", "windows": "os_no_capture_windows",
+	}[runtime.GOOS]
 	for name, tt := range map[string]struct {
 		measured *dataplane.ProbeResult
 		err      error
@@ -68,7 +72,7 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 		},
 		"no route": {
 			err:  errors.New("dial udp4 192.0.2.10:3842: connect: network is unreachable"),
-			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},
+			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "os_no_route_unnamed"}},
 			says: "There is no route to the peer.",
 			hint: "route",
 		},
@@ -76,13 +80,13 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 			err: &net.OpError{
 				Op: "dial", Net: "udp4", Addr: &net.UDPAddr{IP: net.IPv4(192, 0, 2, 10), Port: 3842}, Err: syscall.EHOSTUNREACH,
 			},
-			want: api.DeviceProbe{Answer: api.ProbeNoAnswer},
+			want: api.DeviceProbe{Answer: api.ProbeNoAnswer, Failure: &i18n.Failure{Code: "os_no_route"}},
 			says: "There is no route to 192.0.2.10.",
 			hint: "192.0.2.10",
 		},
 		"no privilege here": {
 			err:  errors.New("socket(AF_PACKET): operation not permitted"),
-			want: api.DeviceProbe{Answer: api.ProbeFailed},
+			want: api.DeviceProbe{Answer: api.ProbeFailed, Failure: &i18n.Failure{Code: noCapture}},
 			says: "privilege",
 		},
 		"this computer's own link is down": {
@@ -109,6 +113,9 @@ func TestWhatAProbeSaysAboutADevice(t *testing.T) {
 				t.Errorf("probed at %v, want now", got.ProbedAt)
 			}
 			got.Message, got.Hint, got.ProbedAt = "", "", time.Time{}
+			if got.Failure != nil {
+				got.Failure.Values = nil // The message and the hint hold them.
+			}
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("probe = %+v, want %+v", got, tt.want)
 			}

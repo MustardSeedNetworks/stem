@@ -95,7 +95,7 @@ func refusal(t *testing.T, s *Server, iface, testType, config string) (string, s
 	if !ok || !isLinkSpeedRefusal(err) {
 		t.Fatalf("%s %s: %v", testType, config, err)
 	}
-	return refused.Field, refused.Message
+	return refused.Field, refused.Message + " " + refused.Hint
 }
 
 // No test starts at more than its link carries, whatever sets the rate, and a rate of
@@ -579,7 +579,7 @@ func TestTheLimitIsWhatTheLinkCarries(t *testing.T) {
 	}{
 		{"half duplex", linkspeed.Link{Mbps: 500, Limit: linkspeed.HalfDuplex}, 432, 433, "half duplex"},
 		{"bond", linkspeed.Link{Mbps: 1000, Limit: linkspeed.BondMember}, 864, 865, "slowest active member"},
-		{"VLAN", linkspeed.Link{Mbps: 1000, TagBytes: 4}, 842, 843, "4 bytes of VLAN tag"},
+		{"VLAN", linkspeed.Link{Mbps: 1000, TagBytes: 4}, 842, 843, "a VLAN tag adds 4"},
 	} {
 		s.readLink = func(string) linkspeed.Link { return tc.link }
 		config := func(cir float64) string { return fmt.Sprintf(`{"y1564":{"cir":%g,"frameSizes":[128]}}`, cir) }

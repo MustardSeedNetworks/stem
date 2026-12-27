@@ -278,13 +278,13 @@ func readProbe(record runstore.Record) (DeviceProbe, error) {
 		}
 		return found, nil
 	}
-	why := runFailure{Message: step.Error, Hint: step.Hint, Unreachable: step.Unreachable}
+	why := runFailure{Message: step.Error, Hint: step.Hint}
 	if step.Failure != nil {
 		why = failed(*step.Failure)
 	}
 	found.explain(why)
 	// A cause that lies with the peer or the way to it, and not with this host.
-	if why.Unreachable || step.Failure != nil && step.Failure.Silent() {
+	if step.Unreachable || step.Failure != nil && step.Failure.Silent() {
 		found.Answer = ProbeNoAnswer
 	}
 	return found, nil

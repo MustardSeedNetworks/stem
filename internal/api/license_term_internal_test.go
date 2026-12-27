@@ -14,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
@@ -89,9 +90,7 @@ func TestARefusedTestFitsTheInstall(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res := tried.StartTrial(); !res.Success {
-			t.Fatal(res.Message)
-		}
+		startTrial(t, tried)
 		expired := licensetest.PaidManager(t, time.Now().Add(day))
 		time.Sleep((license.TrialDays + 1) * day)
 
@@ -103,7 +102,10 @@ func TestARefusedTestFitsTheInstall(t *testing.T) {
 			"trial ended": {tried, "this install does not have one", "Activate a Pro key"},
 			"expired":     {expired, "this install's license expired on 2000-01-02 (UTC)", "To renew, contact"},
 		} {
-			refused := (&Server{licenseManager: tc.mgr}).needsPro("The rfc2544 test")
+			refused, ok := apierr.As((&Server{licenseManager: tc.mgr}).testNeedsPro("rfc2544"))
+			if !ok {
+				t.Fatalf("%s: no refusal", name)
+			}
 			if !strings.Contains(refused.Message, tc.why) || !strings.HasPrefix(refused.Hint, tc.hint) {
 				t.Errorf("%s: %q, %q; want %q and %q", name, refused.Message, refused.Hint, tc.why, tc.hint)
 			}

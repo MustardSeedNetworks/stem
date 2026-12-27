@@ -22,6 +22,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
@@ -134,7 +135,7 @@ func TestAHostWithoutLicensingSaysHowToFixIt(t *testing.T) {
 			fmt.Errorf("start: %w", typed), typed.Reason, typed.Message, typed.Hint(),
 		},
 		"another cause": {
-			errors.New("disk"), license.ReasonUnavailable, errLicensingUnavailable.Message, errLicensingUnavailable.Hint,
+			errors.New("disk"), license.ReasonUnavailable, licensingUnavailableMessage, licensingUnavailableHint,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -159,6 +160,100 @@ func TestAHostWithoutLicensingSaysHowToFixIt(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAKeyBesideADamagedLicenseIsNotAskedForAgain: who entered a new key learns that it could
+// not be saved. Only a trial is refused because of the file in its way.
+func TestAKeyBesideADamagedLicenseIsNotAskedForAgain(t *testing.T) {
+	t.Parallel()
+	issuer := licensetest.NewIssuer(t)
+	dir := filepath.Join(t.TempDir(), "license")
+	if err := errors.Join(os.Mkdir(dir, 0o700),
+		os.WriteFile(filepath.Join(dir, license.FileName), []byte("damaged"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{licenseManager: issuer.Manager(t, dir)}
+	// Nothing can be written into a directory that is now a file, whoever runs the test.
+	if err := errors.Join(os.RemoveAll(dir), os.WriteFile(dir, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(LicenseActivateRequest{LicenseKey: issuer.Key(t, license.TierProfessional, time.Time{})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		handle http.HandlerFunc
+		want   fndlicense.Reason
+	}{
+		"a key":   {s.handleLicenseActivate, license.ReasonNotSaved},
+		"a trial": {s.handleLicenseTrial, fndlicense.ReasonWrongDevice},
+	} {
+		w := httptest.NewRecorder()
+		tc.handle(w, httptest.NewRequest(http.MethodPost, "/api/v1/license", bytes.NewReader(body)))
+		if refused := decodeRefusal(t, w); refused.Reason != tc.want {
+			t.Errorf("%s: %s, want the reason %s", name, w.Body, tc.want)
+		}
+	}
+}
+
+// TestALicenseSavedWithADiskErrorIsSaidToBeSaved: roots reports a failure, and the manager
+// holds the new license all the same.
+func TestALicenseSavedWithADiskErrorIsSaidToBeSaved(t *testing.T) {
+	t.Parallel()
+	issuer := licensetest.NewIssuer(t)
+	before := time.Now()
+	manager := issuer.Manager(t, t.TempDir())
+	if res := manager.Activate(issuer.Key(t, license.TierProfessional, time.Time{})); !res.Success {
+		t.Fatal(res.Message)
+	}
+	for name, tc := range map[string]struct {
+		manager *license.Manager
+		began   time.Time
+		refused fndlicense.Reason
+		want    fndlicense.Reason
+	}{
+		"the new license is in place": {manager, before, "", license.ReasonSavedWithError},
+		"an older one still is":       {manager, time.Now().Add(time.Second), "", license.ReasonNotSaved},
+		"there is none":               {issuer.Manager(t, t.TempDir()), before, "", license.ReasonNotSaved},
+		"another key ended":           {manager, before, fndlicense.ReasonExpired, fndlicense.ReasonExpired},
+	} {
+		w := httptest.NewRecorder()
+		(&Server{licenseManager: tc.manager}).refuseKey(w,
+			httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", http.NoBody),
+			&fndlicense.ActivationResult{Message: "sync", Reason: tc.refused, Hint: tc.refused.Hint()}, tc.began)
+		if refused := decodeRefusal(t, w); refused.Reason != tc.want || refused.Hint == "" ||
+			strings.Contains(w.Body.String(), "sync") != (tc.refused != "") {
+			t.Errorf("%s: %s, want the reason %s and no words of the disk", name, w.Body, tc.want)
+		}
+	}
+}
+
+// TestEveryFeatureOfARouteHasItsRefusal: each says what needs Pro, and none is worded as
+// another.
+func TestEveryFeatureOfARouteHasItsRefusal(t *testing.T) {
+	t.Parallel()
+	said := map[i18n.Refusal]string{}
+	for _, policy := range RouteManifest() {
+		if policy.Feature == "" {
+			continue
+		}
+		words := routeNeedsPro(policy.Feature)
+		for _, refusal := range []i18n.Refusal{words.none, words.trial, words.expired} {
+			if other, used := said[refusal]; refusal == "" || used && other != policy.Feature {
+				t.Errorf("%s: %q, also of %q", policy.Feature, refusal, other)
+			}
+			said[refusal] = policy.Feature
+		}
+	}
+	if len(said) == 0 {
+		t.Fatal("no route needs a feature")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("a route that needs a feature without words registers")
+		}
+	}()
+	(&Server{}).featureGate(license.FeatureTSN)
 }
 
 // TestALostLicenseWithoutLicensingIsKnown: a host on which licensing cannot start

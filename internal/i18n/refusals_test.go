@@ -12,6 +12,8 @@ import (
 
 	"golang.org/x/text/language"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 )
 
@@ -31,7 +33,7 @@ func refusalTexts(t *testing.T, lang string) map[string]i18n.Text {
 // A refusal has a message and a hint in each language, and they name the same values. That
 // the values are the ones a handler gives, a test of the API checks.
 func TestEveryRefusalHasItsTexts(t *testing.T) {
-	codes := declaredCodes(t, "refusals.go", "Refusal")
+	codes := append(declaredCodes(t, "refusals.go", "Refusal"), apierr.TextCodes()...)
 	slices.Sort(codes)
 	english := refusalTexts(t, "en")
 	for _, lang := range []string{"en", "es"} {
@@ -47,6 +49,22 @@ func TestEveryRefusalHasItsTexts(t *testing.T) {
 			if got := namedIn(text.Message + text.Hint); !slices.Equal(got, want) {
 				t.Errorf("%s: the texts of %s name %q, and in English %q", lang, code, got, want)
 			}
+		}
+	}
+}
+
+// The shared code sends some refusals itself, with values that Stem does not choose. A text
+// that names another would show a gap.
+func TestTheTextsOfTheSharedRefusalsNameWhatIsSent(t *testing.T) {
+	sent := map[string][]string{
+		apierr.TextInternalFault:   {"request"},
+		apierr.TextCSRFUnavailable: {"request"},
+		apierr.TextMoreFindings:    {"count"},
+	}
+	texts := refusalTexts(t, "en")
+	for _, code := range apierr.TextCodes() {
+		if got := namedIn(texts[code].Message + texts[code].Hint); !slices.Equal(got, sent[code]) {
+			t.Errorf("the text of %s names %q, and %q is sent", code, got, sent[code])
 		}
 	}
 }
@@ -72,7 +90,7 @@ func TestNoRefusalHasTheCodeOfAFailure(t *testing.T) {
 	if len(failures) == 0 {
 		t.Fatal("no failure found")
 	}
-	for _, code := range declaredCodes(t, "refusals.go", "Refusal") {
+	for _, code := range append(declaredCodes(t, "refusals.go", "Refusal"), apierr.TextCodes()...) {
 		if slices.Contains(failures, code) {
 			t.Errorf("%s is the code of a failure too", code)
 		}

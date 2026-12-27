@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -106,7 +105,7 @@ func mapAuthError(err error) *apierr.Error {
 
 // mapStartError turns a failure to start a test or the reflector into what
 // the operator is shown: stem's own conditions first, then the operating
-// system's (roots classify), and only an unrecognised fault is internal.
+// system's (osCause), and only an unrecognised fault is internal.
 func mapStartError(err error) error {
 	switch {
 	case errors.Is(err, errTestAlreadyRunning):
@@ -121,7 +120,7 @@ func mapStartError(err error) error {
 	if known, ok := errors.AsType[*failureError](err); ok {
 		return refuseFor(apierr.Precondition, known.failure).WithCause(err)
 	}
-	if e := classify.Cause(err); e != nil {
+	if e := osCause(err); e != nil {
 		return e
 	}
 	return err
@@ -143,8 +142,10 @@ func storageError(err error, what string) error {
 		return refuse(apierr.Precondition, i18n.RefusedNotSavedDamaged, nil).WithCause(err)
 	case storedfile.Denied(err):
 		return refuse(apierr.Precondition, i18n.RefusedNotSavedDenied, nil).WithCause(err)
+	case storedfile.Full(err):
+		return refuse(apierr.Precondition, i18n.RefusedNotSavedFull, nil).WithCause(err)
 	}
-	if e := classify.Cause(err); e != nil {
+	if e := osCause(err); e != nil {
 		return e
 	}
 	return refuse(apierr.Internal, i18n.RefusedNotSaved, nil).WithCause(err)

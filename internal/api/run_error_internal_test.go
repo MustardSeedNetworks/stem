@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/netip"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -348,7 +349,10 @@ func TestARecordKeepsTheCodeOfAFailure(t *testing.T) {
 				"Stem's XDP program was taken off the port while the test ran.",
 		},
 		"the system's cause": {
-			err:     errors.New("bind eth0: address already in use"),
+			err: errors.New("bind eth0: address already in use"),
+			failure: &i18n.Failure{Code: "os_address_in_use_unnamed", Values: map[string]any{
+				"command": portOwnerCommand(runtime.GOOS, ""),
+			}},
 			message: "The address is already in use by another process.",
 		},
 	} {

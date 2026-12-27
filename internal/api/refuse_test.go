@@ -20,16 +20,21 @@ import (
 
 // inEnglishOnly are the functions with a refusal that only a program can cause. It has no
 // code, and its text stays in English.
+// The page words the license refusals in it by the reason beside the text.
 func inEnglishOnly() []string {
 	return []string{
+		"activationRefused",    // always with a reason
 		"checkNamedOnce",       // a request no page writes
 		"checkSpelling",        // a request no page writes
 		"handleModuleByName",   // the page asks for no module by a name of its own
 		"handleRuns",           // a query the page writes itself
 		"handleUnknownAddress", // an address no page asks for
 		"mapAuthError",         // an Authorization header that no browser sends
+		"notSaved",             // always with a reason
 		"planRun",              // the page offers only tests there are, and starts none without one
 		"refuseFor",            // makes the refusals that have one
+		"refuseForStatus",      // always with a reason
+		"savedWithError",       // always with a reason
 		"unusableMix",          // the page checks the sizes of a mix, and offers one only where it runs
 		"validateStruct",       // the shape of a request
 	}
@@ -38,11 +43,7 @@ func inEnglishOnly() []string {
 // notWordedYet is how many refusals of a file have no code yet. A new one gets a code, so a
 // number here only goes down.
 func notWordedYet() map[string]int {
-	return map[string]int{
-		"handlers_license.go":   4,
-		"link_speed.go":         1,
-		"middleware_license.go": 1,
-	}
+	return map[string]int{}
 }
 
 type refusalCall struct {
@@ -201,4 +202,16 @@ func refusalCodes(t *testing.T) map[string]string {
 		return true
 	})
 	return codes
+}
+
+// The words of roots are in English only.
+func TestOSCausesComeThroughOSCause(t *testing.T) {
+	for _, found := range callsIn(t, func(call *ast.CallExpr) bool {
+		name, ok := selects(call.Fun, "classify")
+		return ok && name == "Cause"
+	}) {
+		if found.in != "osCause" {
+			t.Errorf("%s: %s calls classify.Cause; use osCause", found.file, found.in)
+		}
+	}
 }

@@ -278,6 +278,25 @@ describe('LicenseSection — requests the daemon actually serves', () => {
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-lic-2');
   });
 
+  it('shows the new license although the disk reported an error', async () => {
+    await i18n.changeLanguage('es');
+    renderSection();
+    await userEvent.type(await screen.findByPlaceholderText('MSN1.<payload>.<signature>'), KEY);
+    const saved = { ...UNLICENSED, activated: true, saved: true, tier: 2, trialAvailable: false };
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === CSRF_ENDPOINT) {
+        return jsonResponse({ token: CSRF_TOKEN });
+      }
+      return url === STATUS_ENDPOINT
+        ? jsonResponse(saved)
+        : jsonResponse({ code: 'internal', message: 'x', reason: 'saved_with_error' }, 500);
+    });
+    await userEvent.click(screen.getByRole('button', { name: /Activar/ }));
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent('La licencia se guardó');
+    expect((await screen.findAllByText('Professional')).length).toBeGreaterThan(0);
+  });
+
   it.each([
     ['en', 'Activate', 'The license expired on Dec 23, 2026'],
     ['es', 'Activar', 'La licencia venció el 23 dic 2026'],
