@@ -46,7 +46,8 @@ campaigns. The data directory is STEM_DATA_DIR, else the installed service's.
 
 Settings that Stem cannot read stop the backup, and the message names the file
 and the way on. Runs and campaigns that it cannot read are left out and counted. So
-is a license of another computer: enter its key again.
+is a license of another computer: enter its key again. Old license files with
+".unread-" in their names are left out too.
 
 Stop the daemon first: a copy taken under a running daemon is not a backup, so
 the command takes the lock the daemon holds and refuses while it is held. The
@@ -116,6 +117,15 @@ func runBackup(output string, extraArgs int, stdout io.Writer) error {
 			stdout,
 			"The license is not in this backup: it belongs to another computer, or it is damaged. "+
 				"Enter the license key again.",
+		)
+	}
+	if left.OldLicenses > 0 {
+		_, _ = fmt.Fprintf(
+			stdout,
+			"Left out: license files with \".unread-\" in their names, which Stem could not read when "+
+				"a key was entered: %d.\nThey stay in %s. To use such a license again, enter its key again.\n",
+			left.OldLicenses,
+			dataDir,
 		)
 	}
 	if left.SetAside > 0 {
@@ -285,6 +295,11 @@ func runRestore(args []string, stdout io.Writer) error {
 			"The license in the backup replaced the one on this computer. The old one is in %s.\n",
 			restored.Previous,
 		)
+	}
+	if left.OldLicenses > 0 {
+		_, _ = fmt.Fprintf(stdout, "The backup was made without license files that Stem had set aside: %d.\n"+
+			"They stayed on the computer it was made on. To use such a license again, enter its key again.\n",
+			left.OldLicenses)
 	}
 	if left.SetAside > 0 {
 		_, _ = fmt.Fprintf(stdout, "The backup had no room for %d of the files with \".unread-\" in their names. "+

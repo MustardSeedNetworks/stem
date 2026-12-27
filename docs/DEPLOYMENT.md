@@ -558,7 +558,8 @@ that is there. If one that works replaces another, the old one is in the
 `.pre-restore-` folder. `stem restore` says which of the two happened.
 
 The old files with `.unread-` in their names are in the backup too, except those of API
-tokens: the newest 100, up to 16 MB together. The backup counts the others. `stem restore`
+tokens and of the license: the newest 100, up to 16 MB together. The backup counts the
+others and the old license files. To use such a license again, enter its key again. `stem restore`
 adds them to those already on the computer, and never replaces one. It removes the API
 tokens and their old files.
 
