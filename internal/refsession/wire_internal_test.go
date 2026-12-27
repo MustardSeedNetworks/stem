@@ -79,6 +79,7 @@ func TestLongCountsFit(t *testing.T) {
 	body, err := json.Marshal(TrialCounts{
 		Number: 1<<32 - 1, Failure: TrialNothingArrived, Sent: most, NotSent: most, Uneven: most,
 		Seconds: 1.0 / 3, Received: most, Duplicates: most, Foreign: most, Dropped: new(uint64(most)), Overlapped: true,
+		Delay: &DelayGrowth{GrowthMs: -1.0 / 3e9, UncertainMs: 1.0 / 3e9},
 	})
 	if err != nil || len(body) > maxBodySize {
 		t.Errorf("%d bytes (%v), the limit is %d", len(body), err, maxBodySize)
@@ -88,7 +89,7 @@ func TestLongCountsFit(t *testing.T) {
 // The test master takes no answer that it cannot read, and keeps no more than a trial has.
 func TestAnswersNobodyWaitsForAreNotKept(t *testing.T) {
 	c := Client{trials: make(chan trialAnswer, trialAnswers)}
-	if c.takeTrialAnswer(msgCounted, []byte(`{"sent":-1,"dropped":0}`)) {
+	if c.takeTrialAnswer(msgCounted, []byte(`{"sent":-1,"dropped":0,"delay":null}`)) {
 		t.Error("counts below zero were taken")
 	}
 	for range trialAnswers {
@@ -96,7 +97,7 @@ func TestAnswersNobodyWaitsForAreNotKept(t *testing.T) {
 			t.Fatal("an answer was not taken")
 		}
 	}
-	if c.takeTrialAnswer(msgCounted, []byte(`{"number":1,"dropped":0}`)) {
+	if c.takeTrialAnswer(msgCounted, []byte(`{"number":1,"dropped":0,"delay":null}`)) {
 		t.Error("one answer more than a trial has was taken")
 	}
 }
@@ -109,18 +110,27 @@ func TestOwnDropsAreKnownOrSaidNotToBe(t *testing.T) {
 		`{"number":1,"dropped":0}`:    new(uint64(0)),
 		`{"number":1,"dropped":null}`: nil,
 	} {
-		got, err := readTrialAnswer(msgCounted, []byte(body))
+		got, err := readTrialAnswer(msgCounted, []byte(strings.TrimSuffix(body, "}")+`,"delay":null}`))
 		if err != nil || got.counts.Number != 1 || !reflect.DeepEqual(got.counts.Dropped, want) {
 			t.Errorf("%s: %+v, %v", body, got.counts, err)
 		}
 	}
-	for _, body := range []string{`{"number":1}`, `{"number":1,"dropped":-1}`, `{"number":1,"dropped":"3"}`} {
+	for _, body := range []string{`{"number":1}`, `{"number":1,"dropped":-1}`, `{"number":1,"dropped":"3"}`, `{"dropped":0}`, `{"dropped":0,"delay":"1"}`} {
 		if got, err := readTrialAnswer(msgCounted, []byte(body)); err == nil {
 			t.Errorf("%s was taken as %+v", body, got.counts)
 		}
 	}
+	for body, want := range map[string]*DelayGrowth{
+		`{"dropped":0,"delay":{"growthMs":-0.5,"uncertainMs":2}}`: {GrowthMs: -0.5, UncertainMs: 2},
+		`{"dropped":0,"delay":null}`:                              nil,
+	} {
+		got, err := readTrialAnswer(msgCounted, []byte(body))
+		if err != nil || !reflect.DeepEqual(got.counts.Delay, want) {
+			t.Errorf("%s: %+v, %v", body, got.counts, err)
+		}
+	}
 	unknown, err := json.Marshal(TrialCounts{Number: 1})
-	if err != nil || !strings.Contains(string(unknown), `"dropped":null`) {
+	if err != nil || !strings.Contains(string(unknown), `"dropped":null,"delay":null`) {
 		t.Errorf("not known is sent as %s, %v", unknown, err)
 	}
 }
@@ -201,4 +211,30 @@ func FuzzControl(f *testing.F) {
 			t.Fatal("a session is left behind")
 		}
 	})
+}
+
+// Only the computer whose sign of life is overdue has left its session. Others share a reflector.
+func TestASessionIsLeftOnlyByItsOwnSilentTestMaster(t *testing.T) {
+	master, other := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
+	for name, tc := range map[string]struct {
+		twoWay bool
+		silent time.Duration
+		asks   netip.Addr
+		left   bool
+	}{
+		"it asks again":                {true, 3 * time.Second, master, true},
+		"another asks":                 {true, 3 * time.Second, other, false},
+		"it is still there":            {true, 0, master, false},
+		"another test, not so often":   {false, 3 * time.Second, master, false},
+		"another test, longer silence": {false, 5 * time.Second, master, true},
+	} {
+		s := &Session{Peer: master}
+		if tc.twoWay {
+			s.Request.TwoWay = &TwoWay{}
+		}
+		s.master.at.Store(new(time.Now().Add(-tc.silent)))
+		if got := s.leftBy(tc.asks); got != tc.left {
+			t.Errorf("%s: left %v, want %v", name, got, tc.left)
+		}
+	}
 }

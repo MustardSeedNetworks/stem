@@ -3,7 +3,7 @@
 
 usage: sudo scripts/test-two-way-shaped-link.py STEM [all]
 
-With "all", every search runs too, which takes 11 minutes instead of 3.
+With "all", every search runs too, which takes much longer.
 
 Two stem programs are joined by a switch whose ports limit the rate or lose frames, each
 direction by itself. The test has to find what was set, and the switch's own counters are
@@ -34,6 +34,7 @@ from two_way_ends import (
 )
 
 FRAME, SECONDS = 1514 + 4, 5  # Rates are of whole frames with their check sequence.
+CONFIRMS = 60  # As in internal/twoway/search.go: a result rests on a trial that is at least this long.
 GAP = 20  # The preamble and the gap between frames, which take the line's time too.
 LINE = {"up": 20, "down": 100}  # Mbps
 MORE, LESS = {"up": 25, "down": 110}, {"up": 18, "down": 90}
@@ -43,6 +44,8 @@ PORT = {"up": REFLECTOR, "down": MASTER}
 BURST, QUEUE = 4, 8
 # As in internal/twoway/search.go: the search ends this close to the lowest rate that failed.
 RESOLUTION, FEWEST = 0.001, 10
+# The most that a run may leave unnoticed on this link, in percent of the rate. An idle one needs 0.13.
+UNNOTICED = 0.5
 MIN_SENT = 0.99
 TRIAL_PORT = 3843  # The reflector's, for the frames of a two-way test
 OFFLOADS = ("tcp-segmentation-offload", "generic-segmentation-offload", "generic-receive-offload")
@@ -109,7 +112,7 @@ def start(master, up, down, loss_up=0, loss_down=0):
 def measure(master, *asked):
     """The verdict of a test, and its figures."""
     master.call("POST", "/test/start", start(master, *asked))
-    step = finished(master, 600)["steps"][0]
+    step = finished(master, 3600)["steps"][0]
     result = step.get("result", {})
     if "data" not in result:
         sys.exit(f"no figures: {step}")
@@ -130,6 +133,21 @@ def loaded(data):
         expect(dropped >= lost, f"{way}: the switch dropped {dropped}, the test says {lost}")
 
 
+def rests_on_a_long_trial(data):
+    trials = [data[way].get("held") for way in PORT]
+    seconds = [trial["seconds"] if trial else None for trial in trials]
+    expect(seconds == [CONFIRMS] * 2, f"the result rests on trials of {seconds} s")
+    noticed = data.get("noticedPct", math.inf)
+    expect(noticed <= UNNOTICED, f"it could notice a rate that is {noticed:.2f} % too high")
+
+
+def most_unseen(data, mbps):
+    """The highest rate on a limit of mbps that this run cannot tell from one that fits. The limiter lets
+    its burst through before anything has to wait, which makes the line through the delays flatter."""
+    burst = BURST * (FRAME + GAP) * 8 / 1e6 / mbps
+    return mbps * FRAME / (FRAME + GAP) * (1 + data.get("noticedPct", 0) / 100 + 2 * burst / CONFIRMS)
+
+
 def finds_the_limits(master, line, asked, queue=QUEUE):
     """line and asked are Mbps each way. More is asked for than the line carries, in one way at least."""
     print(f"limits {line}, asked for {asked}, {queue} frames may wait", flush=True)
@@ -139,20 +157,43 @@ def finds_the_limits(master, line, asked, queue=QUEUE):
     expect(verdict == "fail", f"the verdict is {verdict}")
     expect(not data["sharedCapacity"], "the directions do not share anything")
     loaded(data)
+    rests_on_a_long_trial(data)
     for way, mbps in line.items():
         course, carries = data[way], mbps * FRAME / (FRAME + GAP)
         fits = asked[way] <= carries
         expect(course["loss"]["state"] == ("met" if fits else "notMet"), f"{way}: {course['loss']} at the rate asked")
-        # A trial has room for the limiter's burst and queue beside what the rate carries.
-        room = (BURST + queue) * FRAME * 8 / SECONDS / 1e6
         step = max(asked[way] * RESOLUTION, FEWEST * FRAME * 8 / SECONDS / 1e6)
         held = course.get("held")
         if not held:
             expect(False, f"{way}: no rate was found")
             continue
-        least, most = min(asked[way], carries - step), carries + room
+        least, most = min(asked[way], carries - step), most_unseen(data, mbps)
         expect(least <= held["mbps"], f"{way}: held at {held['mbps']:.3f}, at least {least:.3f} Mbps")
-        expect(held["deliveredMbps"] <= most, f"{way}: {held['deliveredMbps']:.3f} arrived, at most {most:.3f}")
+        expect(held["mbps"] <= most, f"{way}: held at {held['mbps']:.3f}, at most {most:.3f} Mbps")
+
+
+def finds_what_a_queue_hides(master, way, share):
+    """share more is asked for than the line carries. The queue holds all of that, so nothing is lost,
+    but every frame comes later than the one before. A short trial misses it when it is little."""
+    mbps, other = 1, "down" if way == "up" else "up"
+    print(f"{100 * share:g} % too much {way}, all of it in a queue", flush=True)
+    limit(way, mbps, 400)
+    limit(other, 100)
+    carries = mbps * FRAME / (FRAME + GAP)
+    asked = {way: carries * (1 + share), other: 10}
+    verdict, data = measure(master, asked["up"], asked["down"])
+    course = data[way]
+    expect(verdict == "fail", f"the verdict is {verdict}")
+    expect(course["asked"]["lost"] == 0 and course["loss"]["state"] == "met", f"{way}: nothing is lost")
+    rests_on_a_long_trial(data)
+    expect(course.get("slowed"), f"{way}: the frames came {course['asked']['delayGrowthMs']} ms later and later")
+    expect(not data[other].get("slowed"), f"{other}: {data[other]['asked']['delayGrowthMs']} ms, not slowed")
+    held, step = (
+        (course.get("held") or {}).get("mbps", 0),
+        max(asked[way] * RESOLUTION, FEWEST * FRAME * 8 / SECONDS / 1e6),
+    )
+    least, most = carries - step, most_unseen(data, mbps)
+    expect(least <= held <= most, f"{way}: held at {held:.3f}, between {least:.3f} and {most:.3f} Mbps")
 
 
 def passes_below_them(master, line, asked):
@@ -162,6 +203,7 @@ def passes_below_them(master, line, asked):
     verdict, data = measure(master, asked["up"], asked["down"])
     expect(verdict == "pass", f"the verdict is {verdict}")
     loaded(data)
+    rests_on_a_long_trial(data)
     for way in PORT:
         expect(data[way]["asked"]["lost"] == 0, f"{way}: {data[way]['asked']['lost']} lost")
 
@@ -172,7 +214,7 @@ def passes_a_long_way(master):
     for way in PORT:
         shape(way, "netem", "delay", "300ms", "limit", "10000")
     verdict, data = measure(master, 10, 10)
-    expect(verdict == "pass" and data["trials"] == 1, f"the verdict is {verdict} after {data['trials']} trials")
+    expect(verdict == "pass" and data["trials"] == 2, f"the verdict is {verdict} after {data['trials']} trials")
 
 
 def shows_the_loss(master, up, down, allowed):
@@ -348,7 +390,12 @@ def main():
         # A direction that carries next to nothing of what is sent.
         case(finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10})
         case(shows_the_loss, 1, 3, (3, 6))
+        case(finds_what_a_queue_hides, "up", 0.03)
         if everything:
+            case(finds_what_a_queue_hides, "down", 0.03)
+            case(finds_what_a_queue_hides, "up", 0.005)
+            # The queue is full before the measured part, so the loss shows it.
+            case(finds_the_limits, LINE, {way: mbps * 1.02 for way, mbps in LINE.items()})
             case(finds_the_limits, LINE, MORE)
             case(finds_the_limits, {"up": 100, "down": 1}, {"up": 10, "down": 100})
             # At 1 Mbps this queue takes 5 seconds to empty.

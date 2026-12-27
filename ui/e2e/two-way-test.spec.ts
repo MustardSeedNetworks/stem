@@ -15,6 +15,7 @@ import { testCheckbox } from './helpers/settings';
 const direction = (mbps: number, changes: Record<string, unknown> = {}) => {
   const frames = Math.round((mbps * 1e6 * 30) / (512 * 8));
   return {
+    seconds: 60,
     mbps,
     sentMbps: mbps,
     deliveredMbps: mbps,
@@ -24,6 +25,7 @@ const direction = (mbps: number, changes: Record<string, unknown> = {}) => {
     lost: 0,
     lossPct: 0,
     receiverDropped: 0,
+    delayGrowthMs: 0,
     ...changes,
   };
 };
@@ -62,6 +64,8 @@ const RESULT = {
             held: direction(100),
           },
           sharedCapacity: true,
+          repeated: 0,
+          noticedPct: 0.2,
         },
       },
     },

@@ -60,7 +60,17 @@ type TwoWayOutcome struct {
 	Foreign uint64
 	// Dropped is what this computer lost of all that came in the whole trial, or nil when it
 	// cannot say. Loss is then not known to be the network's.
-	Dropped    *uint64
+	Dropped *uint64
+	// Delays is of the equal parts of the measured part, one after another.
+	Delays     []DelayPart
 	Heard      bool
 	Overlapped bool
+}
+
+// DelayPart is the frames that were sent in one part of a trial's measured part.
+type DelayPart struct {
+	Frames uint64
+	// MeanMs is their mean delay. That of every part has the same unknown amount in it, the
+	// difference between two clocks.
+	MeanMs float64
 }

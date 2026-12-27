@@ -30,7 +30,7 @@ ID de la ejecución: run-1
 ## Throughput bidireccional
 [inconclusive] SIN VEREDICTO | Hacia el reflector, este equipo envió 50 de los 100 Mbps, por lo que la tasa no se probó; elija una tasa menor, tramas más grandes o un equipo más rápido.
 Método: Tramas UDP en los dos sentidos a la vez, cada uno con su propia tasa: este equipo hacia un reflector emparejado, y el reflector un flujo propio de vuelta. Ninguno devuelve las tramas del otro.
-Aprobado o fallido: Se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido pierde claramente más con ellas. La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara. Un ensayo así se repite hasta tres veces.
+Aprobado o fallido: Se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido pierde claramente más con ellas, o cuando su retardo crece más que la suma de 20 ms, el 0,1 % del tiempo medido y tres veces el error estándar de ese crecimiento: la ruta entrega entonces más despacio de lo que se envían las tramas, y una cola retiene el resto. Cuando solo creció el retardo, el ensayo se repite una vez, y decide el segundo. La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara, o cuando llegaron tramas de menos de 5 de las 20 partes. Un ensayo así se repite hasta tres veces.
 Norma: Método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.
 Tasa hacia el reflector: 100 Mbit/s
 Tasa desde el reflector: 20 Mbit/s
@@ -45,6 +45,7 @@ Pérdida de tramas desde el reflector, con las tasas indicadas | 0 % | 0 % | Cum
 
 ### Con las tasas indicadas, en los dos sentidos a la vez
 Dato | Hacia el reflector | Desde el reflector
+Tiempo medido | 60 s | 60 s
 Tasa objetivo | 100,00 Mbit/s | 20,00 Mbit/s
 Tasa enviada | 50,00 Mbit/s | 20,00 Mbit/s
 Tasa que llegó | 50,00 Mbit/s | 20,00 Mbit/s
@@ -53,13 +54,14 @@ Tramas previstas que no se enviaron porque el emisor era demasiado lento | 247.0
 Tramas que llegaron | 247.036 | 98.814
 Pérdida | 0 % | 0 %
 Tramas que descartó el propio equipo receptor, en todo el ensayo | 0 | 0
+Cuánto más tardaron las últimas tramas que las primeras | 0 ms | 0 ms
 
 Las tasas son tasas de información: bits de trama, sin preámbulo ni separación.
 
 La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.
 
 ## Lo que estas pruebas no demuestran
-Throughput bidireccional: No es el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas. Como los dos extremos envían durante 2 s después de la parte medida y luego escuchan durante 2 s, una cola en la ruta puede retener tramas medidas hasta unos 4 s sin que se note. Cuanto más corto es el ensayo, más puede superar entonces una tasa lo que admite la ruta sin que el resultado lo muestre. La tasa más baja es de 0,2 Mbps.
+Throughput bidireccional: No es el retardo en sí, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas. Una tasa que supera solo un poco la que admite la ruta llena una cola demasiado despacio para que se note. El resultado dice cuánto tenía que superarla para que esta prueba lo notara. Si la ruta deja pasar primero una ráfaga, puede ser más. Un retardo que salta 50 ms una vez, como cuando cambia el camino de las tramas, puede hacer fallar un ensayo de pocos segundos, pero no uno de 60 s. La tasa más baja es de 0,2 Mbps.
 
 UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
 
@@ -68,7 +70,7 @@ Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la
 ## Firma
 Firmado por: El equipo que guarda el registro de la ejecución
 Huella de la clave (SHA-256): AA:BB:CC
-Registro de la ejecución (SHA-256): 59f2ddfa34e1c217feb26c9c571bd2327a859ba30691d329226d9cbcb9b0a58d
+Registro de la ejecución (SHA-256): 88673862dfc774764ceec8d963e916f959767fc2ec54a0965cb974c8eda3f8aa
 Para comprobar este archivo: stem report verify ARCHIVO
 
 La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.

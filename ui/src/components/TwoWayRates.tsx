@@ -9,6 +9,8 @@ import { failureText } from '../lib/failureText';
 import type { Why } from '../types/generated/test-result';
 
 interface Rate {
+  /** How long it was measured. */
+  seconds: number;
   mbps: number;
   sentMbps: number;
   deliveredMbps: number;
@@ -18,22 +20,29 @@ interface Rate {
   lossPct: number;
   /** null: that computer cannot tell. */
   receiverDropped: number | null;
+  /** null: too few frames arrived. */
+  delayGrowthMs: number | null;
 }
 
 interface Course {
   asked: Rate;
   held?: Rate;
+  /** Held only in trials too short to rest a result on. */
+  unconfirmed?: Rate;
 }
 
 export interface TwoWayResult {
   up: Course;
   down: Course;
   sharedCapacity: boolean;
+  repeated: number;
+  /** Left out when no rates were found. */
+  noticedPct?: number;
   notFound?: Why;
 }
 
 export function TwoWayRates({
-  result: { up, down, sharedCapacity, notFound },
+  result: { up, down, sharedCapacity, repeated, noticedPct, notFound },
   failed,
 }: {
   result: TwoWayResult;
@@ -41,6 +50,7 @@ export function TwoWayRates({
   failed: boolean;
 }): ReactElement {
   const { t } = useTranslation('common');
+  const locale = useLocale();
   const heldElsewhere =
     up.held !== undefined &&
     down.held !== undefined &&
@@ -48,9 +58,17 @@ export function TwoWayRates({
   const why = failed ? failureText(undefined, {}, notFound).message : undefined;
   return (
     <div className="stack-sm mt-2">
-      <Trial name="asked" up={up.asked} down={down.asked} />
+      <Trial id="asked" title={t('results.twoWay.asked')} up={up.asked} down={down.asked} />
       {heldElsewhere && up.held && down.held ? (
-        <Trial name="held" up={up.held} down={down.held} />
+        <Trial id="held" title={t('results.twoWay.held')} up={up.held} down={down.held} />
+      ) : null}
+      {up.unconfirmed && down.unconfirmed ? (
+        <Trial
+          id="unconfirmed"
+          title={t('results.twoWay.unconfirmed', { seconds: up.unconfirmed.seconds })}
+          up={up.unconfirmed}
+          down={down.unconfirmed}
+        />
       ) : null}
       {why ? (
         <p className="text-sm text-text-muted">{t('results.twoWay.noLowerRates', { why })}</p>
@@ -58,15 +76,25 @@ export function TwoWayRates({
       {sharedCapacity ? (
         <p className="text-sm text-text-muted">{t('results.twoWay.sharedCapacity')}</p>
       ) : null}
+      {noticedPct === undefined ? null : (
+        <p className="text-sm text-text-muted">
+          {t('results.twoWay.noticed', { pct: roundedUp(noticedPct, 2).toLocaleString(locale) })}
+        </p>
+      )}
+      {repeated > 0 ? (
+        <p className="text-sm text-text-muted">
+          {t('results.twoWay.repeated', { count: repeated })}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-function Trial({ name, up, down }: { name: 'asked' | 'held'; up: Rate; down: Rate }) {
+function Trial({ id, title, up, down }: { id: string; title: string; up: Rate; down: Rate }) {
   const { t } = useTranslation('common');
   return (
-    <div className="stack-sm" data-testid={`two-way-${name}`}>
-      <p className="text-sm font-medium text-text-primary">{t(`results.twoWay.${name}`)}</p>
+    <div className="stack-sm" data-testid={`two-way-${id}`}>
+      <p className="text-sm font-medium text-text-primary">{title}</p>
       <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
         <Direction title={t('results.twoWay.toReflector')} rate={up} />
         <Direction title={t('results.twoWay.fromReflector')} rate={down} />
@@ -82,16 +110,23 @@ function Direction({ title, rate }: { title: string; rate: Rate }) {
   const figure = (value: number, unit: string, digits: number): string =>
     `${value.toLocaleString(locale, { maximumFractionDigits: digits })}\u00a0${unit}`;
   const figures: [FigureKey, string][] = [
+    ['measuredTime', figure(rate.seconds, 's', 0)],
     ['target', figure(rate.mbps, 'Mbps', 2)],
     ['sentRate', figure(rate.sentMbps, 'Mbps', 2)],
     ['arrivedRate', figure(rate.deliveredMbps, 'Mbps', 2)],
     ['sent', count(rate.sent)],
     ['notSent', count(rate.notSent)],
     ['arrived', count(rate.received)],
-    ['loss', figure(shownLoss(rate.lossPct), '%', 4)],
+    ['loss', figure(roundedUp(rate.lossPct, 4), '%', 4)],
     [
       'receiverDropped',
       rate.receiverDropped === null ? t('results.twoWay.notKnown') : count(rate.receiverDropped),
+    ],
+    [
+      'delayGrowth',
+      rate.delayGrowthMs === null
+        ? t('results.twoWay.notKnown')
+        : figure(rate.delayGrowthMs, 'ms', 0),
     ],
   ];
   return (
@@ -110,6 +145,7 @@ function Direction({ title, rate }: { title: string; rate: Rate }) {
 }
 
 type FigureKey =
+  | 'measuredTime'
   | 'target'
   | 'sentRate'
   | 'arrivedRate'
@@ -117,9 +153,11 @@ type FigureKey =
   | 'notSent'
   | 'arrived'
   | 'loss'
-  | 'receiverDropped';
+  | 'receiverDropped'
+  | 'delayGrowth';
 
-/** Rounded up, so that a small loss never reads as none. */
-function shownLoss(pct: number): number {
-  return Math.max(0, Math.ceil(pct * 1e4 - 1e-9) / 1e4);
+/** So that a small loss never reads as none. */
+function roundedUp(pct: number, digits: number): number {
+  const scale = 10 ** digits;
+  return Math.max(0, Math.ceil(pct * scale - 1e-9) / scale);
 }

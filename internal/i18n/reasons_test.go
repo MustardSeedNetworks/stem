@@ -65,6 +65,8 @@ func everyReason() []i18n.Why {
 			way.TwoWay(i18n.TwoWayReceiverDropped),
 			way.TwoWay(i18n.TwoWayDropsUnknown),
 			way.TwoWay(i18n.TwoWayAlone),
+			way.TwoWay(i18n.TwoWayDelayUnknown),
+			way.Slowed(1, 2),
 		)
 	}
 	for _, plain := range []i18n.PlainReason{

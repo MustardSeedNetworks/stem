@@ -557,6 +557,7 @@
       "fromReflector": "Desde el reflector",
       "trials": "Ensayos",
       "atMost": "Un sentido que pierde demasiado se prueba de nuevo con tasas menores. Por eso, una prueba puede necesitar muchos ensayos y durar hasta una hora.",
+      "confirmed": "Las tasas halladas se comprueban después con ensayos de 60 segundos, que tardan unos 70 segundos cada uno: uno si todo va bien, y hasta tres por cada sentido cuyas tramas llegan cada vez más tarde. Si las tasas no se mantienen en ellos, la búsqueda sigue con ensayos igual de largos.",
       "upMbps": "Tasa hacia el reflector (Mbps)",
       "downMbps": "Tasa desde el reflector (Mbps)",
       "maxLossUpPct": "Pérdida permitida hacia el reflector (%)",

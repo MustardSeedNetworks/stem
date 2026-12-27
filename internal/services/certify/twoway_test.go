@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -80,14 +81,15 @@ func (p *twoWayPath) RunTwoWayTrial(key [16]byte, trial *dataplane.TwoWayTrial) 
 	return &dataplane.TwoWayOutcome{
 		Sent: framesOf(p.trial.UpMbps, seconds), Seconds: seconds, Dropped: new(uint64),
 		Received: framesOf(min(p.trial.DownMbps, p.down), seconds), Heard: !p.unanswered, Overlapped: true,
+		Delays: slices.Repeat([]dataplane.DelayPart{{Frames: 1}}, 20),
 	}, nil
 }
 
 func (p *twoWayPath) TrialCounts(_ context.Context, number uint32) (refsession.TrialCounts, error) {
-	const seconds = 10
+	seconds := float64(p.trial.Seconds)
 	return refsession.TrialCounts{
 		Number: number, Sent: framesOf(p.trial.DownMbps, seconds), Seconds: seconds, Dropped: new(uint64),
-		Received: framesOf(min(p.trial.UpMbps, p.up), seconds), Overlapped: true,
+		Received: framesOf(min(p.trial.UpMbps, p.up), seconds), Overlapped: true, Delay: new(refsession.DelayGrowth),
 	}, nil
 }
 
@@ -229,11 +231,12 @@ func TestTheSessionLastsForTheWholeSearch(t *testing.T) {
 		cfg := p.asked(100, 20)
 		cfg.Duration = seconds
 		asks, test := certify.TwoWayRequest(cfg), certify.BuildTwoWayTest(cfg)
-		if needs := time.Duration(test.Trials) * asks.TwoWay.TrialTakes(); test.Trials <= twoway.Repeats ||
+		if needs := (1 + twoway.Repeats) * asks.TwoWay.TrialTakes(); asks.Duration != test.Longest ||
 			asks.Duration < needs || asks.Duration > time.Hour {
-			t.Errorf("%d s: a session of %v for %d trials, which take %v", seconds, asks.Duration, test.Trials, needs)
+			t.Errorf("%d s: a session of %v for %v of trials, at least %v", seconds, asks.Duration, test.Longest, needs)
 		}
-		if asks.RateMbps != 20 || asks.TwoWay.UpMbps != 100 || asks.TwoWay.Seconds != seconds {
+		if asks.RateMbps != 20 || asks.TwoWay.UpMbps != 100 ||
+			asks.TwoWay.Seconds != max(seconds, twoway.ConfirmSeconds) {
 			t.Errorf("%d s: it asks for %+v, %+v", seconds, asks, asks.TwoWay)
 		}
 	}

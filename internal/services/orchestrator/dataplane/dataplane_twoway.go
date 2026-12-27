@@ -254,5 +254,11 @@ func (c *Context) runTwoWay(sends C.twoway_direction_t, trial *TwoWayTrial) (*Tw
 	if out.receive_drops != C.KERNEL_DROPS_UNKNOWN {
 		outcome.Dropped = new(uint64(out.receive_drops))
 	}
+	for _, part := range out.delays {
+		const nsPerMs = 1e6
+		outcome.Delays = append(outcome.Delays, DelayPart{
+			Frames: uint64(part.frames), MeanMs: float64(part.mean_ns) / nsPerMs,
+		})
+	}
 	return outcome, nil
 }

@@ -81,7 +81,7 @@
   },
   "refused_ending": {
     "message": "The reflector is still ending the last test.",
-    "hint": "Run the test again in a minute. If it goes on, restart Stem on the reflector: its log says what it is waiting for."
+    "hint": "Run the test again in a few seconds. If it goes on for more than a minute, restart Stem on the reflector: its log says what it is waiting for."
   },
   "refused_idle": {
     "message": "The paired reflector is not running.",

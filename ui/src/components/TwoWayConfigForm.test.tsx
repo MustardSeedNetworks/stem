@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { LinkSpeedContext } from '../contexts/LinkSpeedContext';
+import i18n from '../i18n';
 import { defaultTwoWayConfig, TwoWayConfigForm } from './TwoWayConfigForm';
 
 function Page({ mbps }: { mbps: number }): ReactElement {
@@ -66,5 +67,18 @@ describe('TwoWayConfigForm', () => {
   it('says how long a run can take', () => {
     render(<Page mbps={1000} />);
     expect(screen.getByText(/up to an hour/)).toBeVisible();
+  });
+
+  it('says before the start that shorter trials are followed by one of 60 seconds', async () => {
+    render(<Page mbps={1000} />);
+    const confirms = /checked in trials of 60 seconds, which take about 70 seconds each/;
+    expect(screen.queryByText(confirms)).toBeNull();
+    await enter('Duration of each trial (s)', '59');
+    expect(await screen.findByText(confirms)).toBeVisible();
+    await act(() => i18n.changeLanguage('es'));
+    expect(screen.getByText(/después con ensayos de 60 segundos/)).toBeVisible();
+    await act(() => i18n.changeLanguage('en'));
+    await enter('Duration of each trial (s)', '60');
+    await waitFor(() => expect(screen.queryByText(confirms)).toBeNull());
   });
 });

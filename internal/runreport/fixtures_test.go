@@ -66,16 +66,21 @@ func twoWayCriteria() modtypes.Criteria {
 // twoWayResult is what Stem finds on a path that carries up and 20 Mbps down, when both ends
 // count as alter says.
 func twoWayResult(up float64, alter func(*twoway.Trial)) *twoway.RatePair {
+	return twoWayResultIn(60, up, alter)
+}
+
+// twoWayResultIn has trials of that many seconds.
+func twoWayResultIn(seconds int, up float64, alter func(*twoway.Trial)) *twoway.RatePair {
 	test := twoway.Test{
 		Asked:     [2]twoway.Asked{{Mbps: 100, LossPct: 0.1}, {Mbps: 20}},
-		FrameSize: 1518, Seconds: 60,
+		FrameSize: 1518, Seconds: seconds,
 	}
-	frames := func(mbps float64) uint64 { return uint64(mbps * 1e6 / 8 / 1518 * 60) }
 	run := func(_ context.Context, asked refsession.Trial) (*twoway.Trial, error) {
+		frames := func(mbps float64) uint64 { return uint64(mbps * 1e6 / 8 / 1518 * float64(asked.Seconds)) }
 		way := func(mbps, carries float64) refsession.TrialCounts {
 			return refsession.TrialCounts{
-				Sent: frames(mbps), Received: frames(min(mbps, carries)), Seconds: 60,
-				Dropped: new(uint64), Overlapped: true,
+				Sent: frames(mbps), Received: frames(min(mbps, carries)), Seconds: float64(asked.Seconds),
+				Dropped: new(uint64), Delay: new(refsession.DelayGrowth), Overlapped: true,
 			}
 		}
 		toReflector, fromReflector := way(asked.UpMbps, up), way(asked.DownMbps, 20)
@@ -623,6 +628,14 @@ func fixtures() map[string][]measured {
 				w := &trial.Ways[twoway.Up]
 				w.NotSent, w.Sent = w.Sent/2, w.Sent-w.Sent/2
 				w.Received = w.Sent
+			}),
+		}},
+		"two_way_throughput_unconfirmed": {{
+			testType: "two_way_throughput", config: twoWayConfig(), criteria: twoWayCriteria(),
+			data: twoWayResultIn(5, 100, func(trial *twoway.Trial) {
+				if trial.Ways[twoway.Up].Seconds >= twoway.ConfirmSeconds {
+					trial.Ways[twoway.Down].Dropped = nil
+				}
 			}),
 		}},
 		"two_way_throughput_no_lower_rates": {{

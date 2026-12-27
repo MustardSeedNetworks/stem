@@ -20,8 +20,8 @@ const (
 	longestTwoWayTest = time.Hour
 )
 
-// BuildTwoWayTest is what cfg asks of the two-way test. It has as many trials as fit into the
-// longest session.
+// BuildTwoWayTest is what cfg asks of the two-way test. Its trials have to fit into the longest
+// session.
 func BuildTwoWayTest(cfg *modtypes.TestConfig) twoway.Test {
 	asked := func(way string) twoway.Asked {
 		return twoway.Asked{
@@ -48,7 +48,7 @@ func TwoWayRequest(cfg *modtypes.TestConfig) refsession.Request {
 		RateMbps: test.Asked[twoway.Down].Mbps,
 		Duration: test.Within(longestTwoWayTest),
 		TwoWay: &refsession.TwoWay{
-			UpMbps: test.Asked[twoway.Up].Mbps, FrameSize: test.FrameSize, Seconds: test.Seconds,
+			UpMbps: test.Asked[twoway.Up].Mbps, FrameSize: test.FrameSize, Seconds: test.LongestTrial(),
 		},
 	}
 }
@@ -87,7 +87,7 @@ func (e *Executor) runTwoWay(cfg *modtypes.TestConfig) (modtypes.Judged, error) 
 		defer e.noteFrames(farEnd)()
 		return e.dp.RunTwoWayTrial(key, trial)
 	}
-	out, err := twoway.Run(ctx, test, twoway.Ends(farEnd, master, test, float64(cfg.LinkBps)/bitsPerMegabit))
+	out, err := twoway.Run(ctx, test, twoway.Ends(farEnd, master, test.FrameSize, float64(cfg.LinkBps)/bitsPerMegabit))
 	if err != nil {
 		return nil, err
 	}

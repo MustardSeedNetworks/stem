@@ -7,6 +7,7 @@
 
 #define CLOCK_READ_NS 1000ULL
 #include <errno.h>
+#include <math.h>
 
 #include "fake_clock.h"
 #include "fake_platform.h"
@@ -74,23 +75,50 @@ static const case_t cases[] = {
      KERNEL_DROPS_UNKNOWN, true, true},
 };
 
-static const case_t *now_running;
-static uint64_t      peer_began_ns;
-static uint64_t      peer_next_ns;
-static uint64_t      peer_sent; /* Measured frames, those the path lost among them */
-static uint64_t      path_lost;
-static uint64_t      path_repeated;
-static uint64_t      own_measured;
-static uint64_t      own_before;
-static uint64_t      own_after;
-static uint64_t      own_returned;
-static uint64_t      own_badly_built;
-static uint64_t      own_hears;  /* Own frames that say that they are answered */
-static uint64_t      peer_hears; /* The other end's, while this end still sent */
-static bool          peer_never_ends;
-static uint32_t      bursts;
-static bool          drops_told;
-static int           failures;
+/* What the path does with the other end's measured frames beside a case */
+typedef struct {
+    const char *name;
+    double      slower;        /* It delivers this much more slowly than they are sent */
+    uint64_t    odd_late_ns;   /* Every other frame waits this long */
+    uint64_t    lose_from_ns;  /* Those sent from here on */
+    uint64_t    lose_until_ns; /* ... to here are lost */
+    double      grows_ms;      /* ... in each twentieth of the second */
+    double      within_ms;
+} delay_case_t;
+
+/* Of frames that wait 30 ms every other time, fewer wait in the first 30 ms. A twentieth that has
+ * frames in one half only is off by half of what it grows. The last one would have only frames that
+ * did not wait. */
+static const delay_case_t delay_cases[] = {
+    {"a steady path", 0, 0, 0, 0, 0, 0.2},
+    {"a path that is 5 % too slow", 0.05, 0, 0, 0, 2.5, 2.4},
+    {"one that catches up", -0.05, 0, 0, 0, -2.5, 2.4},
+    {"jitter", 0, 30000000, 0, 0, 0, 4},
+    {"5 % too slow, with jitter", 0.05, 30000000, 950000000, SECOND_NS, 2.5, 6},
+    {"the first frames lost", 0.05, 0, 0, 80000000, 2.5, 2.4},
+    {"the last frames lost", 0.05, 0, 950000000, SECOND_NS, 2.5, 2.4},
+    {"all but two twentieths lost", 0.05, 0, 0, 900000000, 2.5, 2.4},
+};
+
+static const delay_case_t *delays = &delay_cases[0];
+static const case_t       *now_running;
+static uint64_t            peer_began_ns;
+static uint64_t            peer_next_ns;
+static uint64_t            peer_sent; /* Measured frames, those the path lost among them */
+static uint64_t            path_lost;
+static uint64_t            path_repeated;
+static uint64_t            own_measured;
+static uint64_t            own_before;
+static uint64_t            own_after;
+static uint64_t            own_returned;
+static uint64_t            own_badly_built;
+static uint64_t            own_measured_ns; /* When the measured part began */
+static uint64_t            own_hears;       /* Own frames that say that they are answered */
+static uint64_t            peer_hears;      /* The other end's, while this end still sent */
+static bool                peer_never_ends;
+static uint32_t            bursts;
+static bool                drops_told;
+static int                 failures;
 
 static void expect(const char *what, uint64_t got, uint64_t want)
 {
@@ -125,9 +153,11 @@ static void put_mark(uint8_t *payload, twoway_direction_t direction, const uint8
     stem_put_tag(payload + 19, direction == TWOWAY_UP ? t.frame : t.answer);
 }
 
-/* A frame of the other end: signature, number, trial and phase, mark. */
-static void build(uint8_t *f, const uint8_t *from, twoway_direction_t direction, uint32_t number,
-                  uint32_t trial, uint8_t phase, const uint8_t *with)
+/* A frame of the other end: signature, number, time of sending, trial and phase, mark. The time is
+ * in tenths of a millisecond since the measured part began. */
+static void build_sent(uint8_t *f, const uint8_t *from, twoway_direction_t direction,
+                       uint32_t number, uint64_t sent, uint32_t trial, uint8_t phase,
+                       const uint8_t *with)
 {
     memset(f, 0, PACKET_LEN);
     memcpy(f + 6, peer_mac, sizeof(peer_mac));
@@ -140,8 +170,14 @@ static void build(uint8_t *f, const uint8_t *from, twoway_direction_t direction,
     put_big_endian(f + 36, OWN_PORT, 2);
     memcpy(f + PAYLOAD, signature, sizeof(signature));
     put_big_endian(f + PAYLOAD + 7, number, 4);
-    put_big_endian(f + PAYLOAD + 11, (uint64_t)trial << 8 | phase, 8);
+    put_big_endian(f + PAYLOAD + 11, sent << 40 | (uint64_t)trial << 8 | phase, 8);
     put_mark(f + PAYLOAD, direction, with);
+}
+
+static void build(uint8_t *f, const uint8_t *from, twoway_direction_t direction, uint32_t number,
+                  uint32_t trial, uint8_t phase, const uint8_t *with)
+{
+    build_sent(f, from, direction, number, 0, trial, phase, with);
 }
 
 static void arrive(const uint8_t *frame, uint32_t len, vlan_tag_t tag)
@@ -177,12 +213,19 @@ static void peer_sends(void)
         number = since % SECOND_NS == 0 ? 0 : number + 1;
         peer_next_ns += c->peer_every_ns;
         uint8_t    frame[PACKET_LEN];
-        const bool hears = c->own == TWOWAY_UP && number % 2 == 1;
-        build(frame, c->from_ip, c->own == TWOWAY_UP ? TWOWAY_DOWN : TWOWAY_UP, number,
-              c->peer_trial, phase | (hears ? HEARS : 0), c->peer_key);
+        const bool hears    = c->own == TWOWAY_UP && number % 2 == 1;
         const bool measured = phase == 1;
+        /* It comes now, so what the path adds is how much earlier it was sent. */
+        uint64_t sent_ns =
+            measured ? (uint64_t)((double)(since % SECOND_NS) / (1 + delays->slower)) : 0;
+        if (number % 2 == 1 && sent_ns > delays->odd_late_ns) {
+            sent_ns -= delays->odd_late_ns;
+        }
+        build_sent(frame, c->from_ip, c->own == TWOWAY_UP ? TWOWAY_DOWN : TWOWAY_UP, number,
+                   sent_ns / 100000, c->peer_trial, phase | (hears ? HEARS : 0), c->peer_key);
         peer_sent += measured;
-        if (measured && one_in(c->lose_one_in, number)) {
+        if (measured && (one_in(c->lose_one_in, number) ||
+                         (sent_ns >= delays->lose_from_ns && sent_ns < delays->lose_until_ns))) {
             path_lost++;
             continue;
         }
@@ -216,10 +259,18 @@ static void check_own(const uint8_t *f, uint32_t len)
     put_mark(marked + PAYLOAD, now_running->own, key);
     const uint64_t rest  = big_endian(f + PAYLOAD + 11, 8);
     const uint8_t  phase = (uint8_t)rest & (HEARS - 1);
+    /* The time that a frame carries is the one it goes out at, to 1 ms. */
+    const uint64_t sent = (rest >> 40) * 100000;
+    if (phase == 1 && own_measured == 0) {
+        /* The first one waits for the other end. */
+        own_measured_ns = clock_ns - (now_running->peer_late_ns > 0 ? sent : 0);
+    }
+    const uint64_t now = phase == 1 ? clock_ns - own_measured_ns : 0;
     if (len != PACKET_LEN || memcmp(f, peer_mac, 6) != 0 || memcmp(f + 26, own_ip, 4) != 0 ||
         memcmp(f + 30, peer_ip, 4) != 0 || big_endian(f + 34, 2) != OWN_PORT ||
         big_endian(f + 36, 2) != PEER_PORT ||
-        memcmp(f + PAYLOAD, signature, sizeof(signature)) != 0 || rest >> 8 != TRIAL || phase > 2 ||
+        memcmp(f + PAYLOAD, signature, sizeof(signature)) != 0 || (uint32_t)(rest >> 8) != TRIAL ||
+        phase > 2 || sent > now + 1000000 || now > sent + 1000000 ||
         memcmp(marked, f, sizeof(marked)) != 0 ||
         (phase == 1 && big_endian(f + PAYLOAD + 7, 4) != own_measured)) {
         own_badly_built++;
@@ -274,6 +325,27 @@ static const struct platform_ops path_ops = {
     .take_kernel_drops = path_drops,
 };
 
+/* The mean delays are as the path of now makes them. Only their differences say anything. */
+static void expect_course(const char *what, const twoway_outcome_t *out, bool heard)
+{
+    const uint64_t part_ns = SECOND_NS / TWOWAY_DELAY_PARTS;
+    int            first   = -1;
+    for (int i = 0; i < TWOWAY_DELAY_PARTS; i++) {
+        const uint64_t from = (uint64_t)i * part_ns;
+        const bool lost = from >= delays->lose_from_ns && from + part_ns <= delays->lose_until_ns;
+        const twoway_delay_t *part = &out->delays[i];
+        expect(what, part->frames > 0, heard && !lost);
+        if (part->frames == 0) {
+            continue;
+        }
+        if (first < 0) {
+            first = i;
+        }
+        const double grown = (part->mean_ns - out->delays[first].mean_ns) / 1e6;
+        expect(what, fabs(grown - (i - first) * delays->grows_ms) > delays->within_ms, 0);
+    }
+}
+
 static void run(rfc2544_ctx_t *ctx, const case_t *c)
 {
     now_running   = c;
@@ -322,6 +394,8 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
     expect("foreign", c->peer_key == key ? out.foreign : out.foreign > 0,
            c->peer_key == key ? own_returned : 1);
     expect("receive drops", out.receive_drops, c->drops);
+    /* A frame that comes "too late" was still sent at a time of its own. */
+    expect_course("the delay", &out, c->want_heard);
 
     twoway_progress_t progress;
     twoway_progress(ctx, &progress);
@@ -432,6 +506,20 @@ static void check_low_rate(rfc2544_ctx_t *ctx, twoway_direction_t own)
     now_running = &cases[0];
 }
 
+static void check_delays(rfc2544_ctx_t *ctx)
+{
+    now_running                = &cases[0];
+    const twoway_trial_t trial = {TWOWAY_UP, TRIAL, FRAME_SIZE, 2.0, 1, 1};
+    for (size_t i = 0; i < sizeof(delay_cases) / sizeof(delay_cases[0]); i++) {
+        twoway_outcome_t out;
+        delays        = &delay_cases[i];
+        peer_began_ns = peer_next_ns = clock_ns;
+        expect(delays->name, (uint64_t)-twoway_run_trial(ctx, &trial, &out), 0);
+        expect_course(delays->name, &out, true);
+    }
+    delays = &delay_cases[0];
+}
+
 /* The other end's frames were in a queue for so long that all of them come after this end's own.
  * Those of the first two seconds count, and this end waits for the last ones, within a bound. */
 static void check_long_queue(rfc2544_ctx_t *ctx, bool never_ends, uint64_t want_tenths)
@@ -526,6 +614,7 @@ int main(void)
     }
     check_low_rate(ctx, TWOWAY_UP);
     check_low_rate(ctx, TWOWAY_DOWN);
+    check_delays(ctx);
     check_long_queue(ctx, false, 70);
     check_long_queue(ctx, true, 90);
     check_far_end_refusals(ctx);

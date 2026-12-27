@@ -247,8 +247,12 @@ The first trial has both rates as you enter them. If a direction loses more than
 you allow, Stem lowers its rate and searches for the highest one that holds while
 the other direction keeps its load. The result says for each direction what was
 sent, what that computer could not send, and what arrived. `-d` is the time of one
-trial. A search takes several, up to 60 trials or an hour. A computer that sends
-less than asked is never a pass. [Test methods](TEST_METHODS.md) has the details.
+trial. A search takes several, up to 60 trials or an hour. If a trial is shorter than
+60 seconds, one more of 60 seconds confirms the rates found. A computer that sends
+less than asked is never a pass. If the
+connection is lost during a test, the reflector can refuse the next one for a few
+seconds, because it is still ending the last one. Run the test again then.
+[Test methods](TEST_METHODS.md) has the details.
 
 ### What Stem does not measure for TSN
 

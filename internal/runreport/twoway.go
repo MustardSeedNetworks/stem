@@ -3,10 +3,14 @@
 package runreport
 
 import (
+	"strconv"
+
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
+
+const noticedDecimals = 2
 
 func twoWaySettings() []setting {
 	return []setting{
@@ -26,22 +30,32 @@ func showTwoWay(p *page, rows []row) error {
 		lossLimit("lossToReflector", m.Up),
 		lossLimit("lossFromReflector", m.Down),
 	)
-	p.twoWayRates("table.atRatesEntered", &m.Up.Asked, &m.Down.Asked)
+	p.twoWayRates(p.say("table.atRatesEntered"), &m.Up.Asked, &m.Down.Asked)
 	held := func(r *twoway.Rate) string { return p.unit(p.figure(r.Mbps, rateDecimals, down), "mbps") }
 	switch {
 	case m.Up.Held == nil || m.Down.Held == nil:
 		p.section.figure = p.say("figure.noPair")
+		if m.Up.Unconfirmed != nil && m.Down.Unconfirmed != nil {
+			p.twoWayRates(p.say("table.heldUnconfirmed", "seconds", strconv.Itoa(m.Up.Unconfirmed.Seconds)),
+				m.Up.Unconfirmed, m.Down.Unconfirmed)
+		}
 	case m.Up.Held.Mbps == m.Up.Asked.Mbps && m.Down.Held.Mbps == m.Down.Asked.Mbps:
 		p.section.figure = p.say("figure.tcp", "up", held(m.Up.Held), "down", held(m.Down.Held))
 	default:
 		p.section.figure = p.say("figure.tcp", "up", held(m.Up.Held), "down", held(m.Down.Held))
-		p.twoWayRates("table.heldTogether", m.Up.Held, m.Down.Held)
+		p.twoWayRates(p.say("table.heldTogether"), m.Up.Held, m.Down.Held)
 	}
 	if m.NotFound != nil && m.Judge().Verdict == modtypes.VerdictFail { // Otherwise the verdict gives it.
 		p.note(p.say("note.noLowerRates", "why", p.reasonFor(nil, said{why: m.NotFound})))
 	}
 	if m.SharedCapacity {
 		p.note(p.say("note.sharedCapacity"))
+	}
+	if m.NoticedPct > 0 {
+		p.note(p.say("note.twoWayNoticed", "pct", p.figure(m.NoticedPct, noticedDecimals, up)))
+	}
+	if m.Repeated > 0 {
+		p.note(p.say("note.twoWayRepeated", "count", p.count(uint64(m.Repeated))))
 	}
 	p.note(p.say("note.informationRate"))
 	p.note(p.say("note.pairedReflector"))
@@ -65,7 +79,8 @@ func (p *page) twoWayRates(title string, toReflector, fromReflector *twoway.Rate
 	frames := func(value func(*twoway.Rate) uint64) func(*twoway.Rate) string {
 		return func(r *twoway.Rate) string { return p.count(value(r)) }
 	}
-	p.table(p.say(title), []report.Row{
+	p.table(title, []report.Row{
+		both("measuredTime", func(r *twoway.Rate) string { return strconv.Itoa(r.Seconds) + " s" }),
 		both("pathTarget", mbps(func(r *twoway.Rate) float64 { return r.Mbps })),
 		both("pathSent", mbps(func(r *twoway.Rate) float64 { return r.SentMbps })),
 		both("rateArrived", mbps(func(r *twoway.Rate) float64 { return r.DeliveredMbps })),
@@ -81,6 +96,12 @@ func (p *page) twoWayRates(title string, toReflector, fromReflector *twoway.Rate
 				return p.say("notKnown")
 			}
 			return p.count(*r.ReceiverDropped)
+		}),
+		both("delayGrowth", func(r *twoway.Rate) string {
+			if r.DelayGrowthMs == nil {
+				return p.say("notKnown")
+			}
+			return p.unit(p.figure(*r.DelayGrowthMs, 0, nearest), "ms")
 		}),
 	}, "what", "toReflector", "fromReflector")
 }

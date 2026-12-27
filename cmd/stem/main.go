@@ -342,7 +342,8 @@ Y.1564 AND MEF OPTIONS:
     --fdv-threshold    Round-trip Y.1564 FDV / MEF FDR limit in ms (default: 5)
     --flr-threshold    Frame Loss Rate threshold %% (default: 0.01)
 
-TWO-WAY OPTIONS (two_way_throughput; -d is the time of one trial, and a run can take up to an hour):
+TWO-WAY OPTIONS (two_way_throughput; -d is the time of one trial. Under 60 s, one more
+trial of 60 s confirms the rates found. A run can take up to an hour):
     --rate-up          Rate to the reflector in Mbps (default: 100, or less on a slow link)
     --rate-down        Rate from the reflector in Mbps (default: 100, or less on a slow link)
     --max-loss-up      Allowed loss %% to the reflector (default: 0)

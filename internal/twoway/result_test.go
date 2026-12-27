@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -39,6 +40,13 @@ func TestAResultSaysWhyItDidNotPass(t *testing.T) {
 		"dropped here": {
 			path{up: 100, down: 90, alter: each(down, func(w *twoway.Way) { *w.Dropped = w.Lost() })},
 			modtypes.VerdictInconclusive, "two_way_receiver_dropped_down",
+		},
+		"hidden up": {
+			path{up: 98, down: 100, queue: [2]float64{10}}, modtypes.VerdictFail, "two_way_slowed_up",
+		},
+		"too few down": {
+			path{up: 100, down: 100, alter: each(down, func(w *twoway.Way) { w.Delay = nil })},
+			modtypes.VerdictInconclusive, "two_way_delay_unknown_down",
 		},
 		"in bursts": {
 			path{up: 90, down: 100, alter: each(up, func(w *twoway.Way) { w.Uneven = w.Lost() })},
@@ -84,7 +92,7 @@ func TestALossIsNamedAtTheRateThatWasSent(t *testing.T) {
 	p.alter = func(trial *twoway.Trial) {
 		if w := &trial.Ways[up]; w.Mbps > 60 {
 			all := w.Sent
-			w.Sent = uint64(framesAt(60))
+			w.Sent = uint64(framesAt(60, int(w.Seconds)))
 			w.NotSent = all - w.Sent
 		}
 	}
@@ -122,19 +130,19 @@ func TestAFailureStaysOneWhenTheSearchAfterItHasNoEnd(t *testing.T) {
 	short := func(w *twoway.Way) { w.Sent, w.NotSent, w.Received = w.Sent/2, w.Sent/2, w.Sent/2 }
 	unknown := func(w *twoway.Way) { w.Dropped = nil }
 	for name, tc := range map[string]struct {
-		path   *path
-		trials int
-		why    string
+		path    *path
+		longest time.Duration
+		why     string
 	}{
 		"unsteady":                    {unsteady, 0, "two_way_unsteady"},
-		"no time":                     {&path{up: 63, down: 100}, 2, "two_way_no_time"},
+		"no time":                     {&path{up: 63, down: 100}, 46 * time.Second, "two_way_no_time"},
 		"a sender falls short lower":  {&path{up: 80, down: 100, alter: lower(short)}, 0, "two_way_sent_less_up"},
 		"drops not known lower":       {&path{up: 80, down: 100, alter: lower(unknown)}, 0, "two_way_drops_unknown_up"},
 		"the other way in doubt":      {&path{up: 80, down: 100, alter: downUnknown}, 0, "two_way_drops_unknown_down"},
-		"no time to repeat the first": {&path{up: 80, down: 100, alter: downUnknown}, 1, "two_way_no_time"},
+		"no time to repeat the first": {&path{up: 80, down: 100, alter: downUnknown}, 23 * time.Second, "two_way_no_time"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: seconds, Trials: tc.trials}
+			test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: seconds, Longest: tc.longest}
 			out, err := twoway.Run(t.Context(), test, tc.path.run)
 			if err != nil {
 				t.Fatal(err)
@@ -182,7 +190,7 @@ func TestDropsThatNobodyKnowsAreKeptAsNull(t *testing.T) {
 
 // A measurement of a link that became slower meanwhile is held against nothing.
 func TestAResultWhoseMarksWereTakenDoesNotFail(t *testing.T) {
-	for _, p := range []path{{up: 20, down: 100}, {down: 100}, {up: 100, down: 100}} {
+	for _, p := range []path{{up: 20, down: 100}, {down: 100}, {up: 100, down: 100}, {up: 98, down: 98, queue: [2]float64{10, 10}}} {
 		r := p.result(t)
 		if r.Up.Nothing != (p.up == 0) {
 			t.Fatalf("%v up: Nothing is %t", p.up, r.Up.Nothing)

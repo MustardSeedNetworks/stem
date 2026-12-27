@@ -81,7 +81,7 @@
   },
   "refused_ending": {
     "message": "El reflector todavía está terminando la última prueba.",
-    "hint": "Repita la prueba dentro de un minuto. Si continúa así, reinicie Stem en el reflector: su registro indica qué está esperando."
+    "hint": "Repita la prueba dentro de unos segundos. Si continúa así más de un minuto, reinicie Stem en el reflector: su registro indica qué está esperando."
   },
   "refused_idle": {
     "message": "El reflector emparejado no está en ejecución.",

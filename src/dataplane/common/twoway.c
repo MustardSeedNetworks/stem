@@ -72,11 +72,24 @@ typedef struct {
     uint32_t trial;
     phase_t  phase;
     bool     hears; /* The far end has had a frame of the test master's within HEARS_WITHIN_NS */
+    uint32_t sent;  /* When it was sent, in units of STAMP_NS since the measured part began */
 } frame_id_t;
 
 /* Well below the second after which a test master that is not heard says so in a message. */
 #define HEARS_WITHIN_NS (NS_PER_SEC / 2)
 #define HEARS_BIT       0x80U /* Beside the phase */
+#define TRIAL_SHIFT     8
+#define SENT_SHIFT      40
+#define STAMP_NS        100000ULL /* 24 bits of them are 28 minutes */
+
+/* The delays of the measured frames, by when in the measured part each was sent. They have the
+ * unknown difference between the two ends' clocks in them, so only their course says anything. */
+typedef struct {
+    uint64_t frames[TWOWAY_DELAY_PARTS];
+    int64_t  sum_ns[TWOWAY_DELAY_PARTS]; /* Above the first frame's */
+    int64_t  first_ns;
+    bool     any;
+} delays_t;
 
 typedef struct {
     uint32_t      packet_size;
@@ -84,7 +97,8 @@ typedef struct {
     uint8_t      *slots;
     size_t        payload_offset;
     pacing_ctx_t *pacer;
-    uint64_t      heard_ns; /* When the other end's latest frame was read, or the trial began */
+    uint64_t      heard_ns;    /* When the other end's latest frame was read, or the trial began */
+    uint64_t      measured_ns; /* When the measured part began, by steady_ns */
     packet_t      pkts[TX_BURST_MAX];
 } twoway_tx_t;
 
@@ -92,6 +106,14 @@ static uint64_t now_ns(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * NS_PER_SEC + (uint64_t)ts.tv_nsec;
+}
+
+/* For what is compared with the other end's clock: the time service does not bend this one. */
+static uint64_t steady_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
     return (uint64_t)ts.tv_sec * NS_PER_SEC + (uint64_t)ts.tv_nsec;
 }
 
@@ -103,14 +125,13 @@ static stem_word_t mark_of(const rfc2544_ctx_t *ctx, twoway_direction_t directio
     return direction == TWOWAY_UP ? tags.frame : tags.answer;
 }
 
-/* The trial and the phase take the place of the time that other tests send: no delay is
- * measured between two clocks. */
+/* The trial and the phase share the place of the time that other tests send. */
 static void put_id(const rfc2544_ctx_t *ctx, twoway_direction_t direction, const frame_id_t *id,
                    uint8_t *payload)
 {
     custom_stamp_packet((custom_payload_t *)payload, id->seq,
-                        (uint64_t)id->trial << 8 | (uint64_t)id->phase |
-                            (id->hears ? HEARS_BIT : 0));
+                        (uint64_t)id->sent << SENT_SHIFT | (uint64_t)id->trial << TRIAL_SHIFT |
+                            (uint64_t)id->phase | (id->hears ? HEARS_BIT : 0));
     stem_put_tag(payload + BROADCAST_TAG_OFFSET, mark_of(ctx, direction, payload));
 }
 
@@ -139,9 +160,10 @@ static bool read_id(const rfc2544_ctx_t *ctx, twoway_direction_t direction, cons
     const uint64_t rest = custom_get_tx_timestamp(frame, len, TWOWAY_SIGNATURE);
     *id                 = (frame_id_t){
                         .seq   = custom_get_seq_num(frame, len, TWOWAY_SIGNATURE),
-                        .trial = (uint32_t)(rest >> 8),
+                        .trial = (uint32_t)(rest >> TRIAL_SHIFT),
                         .phase = (phase_t)(rest & (HEARS_BIT - 1)),
                         .hears = (rest & HEARS_BIT) != 0,
+                        .sent  = (uint32_t)(rest >> SENT_SHIFT),
     };
     return true;
 }
@@ -268,6 +290,9 @@ static uint32_t send_due(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway
     for (uint32_t i = 0; i < burst; i++, id.seq++) {
         uint8_t *slot = tx->slots + (size_t)i * tx->packet_size;
         memcpy(slot, tx->frame, tx->packet_size);
+        if (id.phase == PHASE_MEASURED) {
+            id.sent = (uint32_t)((steady_ns() - tx->measured_ns) / STAMP_NS);
+        }
         put_id(ctx, trial->sends, &id, slot + tx->payload_offset);
         tx->pkts[i] =
             (packet_t){.data = slot, .len = tx->packet_size, .timestamp = tx_ns, .seq_num = id.seq};
@@ -281,14 +306,33 @@ static uint32_t send_due(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway
     return (uint32_t)sent;
 }
 
+static void note_delay(const twoway_trial_t *trial, uint32_t sent, uint64_t read_ns,
+                       delays_t *delays)
+{
+    const uint64_t sent_ns     = sent * STAMP_NS;
+    const uint64_t measured_ns = trial->measured_sec * NS_PER_SEC;
+    const int64_t  delay_ns    = (int64_t)(read_ns - sent_ns);
+    if (sent_ns >= measured_ns) {
+        return; /* A moment too late */
+    }
+    const uint64_t part = sent_ns * TWOWAY_DELAY_PARTS / measured_ns;
+    if (!delays->any) {
+        delays->any      = true;
+        delays->first_ns = delay_ns;
+    }
+    delays->frames[part]++;
+    delays->sum_ns[part] += delay_ns - delays->first_ns;
+}
+
 /* Reads what has arrived; `phase` is the one this end is in. */
 static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t phase, twoway_tx_t *tx,
-                    frames_seen_t *seen, twoway_outcome_t *out)
+                    frames_seen_t *seen, delays_t *delays, twoway_outcome_t *out)
 {
     const twoway_direction_t other = trial->sends == TWOWAY_UP ? TWOWAY_DOWN : TWOWAY_UP;
     worker_ctx_t            *wctx  = &ctx->workers[0];
     packet_t                 pkts[RX_BATCH];
     const int                count = receive_frames(ctx, wctx, pkts, RX_BATCH);
+    const uint64_t           read  = steady_ns();
     uint32_t                 heard = 0;
     uint32_t                 hears = 0;
     for (int i = 0; i < count; i++) {
@@ -321,6 +365,7 @@ static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t pha
             continue;
         }
         out->frames_received++;
+        note_delay(trial, id.sent, read, delays);
         note_marks(&ctx->way, frame, tags);
     }
     release_frames(ctx, wctx, pkts, count);
@@ -342,6 +387,7 @@ static void note_measured_part(const twoway_tx_t *tx, uint64_t took_ns, twoway_o
 static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_tx_t *tx,
                              frames_seen_t *seen, twoway_outcome_t *out)
 {
+    delays_t       delays               = {0};
     const uint64_t lasts_ns[PHASE_DONE] = {
         [PHASE_WARMUP]   = trial->warmup_sec * NS_PER_SEC,
         [PHASE_MEASURED] = trial->measured_sec * NS_PER_SEC,
@@ -350,6 +396,7 @@ static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, tw
     for (phase_t phase = PHASE_WARMUP; phase < PHASE_DONE; phase++) {
         frame_id_t id = {.trial = trial->number, .phase = phase};
         pacing_reset(tx->pacer);
+        tx->measured_ns      = steady_ns(); /* Of no use in the other parts */
         const uint64_t began = now_ns();
         uint64_t       now   = began;
         uint64_t       sent  = 0;
@@ -359,7 +406,7 @@ static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, tw
             id.seq += count;
             sent += count;
             do {
-                receive(ctx, trial, phase, tx, seen, out);
+                receive(ctx, trial, phase, tx, seen, &delays, out);
                 now = now_ns();
             } while (now - began < lasts_ns[phase] && !pacing_due(tx->pacer) &&
                      !ctx->cancel_requested);
@@ -375,8 +422,14 @@ static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, tw
            (now - ended < TWOWAY_LATE_NS ||
             (now - ended < TWOWAY_LATE_MOST_NS && now - tx->heard_ns < TWOWAY_EMPTY_NS))) {
         receive(ctx, trial, now - ended < TWOWAY_LATE_NS ? PHASE_DONE : PHASE_EMPTYING, tx, seen,
-                out);
+                &delays, out);
         now = now_ns();
+    }
+    for (int i = 0; i < TWOWAY_DELAY_PARTS; i++) {
+        out->delays[i].frames = delays.frames[i];
+        if (delays.frames[i] > 0) {
+            out->delays[i].mean_ns = (double)delays.sum_ns[i] / (double)delays.frames[i];
+        }
     }
 }
 

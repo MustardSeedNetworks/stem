@@ -2,11 +2,11 @@
  * stem_twoway.h - both ends of a paired session send at once, each at a rate of its own
  *
  * The test master sends up and the far end sends down. Neither answers the other's frames:
- * each end counts what arrives, and loss is the sender's count against the receiver's, so
- * the two clocks need not agree.
+ * each end counts what arrives, and loss is the sender's count against the receiver's. The delay
+ * is only compared with itself, so the two clocks need not agree.
  *
- * Every frame carries its number, its trial and its phase, and the mark of
- * stem_broadcast.h over all three, one half of it for each direction. The far end's also say
+ * Every frame carries its number, its trial, its phase and when it was sent, and the mark of
+ * stem_broadcast.h over all four, one half of it for each direction. The far end's also say
  * whether it hears the test master, which then needs no message beside the frames. Only the holder
  * of the session's key can make a frame that counts, and one that a loop or a reflector sends back
  * carries the wrong half.
@@ -33,6 +33,15 @@ typedef struct {
     uint32_t measured_sec;
 } twoway_trial_t;
 
+/* The measured part in this many parts, in each of which the delay is averaged: a queue that fills
+ * shows in their course, though it delivers every frame in the end. */
+#define TWOWAY_DELAY_PARTS 20
+
+typedef struct {
+    uint64_t frames;  /* Arrived, of those sent in this part */
+    double   mean_ns; /* Their mean delay, all parts with the same unknown amount added */
+} twoway_delay_t;
+
 typedef struct {
     /* What this end sent in its measured part */
     uint64_t frames_sent;
@@ -53,7 +62,8 @@ typedef struct {
     /* The other end's frames were here before this end began to measure. If both ends say so,
      * neither began later than the warm-up lasts, and each measured with the other's load on
      * the path to its end. */
-    bool overlapped;
+    bool           overlapped;
+    twoway_delay_t delays[TWOWAY_DELAY_PARTS];
 } twoway_outcome_t;
 
 /* The far end's side of a session. The addresses are the session's own, in network order. */

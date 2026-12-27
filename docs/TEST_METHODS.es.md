@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: d7583b65e7c95df6475564754c6d863c63f249e8db23c9ba9c0eac3950b47552 -->
+     English SHA-256: f5a1bd04b6afc52914df5846398f53a376cdad34aad916f8b1af5fea565e621e -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -354,33 +354,49 @@ no cumplió un límite nunca se repite.
   equipo hacia un reflector emparejado, y el reflector un flujo propio de vuelta. Ninguno
   devuelve las tramas del otro.
 - **Measures:** en cada sentido, las tramas enviadas y recibidas, las que estaban previstas
-  y no se enviaron, y las que descartó el propio equipo receptor.
-- **Search:** el primer ensayo usa las dos tasas indicadas. Si un sentido pierde más de lo
-  que usted permite, se reduce su tasa mientras el otro mantiene su carga, primero el
+  y no se enviaron, y las que descartó el propio equipo receptor. También, cuánto creció el
+  retardo durante el ensayo.
+- **Search:** el primer ensayo usa las dos tasas indicadas. Si un sentido no se mantiene
+  dentro de sus límites, se reduce su tasa mientras el otro mantiene su carga, primero el
   sentido hacia el reflector. Las tasas halladas solo cuentan si los dos sentidos las
   mantuvieron juntos en un mismo ensayo, y quedan a menos de un 0,1 % de la tasa indicada
   por debajo de lo que admite la ruta, o a menos de 10 tramas por ensayo con tasas bajas.
   Cuando un sentido admite al menos un 1 % más al reducir el otro, los dos comparten algo
   en la ruta o en un equipo. El resultado dice entonces que sus tasas son uno de varios
-  pares.
+  pares. Un resultado se basa siempre en un ensayo de 60 s o más: después de ensayos más
+  cortos, las tasas halladas se prueban una vez más durante 60 s. Si no se mantienen en
+  él, la búsqueda sigue a partir de lo que mostró ese ensayo. Cuando no se permite pérdida
+  y solo creció el retardo, la ruta no admite más de lo que entregó entonces: se prueba
+  durante 60 s una tasa justo por debajo, y después una claramente superior. Si esta
+  también se mantiene, la búsqueda sigue hacia arriba.
 - **Formula:** pérdida = (tramas enviadas - tramas recibidas) ÷ tramas enviadas, cada
   sentido por separado. Los dos extremos envían durante 2 s antes y después de la parte
-  medida, así que toda ella tiene la carga del otro sentido. Cuando han dejado de
-  enviar, escuchan durante 2 s más, el tiempo que la sección 23 de RFC 2544 concede a las
-  últimas tramas. Una trama medida que llega después cuenta como perdida.
-- **Verdict:** se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted
-  permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido
-  pierde claramente más con ellas. La pérdida que pudo causar uno de los dos equipos no se
-  atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no
-  puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara. Un
-  ensayo así se repite hasta tres veces.
-- **Time:** la búsqueda tiene tantos ensayos como caben en la hora que puede durar una sesión
-  con el reflector, 60 como máximo. Si no bastan, el resultado lo dice.
-- **Not:** el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la
-  ruta se pierden las tramas. Como los dos extremos envían durante 2 s después de la parte
-  medida y luego escuchan durante 2 s, una cola en la ruta puede retener tramas medidas hasta
-  unos 4 s sin que se note. Cuanto más corto es el ensayo, más puede superar entonces una
-  tasa lo que admite la ruta sin que el resultado lo muestre. La tasa más baja es de 0,2 Mbps.
+  medida, así que toda ella tiene la carga del otro sentido. Cuando han dejado de enviar,
+  escuchan durante 2 s más, el tiempo que la sección 23 de RFC 2544 concede a las últimas
+  tramas. Una trama medida que llega después cuenta como perdida. El crecimiento del
+  retardo es la pendiente de la recta que pasa por los retardos medios de las tramas
+  enviadas en cada vigésima parte del tiempo medido, multiplicada por ese tiempo. Para eso
+  no hace falta que coincidan los relojes de los dos extremos.
+- **Verdict:** se supera cuando los dos sentidos se mantienen dentro de la pérdida que
+  usted permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un
+  sentido pierde claramente más con ellas, o cuando su retardo crece más que la suma de 20
+  ms, el 0,1 % del tiempo medido y tres veces el error estándar de ese crecimiento: la
+  ruta entrega entonces más despacio de lo que se envían las tramas, y una cola retiene el
+  resto. Cuando solo creció el retardo, el ensayo se repite una vez, y decide el segundo.
+  La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba
+  queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o
+  envió menos del 99 % de una tasa sin una pérdida clara, o cuando llegaron tramas de
+  menos de 5 de las 20 partes. Un ensayo así se repite hasta tres veces.
+- **Time:** la búsqueda tiene tantos ensayos como caben en la hora que puede durar una
+  sesión con el reflector, 60 como máximo. Si no bastan, el resultado lo dice, y nombra
+  como no confirmadas las tasas que solo se mantuvieron en ensayos más cortos.
+- **Not:** el retardo en sí, ni una tasa superior a la que usted indica. No dice en qué
+  punto de la ruta se pierden las tramas. Una tasa que supera solo un poco la que admite
+  la ruta llena una cola demasiado despacio para que se note. El resultado dice cuánto
+  tenía que superarla para que esta prueba lo notara. Si la ruta deja pasar primero una
+  ráfaga, puede ser más. Un retardo que salta 50 ms una vez, como cuando cambia el camino
+  de las tramas, puede hacer fallar un ensayo de pocos segundos, pero no uno de 60 s. La
+  tasa más baja es de 0,2 Mbps.
 - **Standard:** método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos
   sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.
 

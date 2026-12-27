@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
@@ -192,7 +193,7 @@ func (p twoWayPath) counts(sentMbps, heardMbps float64, frameSize, seconds int) 
 	sent := uint64(float64(due(sentMbps)) * p.sent)
 	return refsession.TrialCounts{
 		Sent: sent, NotSent: due(sentMbps) - sent, Seconds: float64(seconds), Dropped: new(uint64), Overlapped: true,
-		Received: uint64(float64(due(heardMbps)) * p.sent * p.arrived),
+		Received: uint64(float64(due(heardMbps)) * p.sent * p.arrived), Delay: new(refsession.DelayGrowth),
 	}
 }
 
@@ -223,6 +224,7 @@ func (d *scriptedDataplane) RunTwoWayTrial(_ [16]byte, trial *dp.TwoWayTrial) (*
 	here := path.counts(asked.UpMbps, asked.DownMbps, size, seconds)
 	return &dp.TwoWayOutcome{
 		Sent: here.Sent, NotSent: here.NotSent, Seconds: here.Seconds, Received: here.Received, Dropped: here.Dropped,
+		Delays:     slices.Repeat([]dp.DelayPart{{Frames: 1}}, 20),
 		Overlapped: true, Heard: here.Received > 0,
 	}, err
 }
