@@ -619,6 +619,10 @@
     "message": "The release notes could not be fetched.",
     "hint": "Check that this host can reach the release source, then open Settings > Updates again."
   },
+  "report_characters": {
+    "message": "{{characters}} cannot be printed in a report.",
+    "hint": "Write it on one line in Latin, Greek or Cyrillic letters, without emoji."
+  },
   "report_circuit": {
     "message": "The report cannot print every character in the Circuit field.",
     "hint": "Write it on one line in Latin, Greek or Cyrillic letters, without emoji."

@@ -135,7 +135,7 @@ func TestRefusalsCarryTheirValues(t *testing.T) {
 	made := map[string]bool{}
 	for _, found := range callsIn(t, func(call *ast.CallExpr) bool {
 		fn, ok := call.Fun.(*ast.Ident)
-		return ok && (fn.Name == "refuse" || fn.Name == "refused")
+		return ok && slices.Contains([]string{"refuse", "refused", "finding"}, fn.Name)
 	}) {
 		why, values := found.call.Args[len(found.call.Args)-2], found.call.Args[len(found.call.Args)-1]
 		name, ok := selects(why, "i18n")

@@ -619,6 +619,10 @@
     "message": "No se pudieron obtener las notas de la versión.",
     "hint": "Compruebe que este equipo puede conectarse al sitio de las versiones y abra de nuevo Configuración > Actualizaciones."
   },
+  "report_characters": {
+    "message": "No se puede imprimir «{{characters}}» en un informe.",
+    "hint": "Escríbalo en una sola línea con letras latinas, griegas o cirílicas, sin emojis."
+  },
   "report_circuit": {
     "message": "El informe no puede imprimir todos los caracteres del campo «Circuito».",
     "hint": "Escríbalo en una sola línea con letras latinas, griegas o cirílicas, sin emojis."

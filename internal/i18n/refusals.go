@@ -159,6 +159,7 @@ const (
 	RefusedReflectorSignature          Refusal = "reflector_signature"
 	RefusedReflectorSignatures         Refusal = "reflector_signatures"
 	RefusedReleaseNotesUnreachable     Refusal = "release_notes_unreachable"
+	RefusedReportCharacters            Refusal = "report_characters"
 	RefusedReportCircuit               Refusal = "report_circuit"
 	RefusedReportCustomer              Refusal = "report_customer"
 	RefusedReportFailed                Refusal = "report_failed"

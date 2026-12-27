@@ -20,6 +20,15 @@ func refuse(code apierr.Code, why i18n.Refusal, values apierr.Values) *apierr.Er
 	return refuseFor(code, why.With(values))
 }
 
+// finding is one thing at fault behind a refusal, worded as a refusal is. Its text goes
+// to the caller and not into the log.
+func finding(why i18n.Refusal, values apierr.Values) apierr.Detail {
+	return apierr.Detail{
+		Reason: failed(why.With(values)).Message,
+		Text:   &apierr.Text{Code: string(why), Values: values},
+	}
+}
+
 // refuseFor refuses for a failure.
 func refuseFor(code apierr.Code, why i18n.Failure) *apierr.Error {
 	text := failed(why)

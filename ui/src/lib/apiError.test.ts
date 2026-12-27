@@ -4,6 +4,7 @@ import {
   ApiFailure,
   clientFailure,
   failureFromResponse,
+  inPageLanguage,
   throwIfFailed,
   toActionError,
 } from './apiError';
@@ -143,6 +144,37 @@ describe('the language of a refusal', () => {
     expect(error.message).toBe('La interfaz eth9<b> no existe en este equipo.');
     expect(error.hint).toMatch(/^Elija una interfaz de la lista actual/);
     expect(error.code).toBe('interface_not_found');
+  });
+
+  it('words the findings behind it too, and keeps the words of one it does not know', async () => {
+    const body = JSON.stringify({
+      code: 'invalid_input',
+      message: 'The report cannot print every character in the Customer field.',
+      text: { code: 'report_customer' },
+      details: [
+        {
+          reason: '顧 客 cannot be printed in a report.',
+          text: { code: 'report_characters', values: { characters: '顧 客' } },
+        },
+        { field: 'site', reason: 'A newer reason.', text: { code: 'from_a_newer_stem' } },
+        { reason: 'A reason without a code.' },
+      ],
+    });
+    const rest = [
+      expect.objectContaining({ field: 'site', reason: 'A newer reason.' }),
+      expect.objectContaining({ reason: 'A reason without a code.' }),
+    ];
+    await i18n.changeLanguage('es');
+    const error = await failureFromResponse(reply(400, body));
+    expect(error.message).toContain('«Cliente»');
+    expect(error.details).toEqual([
+      expect.objectContaining({ reason: 'No se puede imprimir «顧 客» en un informe.' }),
+      ...rest,
+    ]);
+    expect(inPageLanguage(error, 'en').details).toEqual([
+      expect.objectContaining({ reason: '顧 客 cannot be printed in a report.' }),
+      ...rest,
+    ]);
   });
 
   it.each([

@@ -244,8 +244,9 @@ func TestUnprintableJobDetailsAreRefusedUnlogged(t *testing.T) {
 		if body.Field != field || len(body.Details) != 1 || !strings.Contains(body.Message, "in the "+label+" field") {
 			t.Errorf("%s: refusal = %+v", field, body)
 		}
-		if field == "customer" && !strings.Contains(body.Details[0].Reason, "顧 客") {
-			t.Errorf("the caller is not told which characters: %+v", body.Details)
+		if detail := body.Details[0]; field == "customer" && (detail.Reason != "顧 客 cannot be printed in a report." ||
+			detail.Text == nil || detail.Text.Code != "report_characters" || detail.Text.Values["characters"] != "顧 客") {
+			t.Errorf("the caller is not told which characters: %+v", detail)
 		}
 	}
 	for _, name := range []string{"顧", "客", "Clinic", "certified"} {
