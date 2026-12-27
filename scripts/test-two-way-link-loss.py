@@ -144,7 +144,8 @@ class Wire(threading.Thread):
                 except OSError:  # The port went down.
                     continue
                 incoming = source[2] != socket.PACKET_OUTGOING
-                if incoming and frame[23:24] == udp and frame[36:38] == port_number:
+                # To the reflector's port one way, and from it the other.
+                if incoming and frame[23:24] == udp and port_number in (frame[34:36], frame[36:38]):
                     end = self.sockets[port]
                     self.last[end] = time.monotonic()
                     self.count[end] += 1
@@ -175,7 +176,8 @@ def begin(master, wire):
             time.sleep(4)  # Past the warm-up of 2 s
             return
         time.sleep(0.05)
-    sys.exit(f"no frames both ways on port {TWO_WAY_PORT}: {finished(master)['steps'][0].get('error')}")
+    step = finished(master)["steps"][0]
+    sys.exit(f"no frames both ways on port {TWO_WAY_PORT}: {wire.count}, {step['status']}, {step.get('error')}")
 
 
 def finished(master):
