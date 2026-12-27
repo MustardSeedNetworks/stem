@@ -20,10 +20,12 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"golang.org/x/text/language"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 )
@@ -164,8 +166,9 @@ func TestTwoRequestsCannotTakeTheLastPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = <-answer; !errors.Is(err, errTooManyScheduled) {
-		t.Errorf("the second request: %v, want it refused", err)
+	refusal, ok := errors.AsType[*apierr.Error](<-answer)
+	if !ok || refusal.Message != errTooManyScheduled().Message {
+		t.Errorf("the second request: %v, want it refused", refusal)
 	}
 }
 
@@ -247,8 +250,8 @@ func TestWhichAddressesAreAnotherHosts(t *testing.T) {
 		"203.0.113.9":  false,
 		"10.1.2.255":   true, // another network's, whose size is not known here
 	} {
-		if why := notAnotherHost(netip.MustParseAddr(address), own); (why == "") != testable {
-			t.Errorf("%s: %q, want testable %v", address, why, testable)
+		if why := notAnotherHost(netip.MustParseAddr(address), own); (why == nil) != testable {
+			t.Errorf("%s: %v, want testable %v", address, why, testable)
 		}
 	}
 }
@@ -356,5 +359,29 @@ func TestARunWithoutAVerdictIsNotAPass(t *testing.T) {
 	if c.Status != campaign.Completed || c.Verdict != modtypes.VerdictError ||
 		c.Devices[0].State != campaign.Tested || c.Devices[0].Reason == "" {
 		t.Errorf("campaign = %s %s, device = %+v; want an error with a reason", c.Status, c.Verdict, c.Devices[0])
+	}
+}
+
+// The result of a campaign keeps the code of a refusal, so that the page and the report can
+// word it later.
+func TestACampaignKeepsTheCodeOfARefusal(t *testing.T) {
+	why := causeOf(refuse(apierr.InvalidInput, i18n.RefusedAddressOwn, apierr.Values{"address": "192.0.2.10"}))
+	stored, err := json.Marshal(why)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read i18n.Cause
+	if err = json.Unmarshal(stored, &read); err != nil || read.Failure == nil {
+		t.Fatalf("read back %+v, %v", read, err)
+	}
+	text, err := read.Failure.Text(language.Spanish)
+	if want := "192.0.2.10 es la dirección propia de este Stem."; err != nil || text.Message != want {
+		t.Errorf("text = %q, %v, want %q", text.Message, err, want)
+	}
+	if why = causeOf(
+		apierr.New(apierr.Conflict, "In English.", ""),
+	); why.Failure != nil ||
+		why.Reason != "In English." {
+		t.Errorf("cause = %+v, want the words alone", why)
 	}
 }

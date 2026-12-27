@@ -4,15 +4,16 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"path/filepath"
+	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile"
@@ -169,49 +170,47 @@ func (s *Server) logDeviceChange(r *http.Request, event string, d device.Device)
 func (s *Server) deviceError(err error) error {
 	switch {
 	case errors.Is(err, device.ErrNotFound):
-		return apierr.Wrap(err, apierr.NotFound, "Stem has no device with that ID.",
-			"It may have been removed. Refresh the list to see the devices there are.")
+		return refuse(apierr.NotFound, i18n.RefusedDeviceMissing, nil).WithCause(err)
 	case errors.Is(err, device.ErrName):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			fmt.Sprintf("The device needs a name of 1 to %d printable characters.", device.MaxNameLength),
-			"Name it after its site or circuit, then save again.").WithField("name")
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedDeviceName,
+			apierr.Values{"limit": device.MaxNameLength},
+		).WithCause(err).
+			WithField("name")
 	case errors.Is(err, device.ErrNameTaken):
-		return apierr.Wrap(err, apierr.Conflict, "Another device already has this name.",
-			"Choose another name.").WithField("name")
+		return refuse(apierr.Conflict, i18n.RefusedDeviceNameTaken, nil).WithCause(err).WithField("name")
 	case errors.Is(err, device.ErrIPv6):
-		return apierr.Wrap(err, apierr.InvalidInput, "Stem cannot test an IPv6 address.",
-			"Enter the reflector's IPv4 address, such as 192.0.2.10.").WithField("address")
+		return refuse(apierr.InvalidInput, i18n.RefusedDeviceIpv6, nil).WithCause(err).WithField("address")
 	case errors.Is(err, device.ErrAddress):
-		return apierr.Wrap(err, apierr.InvalidInput, "The address must be the IPv4 address of one device.",
-			"Enter the reflector's own address, such as 192.0.2.10. Host names, and loopback, multicast "+
-				"and broadcast addresses, cannot be used.").WithField("address")
+		return refuse(apierr.InvalidInput, i18n.RefusedDeviceAddress, nil).WithCause(err).WithField("address")
 	case errors.Is(err, device.ErrPort):
-		return apierr.Wrap(err, apierr.InvalidInput, "The UDP port must be from 1 to 65535.",
-			fmt.Sprintf("Enter the port the reflector answers on. Stem's own is %d.", DefaultPortFilter)).
+		return refuse(
+			apierr.InvalidInput,
+			i18n.RefusedDevicePort,
+			apierr.Values{"port": strconv.Itoa(DefaultPortFilter)},
+		).WithCause(err).
 			WithField("port")
 	case errors.Is(err, device.ErrAddressTaken):
-		return apierr.Wrap(err, apierr.Conflict, "Another device already has this address and port.",
-			"Change that device, or enter another address.").WithField("address")
+		return refuse(apierr.Conflict, i18n.RefusedDeviceAddressTaken, nil).WithCause(err).WithField("address")
 	case errors.Is(err, device.ErrFull):
-		return apierr.Wrap(err, apierr.Conflict,
-			fmt.Sprintf("There are already %d devices, the most Stem keeps.", device.MaxDevices),
-			"Remove one that is no longer tested, then add this one again.")
+		return refuse(
+			apierr.Conflict,
+			i18n.RefusedDevicesFull,
+			apierr.Values{"limit": device.MaxDevices},
+		).WithCause(err)
 	case errors.Is(err, device.ErrUnusable) && storedfile.Denied(err):
-		return apierr.Wrap(
-			err,
+		return refuse(
 			apierr.Unavailable,
-			"Stem may not use the file with its device list, so the list cannot be used or changed.",
-			"Make the account Stem runs as the owner of "+filepath.Join(s.dataDir, device.FileName)+
-				" again, then restart Stem.",
-		)
+			i18n.RefusedDevicesDenied,
+			apierr.Values{"path": filepath.Join(s.dataDir, device.FileName)},
+		).WithCause(err)
 	case errors.Is(err, device.ErrUnusable):
-		return apierr.Wrap(
-			err,
+		return refuse(
 			apierr.Unavailable,
-			"Stem cannot read its device list, so it cannot be used or changed.",
-			"The file is damaged, or a later version of Stem wrote it. Install that version again, or stop Stem, "+
-				"move "+filepath.Join(s.dataDir, device.FileName)+" away or restore a backup, and start Stem.",
-		)
+			i18n.RefusedDevicesUnusable,
+			apierr.Values{"path": filepath.Join(s.dataDir, device.FileName)},
+		).WithCause(err)
 	default:
 		return storageError(err, "The device list")
 	}

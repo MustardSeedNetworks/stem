@@ -167,8 +167,7 @@ func (s *Server) probeDevice(
 	record, err := s.awaitRun(ctx, started.SuiteID)
 	if err != nil {
 		s.stopRun(i18n.RunProbeGivenUp.Cause(), func(origin runOrigin) bool { return origin.id == started.SuiteID })
-		return DeviceProbe{}, apierr.Wrap(err, apierr.Unavailable, "The probe did not end in time.",
-			"Try again. If it happens again, check the service log (`stem logs`).")
+		return DeviceProbe{}, refuse(apierr.Unavailable, i18n.RefusedProbeLate, nil).WithCause(err)
 	}
 	found, err := readProbe(record)
 	found.Fingerprint, found.reflector, found.VLANID = saved.fingerprint(), state, marks.VLANID
@@ -207,8 +206,7 @@ func (s *Server) identify(
 func checkTestable(target device.Target) error {
 	address, err := netip.ParseAddr(target.Address)
 	if err != nil {
-		return apierr.Wrap(err, apierr.InvalidInput, "The address is not an IPv4 address.",
-			"Correct the device's address.").WithField("address")
+		return refuse(apierr.InvalidInput, i18n.RefusedAddressNotIpv4, nil).WithCause(err).WithField("address")
 	}
 	networks, err := net.InterfaceAddrs()
 	if err != nil {
@@ -220,18 +218,18 @@ func checkTestable(target device.Target) error {
 			prefixes = append(prefixes, prefix)
 		}
 	}
-	if why := notAnotherHost(address, prefixes); why != "" {
-		return apierr.New(apierr.InvalidInput, why, "Correct the device's address.").WithField("address")
+	if refusal := notAnotherHost(address, prefixes); refusal != nil {
+		return refusal.WithField("address")
 	}
 	return nil
 }
 
 // notAnotherHost is why address cannot be another host's, given this computer's
-// addresses with their networks, or empty.
-func notAnotherHost(address netip.Addr, own []netip.Prefix) string {
+// addresses with their networks, or nil.
+func notAnotherHost(address netip.Addr, own []netip.Prefix) *apierr.Error {
 	for _, prefix := range own {
 		if prefix.Addr() == address {
-			return address.String() + " is this Stem's own address."
+			return refuse(apierr.InvalidInput, i18n.RefusedAddressOwn, apierr.Values{"address": address.String()})
 		}
 		// Networks of one or two addresses have no broadcast address.
 		if !prefix.Addr().Is4() || prefix.Bits() > 30 || !prefix.Contains(address) {
@@ -239,12 +237,11 @@ func notAnotherHost(address netip.Addr, own []netip.Prefix) string {
 		}
 		host := binary.BigEndian.Uint32(address.AsSlice()) & (math.MaxUint32 >> prefix.Bits())
 		if host == 0 || host == math.MaxUint32>>prefix.Bits() {
-			return address.String() + " is the broadcast or network address of " + prefix.Masked().
-				String() +
-				", not one device's."
+			return refuse(apierr.InvalidInput, i18n.RefusedAddressOfNetwork,
+				apierr.Values{"address": address.String(), "network": prefix.Masked().String()})
 		}
 	}
-	return ""
+	return nil
 }
 
 // readProbe is what the record of a probe's run says about the device.

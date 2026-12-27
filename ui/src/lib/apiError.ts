@@ -20,8 +20,8 @@ import {
   toApiError,
 } from '@mustardseednetworks/auth-ui/errors';
 import i18n from '../i18n';
-import type { RefusalsTranslations } from '../i18n/types';
 import { logWarn } from '../utils/logger';
+import { codeText } from './failureText';
 
 export type { ApiError, ApiErrorCode };
 
@@ -77,10 +77,6 @@ function parseJsonObject(text: string): Record<string, unknown> | undefined {
   }
 }
 
-function isRefusal(code: string): code is keyof RefusalsTranslations {
-  return i18n.exists(`refusals:${code}.message`);
-}
-
 /**
  * A refusal in the page's language. One without a text code, or with a code this
  * page does not know, keeps the daemon's own words. A component passes the language
@@ -90,17 +86,8 @@ export function inPageLanguage<E extends Pick<ApiError, 'message' | 'hint' | 'te
   error: E,
   language: string = i18n.language,
 ): E {
-  const code = error.text?.code;
-  if (code === undefined || !isRefusal(code)) {
-    return error;
-  }
-  const values = error.text?.values ?? {};
-  const t = i18n.getFixedT(language, 'refusals');
-  return {
-    ...error,
-    message: t(`${code}.message`, values),
-    hint: t(`${code}.hint`, values),
-  };
+  const known = error.text && codeText(error.text.code, error.text.values, language);
+  return known ? { ...error, ...known } : error;
 }
 
 /** Reads a failed response into an `ApiError` in the page's language. Consumes the body. */

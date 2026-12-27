@@ -99,26 +99,3 @@ func AdminCommand(args string) string {
 	}
 	return "sudo stem " + args
 }
-
-// HelperHint is the next step for a daemon that can record no approval of name:
-// the Linux package turns the root helper on, and any other install records it
-// with the command.
-func HelperHint(name string) string {
-	command := "`stem interface approve " + name + "` on this host as its administrator"
-	if runtime.GOOS != "linux" {
-		return "Run " + command + ", then choose the interface again."
-	}
-	return "Reinstall the Stem package, which turns the approval helper (" + SocketUnit + ") back on, " +
-		"or run " + command + ". Then choose the interface again."
-}
-
-// RepairHint is the next step for an approvals file that is not trusted. Its
-// contents may be anyone's, so it is replaced and never re-owned: the Linux and
-// macOS packages set it aside, and elsewhere an administrator deletes it.
-func RepairHint() string {
-	const again = " Then approve the interfaces again in Settings > Daemon > Interfaces."
-	if runtime.GOOS == "windows" {
-		return "Delete the file as an administrator." + again
-	}
-	return "Reinstall the Stem package, which sets the file aside as " + FileName + ".untrusted." + again
-}

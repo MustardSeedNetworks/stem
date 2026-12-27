@@ -1,7 +1,143 @@
 {
+  "address_not_ipv4": {
+    "message": "La dirección no es una dirección IPv4.",
+    "hint": "Corrija la dirección del dispositivo."
+  },
+  "address_of_network": {
+    "message": "{{address}} es la dirección de difusión o de red de {{network}}, no la de un dispositivo.",
+    "hint": "Corrija la dirección del dispositivo."
+  },
+  "address_own": {
+    "message": "{{address}} es la dirección propia de este Stem.",
+    "hint": "Corrija la dirección del dispositivo."
+  },
   "api_access_unusable": {
     "message": "Stem no puede leer sus tokens de API, así que los rechaza todos.",
     "hint": "Busque event=auth.api_tokens.unusable en el registro del servicio (`stem logs`); allí figuran el archivo y la causa."
+  },
+  "approval_by_command": {
+    "message": "Este servicio de Stem no puede registrar por sí mismo la aprobación de interfaces.",
+    "hint": "Ejecute `{{command}}` como administrador en el equipo donde se ejecuta Stem y elija de nuevo la interfaz."
+  },
+  "approval_helper_off": {
+    "message": "Este servicio de Stem no puede registrar por sí mismo la aprobación de interfaces.",
+    "hint": "Reinstale el paquete de Stem, que vuelve a activar el componente que registra las aprobaciones ({{unit}}), o ejecute `{{command}}` como administrador en el equipo donde se ejecuta Stem. Después, elija de nuevo la interfaz."
+  },
+  "approval_not_recorded": {
+    "message": "El componente que registra las aprobaciones no registró esta.",
+    "hint": "Elija de nuevo la interfaz. Si se vuelve a rechazar, el motivo está en el registro del servicio (`stem logs`)."
+  },
+  "approvals_unreadable": {
+    "message": "No se puede leer el archivo de interfaces aprobadas, {{path}}, así que no hay ninguna interfaz aprobada.",
+    "hint": "Corrija o quite la línea que indica el registro del servicio (`stem logs`): el archivo contiene un nombre de interfaz por línea."
+  },
+  "approvals_untrusted": {
+    "message": "El archivo de interfaces aprobadas, {{path}}, no es de confianza, así que no hay ninguna interfaz aprobada.",
+    "hint": "Reinstale el paquete de Stem, que aparta el archivo con el nombre {{aside}}. Después, vuelva a aprobar las interfaces en Configuración > Daemon > Interfaces."
+  },
+  "approvals_untrusted_windows": {
+    "message": "El archivo de interfaces aprobadas, {{path}}, no es de confianza, así que no hay ninguna interfaz aprobada.",
+    "hint": "Elimine el archivo como administrador. Después, vuelva a aprobar las interfaces en Configuración > Daemon > Interfaces."
+  },
+  "campaign_device_changed": {
+    "message": "Después de planificar la campaña, se quitó el dispositivo o se cambió su dirección o su emparejamiento.",
+    "hint": "Revíselo en la página Dispositivos y vuelva a planificar la campaña."
+  },
+  "campaign_device_missing": {
+    "message": "Uno de los dispositivos elegidos no está en la lista.",
+    "hint": "Puede que se haya quitado. Actualice la lista y elija de nuevo."
+  },
+  "campaign_device_twice": {
+    "message": "Un dispositivo se eligió dos veces.",
+    "hint": "Elija cada dispositivo una sola vez."
+  },
+  "campaign_in_use": {
+    "message": "La campaña está en curso, así que no se puede eliminar.",
+    "hint": "Cancélela primero y elimínela después."
+  },
+  "campaign_missing": {
+    "message": "Stem no tiene ninguna campaña con ese ID.",
+    "hint": "Puede que se haya quitado para dejar sitio a otras más recientes. Abra la lista de campañas para ver las que hay."
+  },
+  "campaign_no_device": {
+    "message": "No se eligió ningún dispositivo.",
+    "hint": "Elija al menos un dispositivo guardado."
+  },
+  "campaign_not_ended": {
+    "message": "La campaña no ha terminado, así que todavía no hay nada que incluir en un informe.",
+    "hint": "Cree el informe cuando haya terminado."
+  },
+  "campaign_outlives_access": {
+    "message": "Este token de API caduca antes de la hora de inicio.",
+    "hint": "Elija una hora anterior o un token que dure más: una campaña termina con su token."
+  },
+  "campaign_over": {
+    "message": "La campaña no está en curso, así que no hay nada que cancelar.",
+    "hint": "Abra la campaña para ver cómo terminó."
+  },
+  "campaign_plan_large": {
+    "message": "El plan de pruebas es demasiado grande para guardarlo con una campaña.",
+    "hint": "Elija menos pruebas."
+  },
+  "campaign_reflector": {
+    "message": "Una campaña no puede ejecutar el reflector.",
+    "hint": "Elija pruebas que envíen tráfico a un reflector."
+  },
+  "campaign_running": {
+    "message": "Se están probando varios dispositivos, uno tras otro.",
+    "hint": "Espere a que termine el último o detenga esa prueba, y vuelva a intentarlo."
+  },
+  "campaign_start_time": {
+    "message": "La hora de inicio debe ser futura y, como máximo, dentro de un año.",
+    "hint": "Elija una hora posterior, o no indique ninguna para empezar ahora."
+  },
+  "campaign_unpaired": {
+    "message": "{{test}} necesita un reflector emparejado, y estos dispositivos no lo están: {{devices}}.",
+    "hint": "Emparéjelos en la página Dispositivos, o quite esos dispositivos o la prueba."
+  },
+  "campaigns_full": {
+    "message": "Ya hay {{limit}} campañas a la espera de empezar, el máximo que Stem guarda.",
+    "hint": "Cancele una que ya no haga falta y vuelva a planificar esta."
+  },
+  "device_address": {
+    "message": "La dirección debe ser la dirección IPv4 de un solo dispositivo.",
+    "hint": "Introduzca la dirección propia del reflector, por ejemplo, 192.0.2.10. No sirven los nombres de host ni las direcciones de loopback, multidifusión o difusión."
+  },
+  "device_address_taken": {
+    "message": "Ya hay otro dispositivo con esta dirección y este puerto.",
+    "hint": "Cambie ese dispositivo o introduzca otra dirección."
+  },
+  "device_ipv6": {
+    "message": "Stem no puede probar una dirección IPv6.",
+    "hint": "Introduzca la dirección IPv4 del reflector, por ejemplo, 192.0.2.10."
+  },
+  "device_missing": {
+    "message": "Stem no tiene ningún dispositivo con ese ID.",
+    "hint": "Puede que se haya quitado. Actualice la lista para ver los dispositivos que hay."
+  },
+  "device_name": {
+    "message": "El dispositivo necesita un nombre de 1 a {{limit}} caracteres imprimibles.",
+    "hint": "Póngale el nombre de su sitio o circuito y vuelva a guardar."
+  },
+  "device_name_taken": {
+    "message": "Ya hay otro dispositivo con este nombre.",
+    "hint": "Elija otro nombre."
+  },
+  "device_port": {
+    "message": "El puerto UDP debe estar entre 1 y 65535.",
+    "hint": "Introduzca el puerto en el que responde el reflector. El de Stem es {{port}}."
+  },
+  "devices_denied": {
+    "message": "Stem no tiene permiso para usar el archivo con su lista de dispositivos, así que la lista no se puede usar ni cambiar.",
+    "hint": "Haga que la cuenta con la que se ejecuta Stem vuelva a ser la propietaria de {{path}} y reinicie Stem."
+  },
+  "devices_full": {
+    "message": "Ya hay {{limit}} dispositivos, el máximo que Stem guarda.",
+    "hint": "Quite uno que ya no se pruebe y vuelva a añadir este."
+  },
+  "devices_unusable": {
+    "message": "Stem no puede leer su lista de dispositivos, así que no se puede usar ni cambiar.",
+    "hint": "El archivo está dañado o lo escribió una versión posterior de Stem. Vuelva a instalar esa versión. O bien, detenga Stem, mueva {{path}} a otro lugar o restaure una copia de seguridad, e inicie Stem."
   },
   "expiry_past": {
     "message": "La fecha de caducidad debe ser futura.",
@@ -18,6 +154,10 @@
   "interface_missing": {
     "message": "La interfaz {{interface}} no existe en este equipo.",
     "hint": "Elija una interfaz de la lista actual (vuelva a cargar la página para actualizarla) e inténtelo de nuevo."
+  },
+  "interface_not_approved": {
+    "message": "La interfaz {{interface}} requiere la aprobación de un administrador antes de que Stem envíe tráfico de prueba por ella.",
+    "hint": "Un administrador la aprueba una sola vez en la página web de Stem: elija «Aprobar» junto a este error, o abra Configuración > Daemon > Interfaces, y confirme con la contraseña. Sin la página web, ejecute `{{command}}` en el equipo donde se ejecuta Stem."
   },
   "mfa_already_on": {
     "message": "Ya hay una app de autenticación configurada.",
@@ -54,6 +194,50 @@
   "no_session": {
     "message": "La solicitud no incluía ninguna sesión.",
     "hint": "Inicie sesión de nuevo y vuelva a intentarlo."
+  },
+  "pairing_code_damaged": {
+    "message": "El código de emparejamiento está incompleto o contiene un error.",
+    "hint": "Copie de nuevo el código completo. Si ya no se muestra, cree uno nuevo en el reflector."
+  },
+  "pairing_code_failed": {
+    "message": "No se pudo crear el código de emparejamiento.",
+    "hint": "Inténtelo de nuevo."
+  },
+  "pairing_code_other": {
+    "message": "Eso no es un código de emparejamiento de Stem.",
+    "hint": "Copie el código completo de la sección Emparejamiento del reflector. Empieza por stem-pair-1."
+  },
+  "pairing_host": {
+    "message": "Eso no es un nombre de host ni una dirección IP.",
+    "hint": "Introduzca una dirección de este reflector a la que pueda llegar el maestro de pruebas, por ejemplo, 192.0.2.10, sin puerto."
+  },
+  "pairing_host_unreachable": {
+    "message": "Otro equipo no puede llegar a {{address}}.",
+    "hint": "Introduzca una dirección de este reflector a la que pueda llegar el maestro de pruebas, por ejemplo, 192.0.2.10, sin puerto."
+  },
+  "pairing_not_off": {
+    "message": "El puerto está cerrado, pero no se pudo quitar el emparejamiento, así que un reinicio volverá a abrirlo.",
+    "hint": "Compruebe que se pueda escribir en el directorio de datos del servicio y vuelva a desactivar el emparejamiento."
+  },
+  "pairing_not_on": {
+    "message": "No se pudo activar el emparejamiento.",
+    "hint": "Compruebe que nada más use el puerto TCP {{port}} en el equipo donde se ejecuta Stem e inténtelo de nuevo. La causa está en `stem logs`."
+  },
+  "pairing_rate": {
+    "message": "El límite de tasa va de 1 a {{limit}} Mbps.",
+    "hint": "Déjelo vacío para que una prueba pueda usar toda la línea."
+  },
+  "pairing_taken": {
+    "message": "Este reflector ya está emparejado como {{device}}.",
+    "hint": "Use el código del reflector propio de este dispositivo u olvide primero el emparejamiento del otro."
+  },
+  "pairing_taken_unnamed": {
+    "message": "Este reflector ya está emparejado como otro dispositivo.",
+    "hint": "Use el código del reflector propio de este dispositivo u olvide primero el emparejamiento del otro."
+  },
+  "pairing_unreadable": {
+    "message": "Stem no puede leer el emparejamiento de este dispositivo, así que no se probó.",
+    "hint": "En la página Dispositivos, olvide el emparejamiento y vuelva a emparejar el dispositivo."
   },
   "passkey_missing": {
     "message": "Esa passkey no está registrada en esta cuenta.",
@@ -110,6 +294,18 @@
   "password_weak": {
     "message": "Esta contraseña es demasiado fácil de adivinar. Use una frase más larga, de varias palabras sin relación entre sí, y evite el usuario y el nombre del producto.",
     "hint": "Elija una contraseña que cumpla la regla y vuelva a enviarla."
+  },
+  "peer_not_paired": {
+    "message": "Esta prueba necesita un reflector emparejado, y el dispositivo en {{address}} no lo está.",
+    "hint": "Cree un código de emparejamiento nuevo en la página Reflector del reflector e introdúzcalo aquí, en la página Dispositivos."
+  },
+  "peer_not_saved": {
+    "message": "Esta prueba necesita un reflector emparejado, y no hay ningún dispositivo guardado en {{address}}.",
+    "hint": "Guarde el dispositivo y emparéjelo en la página Dispositivos."
+  },
+  "probe_late": {
+    "message": "El sondeo no terminó a tiempo.",
+    "hint": "Inténtelo de nuevo. Si vuelve a ocurrir, consulte el registro del servicio (`stem logs`)."
   },
   "recovery_busy": {
     "message": "Hay demasiados restablecimientos de contraseña en curso.",
