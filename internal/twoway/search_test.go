@@ -525,6 +525,74 @@ func TestADelayThatJumpsOnceDoesNotSlowAPath(t *testing.T) {
 	}
 }
 
+// The rate above a limit is one that its trial notices on a path that carries no more than the
+// limit, however long the trials are: one that cannot fail would prove nothing.
+func TestTheRateAboveALimitIsOneThatATrialNotices(t *testing.T) {
+	for _, long := range []int{5, 60, 120, 300} {
+		p := path{up: 100, down: 100, queue: [2]float64{up: 100}}
+		test := twoway.Test{Asked: rates(110, 100), FrameSize: frameSize, Seconds: long}
+		out, err := twoway.Run(t.Context(), test, p.run)
+		if err != nil || out.Held == nil || len(p.trials) != 5 {
+			t.Fatalf("%d s: %+v, %v; want a result after five trials", long, out, err)
+		}
+		// Twice the rates entered, just below the limit, and twice above it.
+		notices, above := out.Result(test).NoticedPct, 100*(p.trials[4].UpMbps/100-1)
+		if p.trials[3].UpMbps != p.trials[4].UpMbps || above < 1.4*notices || above > 1.6*notices {
+			t.Errorf("%d s: %.3f %% above the limit, want 1.5 times %.3f %%", long, above, notices)
+		}
+	}
+}
+
+// slowerThan is a path that carries 100 Mbps up, and whose short trials put the limit offPct below that.
+func slowerThan(offPct float64) *path {
+	return &path{up: 100, down: 100, queue: [2]float64{up: 100}, alter: func(trial *twoway.Trial) {
+		if w := &trial.Ways[up]; w.Seconds < twoway.ConfirmSeconds {
+			w.Delay = &refsession.DelayGrowth{GrowthMs: 1000 * w.Seconds * (w.Mbps/100*(1+offPct/100) - 1)}
+		}
+	}}
+}
+
+// A limit that is a little too low does not make the result less exact.
+func TestALimitThatIsALittleTooLowCostsNothing(t *testing.T) {
+	for _, off := range []float64{0, 0.05, 0.1, 0.15, 0.2, 0.3} {
+		p := slowerThan(off)
+		test := twoway.Test{Asked: rates(110, 100), FrameSize: frameSize, Seconds: seconds}
+		out := p.test(t, test.Asked)
+		if out.Held == nil {
+			t.Fatalf("%v %%: %+v, want a result", off, out)
+		}
+		const exact = 0.12 // Mbps: 0.1 % of the rate entered, and two trials never deliver quite the same
+		most := 100 * (1 + out.Result(test).NoticedPct/100)
+		if got := out.Held.Ways[up].Mbps; got < 100-exact || got > most {
+			t.Errorf(
+				"%v %% too low: %.3f Mbps after %d trials, want %.3f to %.3f",
+				off,
+				got,
+				out.Trials,
+				100-exact,
+				most,
+			)
+		}
+	}
+}
+
+// The rate above the limit holds, and then the time is over: nobody knows how much more the path
+// carries, so no rate is the result.
+func TestNoRateStandsWhenTheTimeEndsAboveALimit(t *testing.T) {
+	const short, long = 23 * time.Second, 73 * time.Second
+	p := slowerThan(1)
+	test := twoway.Test{Asked: rates(110, 100), FrameSize: frameSize, Seconds: seconds, Longest: 2*short + 2*long}
+	out, err := twoway.Run(t.Context(), test, p.run)
+	if err != nil || len(p.trials) != 4 || p.trials[3].UpMbps <= p.trials[2].UpMbps {
+		t.Fatalf("%+v, %v after %+v; want the rate above the limit last", out, err, p.trials)
+	}
+	result := out.Result(test)
+	if out.Doubt != twoway.NotEnoughTime || result.Up.Held != nil || result.Up.Unconfirmed != nil ||
+		result.NotFound == nil {
+		t.Errorf("%+v, want no rates, and that the time was over", result)
+	}
+}
+
 // The queue is long only after the first trial, so a rate that a short trial held is known to be
 // too high when the trials become longer.
 func TestAShortTrialIsConfirmedAfterLongOnesToo(t *testing.T) {
