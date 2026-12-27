@@ -1930,6 +1930,9 @@ jobs:
           E2E_SKIP_BUILD: '1'
         run: ./scripts/run-e2e-dataplane.sh --project=chromium
 
+      - name: Take each end's port down during a two-way test
+        run: sudo ./scripts/test-two-way-link-loss.py bin/stem
+
       - name: Run the installed package with and without libxdp
         run: ./scripts/test-package-libxdp.sh
 

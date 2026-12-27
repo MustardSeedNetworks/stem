@@ -314,7 +314,7 @@ REFLECT OPTIONS:
 TEST OPTIONS:
     -i, --interface    Network interface to use (required)
     --peer             Reflector host or IPv4 address to test through (required)
-    --peer-port        Reflector UDP port (default: 3842)
+    --peer-port        Reflector UDP port (default: 3842; the two-way test always uses 3843)
     -t, --type         Test type (see 'stem list-tests' for all options)
     -d, --duration     Test duration in seconds (default: 60)
     --frame-sizes      Comma-separated frame sizes (default: 64,128,256,512,1024,1280,1518; Y.1564 uses its own unless given)

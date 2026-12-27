@@ -82,7 +82,7 @@ func (p *twoWayPath) TrialCounts(_ context.Context, number uint32) (refsession.T
 
 func (p *twoWayPath) asked(upMbps, downMbps float64) *modtypes.TestConfig {
 	return &modtypes.TestConfig{
-		Interface: "eth0", Peer: "192.0.2.10", LinkBps: 1e9, FrameSize: twoWayFrame, Duration: 10,
+		Interface: "eth0", Peer: "192.0.2.10", PeerPort: 4000, LinkBps: 1e9, FrameSize: twoWayFrame, Duration: 10,
 		Params: map[string]any{
 			"up_mbps": upMbps, "down_mbps": downMbps,
 			certify.ParamPairedSession: refsession.FrameKey{7}, certify.ParamPairedFarEnd: twoway.Reflector(p),
@@ -106,6 +106,17 @@ func TestATwoWayTestFindsARateForEachDirection(t *testing.T) {
 	if res.Criteria["upMbps"] != 100 || res.Criteria["downMbps"] != 100 || p.key != [16]byte{7} ||
 		p.config.LineRate != 1e9 {
 		t.Errorf("criteria %v, key %v, line rate %d", res.Criteria, p.key, p.config.LineRate)
+	}
+}
+
+// The reflector does not take these frames on the port that it reflects on.
+func TestATwoWayTestSendsToItsOwnPort(t *testing.T) {
+	p := &twoWayPath{up: 100, down: 100}
+	if _, err := certify.NewExecutorWithDataplane(p).Execute(certify.TestTwoWay, p.asked(100, 100)); err != nil {
+		t.Fatal(err)
+	}
+	if p.config.PeerPort != refsession.TwoWayPort {
+		t.Errorf("sent to port %d, want %d", p.config.PeerPort, refsession.TwoWayPort)
 	}
 }
 

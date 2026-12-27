@@ -130,7 +130,11 @@ func (e *Executor) Execute(testType string, cfg *modtypes.TestConfig) (*modtypes
 		return e.executeTCP(cfg)
 	}
 
-	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, cfg.PeerPort)
+	port := cfg.PeerPort
+	if testType == TestTwoWay { // The reflector takes these frames on a port of their own.
+		port = refsession.TwoWayPort
+	}
+	dpCfg := dataplane.PeerConfig(cfg.Interface, cfg.Peer, port)
 	dpCfg.LineRate, dpCfg.VLAN, dpCfg.DSCP = cfg.LinkBps, cfg.VLAN, cfg.DSCP
 	if err := e.dp.Configure(&dpCfg); err != nil {
 		return modtypes.NewErrorResult(testType, ModuleName, err),
