@@ -44,6 +44,14 @@ const TRIAL_DAYS = 14;
 
 type ActivationResult = { ok: true; message: string } | { ok: false; error: ApiError };
 
+function replyNotJSON(error: unknown): null {
+  logWarn('license-reply-not-json', {
+    component: 'LicenseSection',
+    additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
+  });
+  return null;
+}
+
 /**
  * Reads an activation/trial reply into success or a reason. A refusal is a
  * non-2xx with the daemon's failure body (`field: licenseKey` when the key
@@ -56,10 +64,10 @@ async function readActivation(
   locale: string,
 ): Promise<ActivationResult> {
   if (!response.ok) {
-    const body = (await response
-      .clone()
-      .json()
-      .catch(() => null)) as { reason?: unknown; expiresAt?: string } | null;
+    const body = (await response.clone().json().catch(replyNotJSON)) as {
+      reason?: unknown;
+      expiresAt?: string;
+    } | null;
     const error = await failureFromResponse(response);
     const reason = licenseReason(body?.reason);
     return {
@@ -79,10 +87,7 @@ async function readActivation(
   try {
     body = (await response.json()) as typeof body;
   } catch (error) {
-    logWarn('license-reply-not-json', {
-      component: 'LicenseSection',
-      additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
-    });
+    replyNotJSON(error);
   }
   return { ok: true, message: body.message ?? '' };
 }
