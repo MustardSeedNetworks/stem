@@ -245,6 +245,12 @@ def main():
             for daemon in daemons:
                 daemon.serve()
             reflector.start("reflect", "reflect", "-i", "eth0")
+            for _ in range(120):
+                if reflector.call("GET", "/reflector/stats")["running"]:
+                    break
+                time.sleep(0.25)
+            else:
+                sys.exit("the reflector did not start within 30 s")
             code = reflector.call("POST", "/reflector/pairing", {"host": ADDRESS[REFLECTOR]})["code"]
             device = {"name": "the other end", "address": ADDRESS[REFLECTOR], "port": SESSION_PORT}
             device = master.call("POST", "/devices", device)
