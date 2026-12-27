@@ -3,7 +3,7 @@
  * while Settings is open, and what helps can change under the same title.
  */
 
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import type { UpdateState } from '../../types/generated/update-state';
@@ -91,10 +91,9 @@ describe('UpdaterDown', () => {
   });
 
   it('changes its language with the page', async () => {
-    const { rerender } = render(<UpdaterDown state={stateWith(failed)} />);
+    render(<UpdaterDown state={stateWith(failed)} />);
     const english = shown()?.textContent;
-    await i18n.changeLanguage('es');
-    rerender(<UpdaterDown state={stateWith(failed)} />);
+    await act(() => i18n.changeLanguage('es'));
 
     expect(shown()?.textContent).not.toBe(english);
     expect(shown()).toHaveTextContent('stem-update.path');
