@@ -17,9 +17,6 @@ import (
 const (
 	// twoWayLookEvery is how often a trial's bytes are added to its session.
 	twoWayLookEvery = 50 * time.Millisecond
-	// twoWaySaysEvery is how often a reflector that has stopped sending says that it is there
-	// while the test master's last frames arrive.
-	twoWaySaysEvery = time.Second
 	// twoWayLinkEvery is how often a trial's link is looked at again.
 	twoWayLinkEvery = time.Second
 	// twoWayLinkWithin is how long a driver may take to say how fast its link is.
@@ -262,8 +259,6 @@ type twoWayRun struct {
 	iface   string
 
 	sent, heard uint64
-	// said is when the test master last had a frame or a message of the trial.
-	said time.Time
 }
 
 type twoWayResult struct {
@@ -326,16 +321,12 @@ func (t *twoWayRun) count() {
 	sent, heard := t.far.Progress()
 	if sent > t.sent {
 		t.session.Sent.Add(sent - t.sent)
-		t.sent, t.said = sent, time.Now()
+		t.sent = sent
 	}
 	if heard > t.heard {
 		t.session.Received.Add((heard - t.heard) * uint64(t.trial.FrameSize))
 		t.session.Heard()
 		t.heard = heard
-		if t.sent > 0 && time.Since(t.said) > twoWaySaysEvery {
-			t.said = time.Now()
-			t.session.StillHere()
-		}
 	}
 }
 

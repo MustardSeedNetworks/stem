@@ -29,7 +29,8 @@ const (
 	// Both ends send at a rate that nothing slows down, so an end that loses the other stops much
 	// sooner than in another session: when neither a message nor a frame has come for
 	// twoWayQuiet. The test master says that it is there once no frame has said for
-	// twoWayAliveEvery that the reflector hears it.
+	// twoWayAliveEvery that the reflector hears it. An end that has finished its half of a trial
+	// sends no more, and waits twoWayLate longer: behind a long queue the other is silent.
 	twoWayAliveEvery = time.Second
 	twoWayQuiet      = 3 * time.Second
 	// twoWayAcked is long enough for TCP to acknowledge a message that has arrived: Linux
@@ -147,17 +148,26 @@ func (e *TrialError) Error() string {
 var ErrSendsNothing = errors.New("this reflector cannot send a stream of its own; update it")
 
 // lastSign is when the other end of a two-way session last gave a sign of life.
-type lastSign struct{ at atomic.Pointer[time.Time] }
+type lastSign struct {
+	at atomic.Pointer[time.Time]
+	// rests is set from the end of this end's half of a trial until the next trial begins.
+	rests atomic.Bool
+}
 
 func (l *lastSign) heard()          { l.at.Store(new(time.Now())) }
 func (l *lastSign) last() time.Time { return *l.at.Load() }
 
-// whenQuiet calls end once there has been no sign for twoWayQuiet, unless done is closed first.
+// whenQuiet calls end once there has been no sign for twoWayQuiet, or while this end rests for
+// twoWayLate more, unless done is closed first.
 // A deadline on the connection would not do: a full link can hold its messages up while the
 // frames arrive.
 func (l *lastSign) whenQuiet(done <-chan struct{}, end func()) {
 	for {
-		left := time.Until(l.last().Add(twoWayQuiet))
+		limit := twoWayQuiet
+		if l.rests.Load() {
+			limit += twoWayLate
+		}
+		left := time.Until(l.last().Add(limit))
 		if left <= 0 {
 			end()
 			return
@@ -165,17 +175,13 @@ func (l *lastSign) whenQuiet(done <-chan struct{}, end func()) {
 		select {
 		case <-done:
 			return
-		case <-time.After(left):
+		case <-time.After(min(left, twoWayQuiet)): // The rest may be over by then.
 		}
 	}
 }
 
 // Heard notes a sign of life of the test master: a message, or a frame of its trial.
 func (s *Session) Heard() { s.master.heard() }
-
-// StillHere tells the test master that this end is there. It is for the time after this end's
-// frames, while it waits for the last of the test master's.
-func (s *Session) StillHere() { _ = s.send(msgAlive, struct{}{}) }
 
 // Heard notes a frame of the reflector's half of a trial. answers is that one says that the
 // reflector hears this end's frames.
@@ -213,6 +219,7 @@ func (s *Session) beginTrial(body []byte) error {
 		return errProtocol
 	}
 	s.inTrial, s.lastTrial = true, t.Number
+	s.master.rests.Store(false)
 	s.streams.Go(func() { s.runTrial(t) })
 	return nil
 }
@@ -233,6 +240,7 @@ func (s *Session) runTrial(t Trial) {
 	said = true
 	saying.Unlock()
 	counts.Number = t.Number
+	s.master.rests.Store(true)
 	// The test master may start the next trial as soon as it has these.
 	s.mu.Lock()
 	s.inTrial = false
@@ -307,6 +315,7 @@ func (c *Client) StartTrial(ctx context.Context, t Trial) error {
 	if !answer.listening {
 		return &TrialError{Failure: answer.counts.Failure}
 	}
+	c.reflector.rests.Store(false)
 	// It heard this end just now: no message is due before the trial's first frames can say so.
 	c.answered.heard()
 	// Beside the trial's frames the acknowledgement of that answer could be lost again and
@@ -322,8 +331,9 @@ func (c *Client) StartTrial(ctx context.Context, t Trial) error {
 }
 
 // TrialCounts waits for the reflector's counts of the trial that [Client.StartTrial]
-// began.
+// began. This end's frames have to be over.
 func (c *Client) TrialCounts(ctx context.Context, number uint32) (TrialCounts, error) {
+	c.reflector.rests.Store(true)
 	answer, err := c.trialAnswer(ctx, number)
 	if err != nil {
 		return TrialCounts{}, err

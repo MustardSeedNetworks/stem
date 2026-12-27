@@ -545,36 +545,109 @@ func TestATestMasterSaysThatItIsThereWhenItsFramesDoNotArrive(t *testing.T) {
 	}
 }
 
-// The last frames of the test master can keep the way to the reflector busy after both have stopped
-// sending: its messages wait behind them, and no answer comes.
-func TestAReflectorThatWaitsForTheLastFramesSaysThatItIsThere(t *testing.T) {
-	t.Parallel()
-	var silence atomic.Bool
-	r := startFarEnd(
-		t,
-		func(ctx context.Context, s *refsession.Session, trial refsession.Trial, listening func()) refsession.TrialCounts {
-			listening()
-			silence.Store(true)
-			for range 5 {
-				time.Sleep(time.Second)
-				s.Heard()
-				s.StillHere()
-			}
-			silence.Store(false)
-			return counting(ctx, s, trial, func() {})
-		},
-	)
+// begun is a session whose first trial has begun, and what silences either end.
+func begun(t *testing.T, farEnd refsession.FarEnd) (*reflector, *refsession.Client, *atomic.Bool, *atomic.Bool) {
+	t.Helper()
+	r := startFarEnd(t, farEnd)
+	var masterSilent, reflectorSilent atomic.Bool
 	code := r.code
 	code.Address = between(t, code.Address,
-		overheard{silence: &silence, said: new(atomic.Bool)},
-		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)})
+		overheard{silence: &masterSilent, said: new(atomic.Bool)},
+		overheard{silence: &reflectorSilent, said: new(atomic.Bool)})
 	client := open(t, code, twoWayRequest())
 	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
 		t.Fatal(err)
 	}
+	return r, client, &masterSilent, &reflectorSilent
+}
+
+func endedQuietAfter(t *testing.T, why refsession.Reason, took, want time.Duration) {
+	t.Helper()
+	if why != refsession.ReasonQuiet || took < want-200*time.Millisecond || took > want+time.Second {
+		t.Errorf("it ended for %q after %v, want %v", why, took, want)
+	}
+}
+
+// After its last frames an end may hear nothing until a long queue on the way has emptied. It
+// sends nothing then, so it waits longer than during a trial, but not forever.
+func TestATestMasterWaitsLongerForTheCounts(t *testing.T) {
+	t.Parallel()
+	const late = 5 * time.Second
+	_, client, _, _ := begun(t, func(
+		_ context.Context, s *refsession.Session, trial refsession.Trial, listening func(),
+	) refsession.TrialCounts {
+		listening()
+		for began := time.Now(); time.Since(began) < late; time.Sleep(time.Second) {
+			s.Heard() // The test master's last frames.
+		}
+		return countsOf(trial)
+	})
+	client.Heard(true) // The reflector's last frame.
 	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
 		t.Errorf("no counts: %v; the session ended for %q", err, client.Why())
 	}
+}
+
+const afterATrial = 9 * time.Second
+
+func TestATestMasterDoesNotWaitForeverForTheCounts(t *testing.T) {
+	t.Parallel()
+	_, client, _, reflectorSilent := begun(t, func(
+		ctx context.Context, _ *refsession.Session, _ refsession.Trial, listening func(),
+	) refsession.TrialCounts {
+		listening()
+		<-ctx.Done()
+		return refsession.TrialCounts{}
+	})
+	reflectorSilent.Store(true)
+	client.Heard(true)
+	began := time.Now()
+	if _, err := client.TrialCounts(t.Context(), 1); err == nil {
+		t.Error("there are counts")
+	}
+	endedQuietAfter(t, client.Why(), time.Since(began), afterATrial)
+}
+
+func TestAReflectorWaitsLongerAfterATrial(t *testing.T) {
+	t.Parallel()
+	r, client, masterSilent, _ := begun(t, counting)
+	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	masterSilent.Store(true)
+	r.Current().Heard()
+	began := time.Now()
+	time.Sleep(afterATrial / 2)
+	r.endedFor(t, refsession.ReasonQuiet)
+	endedQuietAfter(t, refsession.ReasonQuiet, time.Since(began), afterATrial)
+}
+
+func TestNeitherEndWaitsLongerInTheNextTrial(t *testing.T) {
+	t.Parallel()
+	r, client, masterSilent, reflectorSilent := begun(t, func(
+		ctx context.Context, _ *refsession.Session, trial refsession.Trial, listening func(),
+	) refsession.TrialCounts {
+		listening()
+		if trial.Number > 1 {
+			<-ctx.Done()
+		}
+		return countsOf(trial)
+	})
+	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}); err != nil {
+		t.Fatal(err)
+	}
+	masterSilent.Store(true)
+	reflectorSilent.Store(true)
+	client.Heard(true)
+	r.Current().Heard()
+	began := time.Now()
+	r.endedFor(t, refsession.ReasonQuiet)
+	endedQuietAfter(t, refsession.ReasonQuiet, time.Since(began), 3*time.Second)
+	<-client.Done()
+	endedQuietAfter(t, client.Why(), time.Since(began), 3*time.Second)
 }
 
 // On a long way the reflector's first frames take a while. Its answer that it listens covers it.

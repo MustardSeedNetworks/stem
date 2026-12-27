@@ -11,6 +11,7 @@ the second source. Then a direction is cut, each end is killed, and the pairing 
 away. Linux only.
 """
 
+import contextlib
 import json
 import math
 import signal
@@ -318,29 +319,40 @@ def main():
         sys.exit(__doc__)
     with ends(sys.argv[1]) as (master, reflector):
         whole_frames()
-        passes_below_them(master, LINE, LESS)
+
+        def case(what, *args, **options):
+            """A case that cannot go on doesn't keep the others from running."""
+            try:
+                what(master, *args, **options)
+            except SystemExit as error:
+                expect(False, f"{what.__name__} {args}: {error}")
+                with contextlib.suppress(SystemExit, OSError):  # It may be over, or the program gone.
+                    master.call("POST", "/test/stop")
+                time.sleep(2 * STOPS_WITHIN)
+
+        case(passes_below_them, LINE, LESS)
         # A direction that carries next to nothing of what is sent.
-        finds_the_limits(master, {"up": 1, "down": 100}, {"up": 100, "down": 10})
-        shows_the_loss(master, 1, 3, (3, 6))
+        case(finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10})
+        case(shows_the_loss, 1, 3, (3, 6))
         if everything:
-            finds_the_limits(master, LINE, MORE)
-            finds_the_limits(master, {"up": 100, "down": 1}, {"up": 10, "down": 100})
+            case(finds_the_limits, LINE, MORE)
+            case(finds_the_limits, {"up": 100, "down": 1}, {"up": 10, "down": 100})
             # At 1 Mbps this queue takes 5 seconds to empty.
-            finds_the_limits(master, {"up": 1, "down": 100}, {"up": 100, "down": 10}, 400)
-            finds_the_limits(master, {"up": 100, "down": 1}, {"up": 10, "down": 100}, 400)
-            shows_the_loss(master, 1, 0, (0.1, 0))
-            shows_the_loss(master, 0, 1, (0, 0.1))
-            passes_a_long_way(master)
+            case(finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10}, 400)
+            case(finds_the_limits, {"up": 100, "down": 1}, {"up": 10, "down": 100}, 400)
+            case(shows_the_loss, 1, 0, (0.1, 0))
+            case(shows_the_loss, 0, 1, (0, 0.1))
+            case(passes_a_long_way)
         daemons = {MASTER: master, REFLECTOR: reflector}
         for way in PORT:
             for up in (LESS["up"], MORE["up"]):
-                blocked(master, way, up)
-        blocked(master, "up", LESS["up"], begun=True)
+                case(blocked, way, up)
+        case(blocked, "up", LESS["up"], begun=True)
         for way in PORT:
-            deaf(master, way)
+            case(deaf, way)
         for end in (REFLECTOR, MASTER):
-            killed(master, daemons, end)
-        refuses_an_unpaired_peer(master, reflector)
+            case(killed, daemons, end)
+        case(refuses_an_unpaired_peer, reflector)
         if faults:
             sys.exit("\n".join(["FAILED:", *faults]))
 
