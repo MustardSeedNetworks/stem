@@ -1094,6 +1094,11 @@ rebuild a lost install; `stem backup` can.
 own settings name) and trusts the certificate that
 descriptor names. For a daemon on another host, use `--api URL --cacert FILE`.
 
+In a container that has a network of its own, do not mount the host's `/sys`
+(`-v /sys:/sys`). Stem then does not find its interfaces there, so it reflects
+with the slower AF_PACKET instead of XDP, and its log says that the interface
+cannot be read in `/sys`.
+
 Exit status: `0` success, `1` failure. `stem status` reads them as niac does:
 `0` running and ready, `1` not running (nothing listening, or up but not
 ready), `2` the check could not be made, so a script can tell a stopped
