@@ -548,6 +548,47 @@ func trialFrom(t *testing.T, dir string, days int) {
 	})
 }
 
+// Pro is off after such a restore, and who restores should not find that out from a refused test.
+func TestRestoreTellsWhenTheLicenseIsOfAnotherComputer(t *testing.T) {
+	const expired, running = 400, 1
+	trial := func(days int) func(*testing.T, string) {
+		return func(t *testing.T, dir string) { trialFrom(t, dir, days) }
+	}
+	none := func(*testing.T, string) {}
+	damaged := func(t *testing.T, dir string) { writeTree(t, dir, map[string]string{license.FileName: "damaged"}) }
+	for name, tc := range map[string]struct {
+		here, inBackup func(*testing.T, string)
+		foreign        bool
+	}{
+		"none here":                     {none, foreignLicense, true},
+		"a damaged one here":            {damaged, foreignLicense, true},
+		"its own here":                  {trial(running), foreignLicense, false},
+		"an expired one here":           {trial(expired), foreignLicense, false},
+		"this computer's in the backup": {none, trial(running), false},
+		"its expired one in the backup": {none, trial(expired), false},
+		"none at all":                   {none, none, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			source, dir := t.TempDir(), t.TempDir()
+			writeTree(t, source, map[string]string{"update.json": `{"mode":"off"}`})
+			tc.inBackup(t, source)
+			tc.here(t, dir)
+			restored, err := support.Restore(
+				bytes.NewReader(backupOf(t, source)),
+				dir,
+				restoreTime(),
+				license.LoadFromDir,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if restored.ForeignLicense != tc.foreign {
+				t.Errorf("of another computer = %v, want %v", restored.ForeignLicense, tc.foreign)
+			}
+		})
+	}
+}
+
 func TestRestoreOfALicenseOnlySaysThatItStaysOut(t *testing.T) {
 	source, dir := t.TempDir(), t.TempDir()
 	foreignLicense(t, source)
