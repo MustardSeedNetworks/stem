@@ -13,6 +13,7 @@ import { invalidateCsrfToken } from '../../lib/csrf';
 import { STEP_UP_HEADER } from '../../lib/stepUp';
 import { useAuthStore } from '../../stores/auth-store';
 import type { UpdateState } from '../../types/generated/update-state';
+import { logWarn } from '../../utils/logger';
 import { UPDATE_CHANGELOG_ENDPOINT } from './UpdateChangelog';
 import {
   UPDATE_CHECK_ENDPOINT,
@@ -22,6 +23,11 @@ import {
   UPDATE_SETTINGS_ENDPOINT,
   UpdateSection,
 } from './UpdateSection';
+
+vi.mock('../../utils/logger', async (original) => ({
+  ...(await original<typeof import('../../utils/logger')>()),
+  logWarn: vi.fn(),
+}));
 
 const CSRF_ENDPOINT = '/api/v1/auth/csrf-token';
 const CSRF_TOKEN = 'test-csrf-token';
@@ -68,7 +74,7 @@ const changelog = (): Response =>
     ],
   });
 
-type Handler = (init: RequestInit | undefined) => Response;
+type Handler = (init: RequestInit | undefined) => Response | Promise<Response>;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 function daemon(routes: Record<string, Handler>): void {
@@ -93,6 +99,7 @@ function calls(url: string): RequestInit[] {
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   invalidateCsrfToken();
+  vi.mocked(logWarn).mockClear();
   useAuthStore.setState({ isAuthenticated: true });
   fetchMock = vi.fn();
   vi.spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch);
@@ -348,14 +355,20 @@ describe('UpdateSection', () => {
     expect(calls(UPDATE_INSTALL_ENDPOINT)).toHaveLength(0);
   });
 
-  it('keeps the dialog open with the reason when Install is refused', async () => {
+  it.each([
+    ['still answers', 0, () => jsonResponse(available)],
+    ['answers with an error', 0, () => jsonResponse({}, 503)],
+    ['cannot be reached', 1, () => Promise.reject(new Error('network down'))],
+  ])('keeps the reason for a refusal in the dialog when Stem then %s', async (_, warned, then) => {
+    let answer: Handler = () => jsonResponse(available);
     daemon({
-      [UPDATE_ENDPOINT]: () => jsonResponse(available),
+      [UPDATE_ENDPOINT]: (init) => answer(init),
       [UPDATE_CHANGELOG_ENDPOINT]: changelog,
       '/api/v1/auth/step-up': () =>
         jsonResponse({ token: 'step-up-token', expiresAt: '2026-12-16T12:05:00Z' }),
-      [UPDATE_INSTALL_ENDPOINT]: () =>
-        jsonResponse(
+      [UPDATE_INSTALL_ENDPOINT]: () => {
+        answer = then;
+        return jsonResponse(
           {
             code: 'conflict',
             message: 'No newer release is available to install.',
@@ -363,7 +376,8 @@ describe('UpdateSection', () => {
             requestId: 'req-inst-1',
           },
           409,
-        ),
+        );
+      },
     });
     render(<UpdateSection />);
 
@@ -376,6 +390,7 @@ describe('UpdateSection', () => {
     expect(await screen.findByTestId('settings-update-install-error')).toHaveTextContent(
       'No newer release is available to install.',
     );
+    expect(logWarn).toHaveBeenCalledTimes(warned);
   });
 
   it.each([
