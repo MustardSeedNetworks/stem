@@ -131,6 +131,36 @@ func TestUpdateDefaultIsCheck(t *testing.T) {
 	}
 }
 
+// The updater goes on with a waiting update by itself, however long that takes, so
+// the page must not ask anybody to finish it.
+func TestAnUpdateThatWaitsIsNotCutShort(t *testing.T) {
+	for name, tt := range map[string]struct {
+		why     string
+		waiting bool
+	}{
+		"waits":     {why: "process 812 apt-get holds /var/lib/dpkg/lock", waiting: true},
+		"cut short": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _, _ := updateServer(t)
+			if err := update.SaveStatus(s.dataDir, update.Status{
+				At: time.Now().Add(-24 * time.Hour), Outcome: update.OutcomeUnsettled,
+				From: "0.45.1", To: "0.46.0", Error: tt.why,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.updateState(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Waiting != tt.waiting || got.CutShort == tt.waiting || got.LastAttempt.Error != tt.why {
+				t.Errorf("waiting %v, cut short %v, reason %q; want waiting %v and %q",
+					got.Waiting, got.CutShort, got.LastAttempt.Error, tt.waiting, tt.why)
+			}
+		})
+	}
+}
+
 // TestUpdateOffMakesNoRequest is the air-gapped contract (ADR-0012): with
 // updates off the daemon refuses a check, an install and the changelog, and
 // its checker never asks the release source.
@@ -612,9 +642,9 @@ func TestUpdateStateShowsAnUndoneRelease(t *testing.T) {
 	}
 }
 
-// The log lines go to who may install: the signed-in administrator. An API
-// token gets none, whatever it may read elsewhere.
-func TestUpdateUndoneLogIsForTheAdministrator(t *testing.T) {
+// The log lines, and why an update failed, go to who may install: the signed-in
+// administrator. An API token gets neither, whatever it may read elsewhere.
+func TestUpdateDetailsAreForTheAdministrator(t *testing.T) {
 	const path = "/api/v1/update/undone/log"
 	runningVersion(t, "v0.45.1")
 	s, bearer, _ := updateServer(t)
@@ -623,21 +653,28 @@ func TestUpdateUndoneLogIsForTheAdministrator(t *testing.T) {
 		t.Errorf("with nothing undone: %d %s", w.Code, w.Body.String())
 	}
 	plantUndone(t, s, "0.46.0", update.CauseStartSilent, time.Time{})
+	if err := update.SaveStatus(s.dataDir, update.Status{
+		At: time.Now(), Outcome: update.OutcomeFailed, From: "0.45.1", To: "0.46.0",
+		Error: "out of memory", Cause: update.CauseFailed,
+	}); err != nil {
+		t.Fatal(err)
+	}
 
-	refused := func(who, credential string, want int) {
+	refused := func(path, who, credential string, want int) {
 		t.Helper()
 		w := send(t, s, http.MethodGet, path, credential, "", nil)
 		if w.Code != want || strings.Contains(w.Body.String(), "out of memory") {
-			t.Errorf("read by %s: %d %s, want %d and no line", who, w.Code, w.Body.String(), want)
+			t.Errorf("%s read by %s: %d %s, want %d and no reason", path, who, w.Code, w.Body.String(), want)
 		}
 	}
-	refused("nobody", "", http.StatusUnauthorized)
+	refused(path, "nobody", "", http.StatusUnauthorized)
 	for _, scope := range []apitoken.Scope{apitoken.Read, apitoken.Run} {
 		secret, _, err := s.apiTokens.Create(string(scope), scope, time.Now().Add(time.Hour))
 		if err != nil {
 			t.Fatal(err)
 		}
-		refused("an API token that may "+string(scope), secret, http.StatusForbidden)
+		refused(path, "an API token that may "+string(scope), secret, http.StatusForbidden)
+		refused("/api/v1/update", "an API token that may "+string(scope), secret, http.StatusForbidden)
 	}
 
 	w := send(t, s, http.MethodGet, path, bearer, "", nil)

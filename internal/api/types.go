@@ -126,7 +126,10 @@ type UpdateState struct {
 	Availability *update.Availability `json:"availability" jsonschema:"nullable"`
 	LastAttempt  *update.Status       `json:"lastAttempt"  jsonschema:"nullable"`
 	// CutShort is an attempt that began and never ended, by a power failure say.
-	CutShort      bool                  `json:"cutShort"`
+	CutShort bool `json:"cutShort"`
+	// Waiting is an attempt that is not finished yet but goes on by itself. The
+	// attempt's error says why.
+	Waiting       bool                  `json:"waiting"`
 	Rollback      *update.RollbackPoint `json:"rollback"      jsonschema:"nullable"`
 	Undone        *UndoneUpdate         `json:"undone"        jsonschema:"nullable"`
 	PendingAction *update.Action        `json:"pendingAction" jsonschema:"nullable,enum=install,enum=rollback"`

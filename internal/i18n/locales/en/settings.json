@@ -145,6 +145,7 @@
       "powershell": "In PowerShell run as administrator on the Stem host, run:",
       "retry": "Once that is solved, install the update or roll back here again."
     },
+    "waiting": "The update to {{to}} is waiting and goes on by itself. You don't need to do anything.",
     "cutShort": "An update was cut off",
     "cutShortDesc": "The update to {{to}} did not finish. Stem finishes it, or puts the previous version back, within a few minutes; on Windows, after this computer starts the next time. To do it now, run \"sudo stem update\" on it (on Windows, \"stem update\" as administrator).",
     "rollback": "Roll back to {{version}}",

@@ -53,7 +53,13 @@ function attemptBesideUndone({ lastAttempt, undone }: UpdateState): Status | nul
   return told && undone !== null && lastAttempt?.to === undone.version ? null : lastAttempt;
 }
 
-function LastAttempt({ attempt }: { attempt: Status | null }): ReactElement | null {
+function LastAttempt({
+  attempt,
+  waiting,
+}: {
+  attempt: Status | null;
+  waiting: boolean;
+}): ReactElement | null {
   const { t } = useTranslation('settings');
   const locale = useLocale();
   if (attempt === null) {
@@ -87,7 +93,7 @@ function LastAttempt({ attempt }: { attempt: Status | null }): ReactElement | nu
       case 'held':
         return t('update.outcome.held', vars);
       case 'unsettled':
-        return t('update.outcome.unsettled', vars);
+        return waiting ? t('update.waiting', vars) : t('update.outcome.unsettled', vars);
       case 'not_taken':
         return t('update.outcome.not_taken', vars);
       default:
@@ -348,7 +354,7 @@ export function UpdateSection(): ReactElement {
               </div>
             )}
             <UpdaterDown state={state} />
-            <LastAttempt attempt={attemptBesideUndone(state)} />
+            <LastAttempt attempt={attemptBesideUndone(state)} waiting={state.waiting} />
           </>
         ) : (
           !loadError && (

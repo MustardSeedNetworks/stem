@@ -45,6 +45,7 @@ function state(overrides: Partial<UpdateState> = {}): UpdateState {
     availability: null,
     lastAttempt: null,
     cutShort: false,
+    waiting: false,
     rollback: null,
     undone: null,
     pendingAction: null,
@@ -308,6 +309,24 @@ describe('UpdateSection', () => {
     expect(await screen.findByTestId('settings-update-last-attempt')).toHaveTextContent(
       'the release source did not answer',
     );
+  });
+
+  it('says that an update waits and goes on by itself', async () => {
+    const lastAttempt = {
+      at: '2026-12-16T03:10:00Z',
+      outcome: 'unsettled',
+      from: '0.45.1',
+      to: '0.46.0',
+      error: 'another program is changing packages',
+    };
+    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(state({ lastAttempt, waiting: true })) });
+    render(<UpdateSection />);
+
+    const attempt = await screen.findByTestId('settings-update-last-attempt');
+    expect(attempt).toHaveTextContent('The update to 0.46.0 is waiting and goes on by itself.');
+    expect(attempt).toHaveTextContent('another program is changing packages');
+    expect(attempt).not.toHaveTextContent('under way');
+    expect(screen.queryByTestId('settings-update-cut-short')).toBeNull();
   });
 
   it('says that an update was cut off, and how to finish it', async () => {

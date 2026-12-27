@@ -186,6 +186,9 @@
         "cutShort": {
           "type": "boolean"
         },
+        "waiting": {
+          "type": "boolean"
+        },
         "rollback": {
           "oneOf": [
             {
@@ -254,6 +257,7 @@
         "availability",
         "lastAttempt",
         "cutShort",
+        "waiting",
         "rollback",
         "undone",
         "pendingAction",
