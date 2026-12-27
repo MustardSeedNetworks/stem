@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,12 +19,14 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
@@ -188,6 +191,58 @@ func TestWindowsServiceAdminCommandsKeepTheServiceStartable(t *testing.T) {
 	if err = securedir.Verify(dir, dataDirOptions()); err == nil {
 		t.Error("the service's start check accepts a file that grants the console's account")
 	}
+}
+
+// An administrator in Git Bash gives new files to their own account. Stem's own
+// start changes that, so the service reads the approval they record there.
+func TestWindowsServiceReadsAnApprovalMadeInGitBash(t *testing.T) {
+	requireElevated(t)
+	host, err := ifpolicy.HostInterfaces()
+	if err != nil || len(host) == 0 {
+		t.Fatalf("this host's interfaces: %v (%v)", host, err)
+	}
+	t.Setenv("ProgramData", privateDir(t))
+	store := ifapproval.Installed()
+	if err = securedir.Ensure(filepath.Dir(store.Path()), dataDirOptions()); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(t.TempDir(), "made-by-the-shell")
+
+	shell := exec.CommandContext(t.Context(), filepath.Join(os.Getenv("ProgramFiles"), "Git", "bin", "sh.exe"),
+		"-euc", `: > "$OTHER"; "$STEM" interface approve "$INTERFACE"`)
+	shell.Env = append(os.Environ(), reexecMainEnv+"=1",
+		"STEM="+filepath.ToSlash(testBinary(t)), "OTHER="+filepath.ToSlash(other), "INTERFACE="+host[0])
+	out, err := shell.CombinedOutput()
+	if err != nil {
+		t.Fatalf("stem interface approve in Git Bash: %v\n%s", err, out)
+	}
+
+	account, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owner := ownerOf(t, other); !owner.Equals(account.User.Sid) {
+		t.Fatalf("Git Bash gave its own file to %s, so this proves nothing", owner)
+	}
+	if owner := ownerOf(t, store.Path()); !owner.IsWellKnown(windows.WinBuiltinAdministratorsSid) {
+		t.Errorf("the approvals file belongs to %s, want Administrators", owner)
+	}
+	if ok, readErr := store.IsApproved(host[0]); readErr != nil || !ok {
+		t.Errorf("%s approved = %v, %v\n%s", host[0], ok, readErr, out)
+	}
+}
+
+func ownerOf(t *testing.T, path string) *windows.SID {
+	t.Helper()
+	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, _, err := sd.Owner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return owner
 }
 
 // createFilesAsTheUser puts the process where some elevated shells (Git Bash)
