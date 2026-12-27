@@ -311,6 +311,14 @@
         "tooltip": "Generate custom traffic patterns with configurable frame size, rate, and duration."
       }
     },
+    "twoWay": {
+      "title": "Two-Way Throughput",
+      "throughput": {
+        "name": "Two-Way Throughput, Paired Reflector",
+        "desc": "Both directions at once, each at its own rate",
+        "tooltip": "Load both directions of a path at the same time, such as 100 Mbps up and 20 Mbps down. Needs a paired reflector, and UDP port 3843 open on every firewall on the path."
+      }
+    },
     "rfc6349": {
       "title": "TCP Throughput (RFC 6349)",
       "throughput": {
@@ -526,6 +534,18 @@
         "weight": "Weights must be whole numbers from 1 to 1000.",
         "duplicate": "Each frame size can appear once."
       }
+    },
+    "twoWay": {
+      "toReflector": "To the reflector",
+      "fromReflector": "From the reflector",
+      "trials": "Trials",
+      "atMost": "A direction that loses too much is tried again at lower rates. A run can therefore take many trials, and up to an hour.",
+      "upMbps": "Rate to the reflector (Mbps)",
+      "downMbps": "Rate from the reflector (Mbps)",
+      "maxLossUpPct": "Allowed loss to the reflector (%)",
+      "maxLossDownPct": "Allowed loss from the reflector (%)",
+      "frameSize": "Frame size",
+      "duration": "Duration of each trial (s)"
     },
     "rfc6349": {
       "pathTitle": "Path",

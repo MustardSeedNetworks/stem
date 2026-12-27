@@ -43,6 +43,11 @@ func validateFrameSizes(step RunPlanStep) error {
 			return err
 		}
 	}
+	if twoWay := step.Config.TwoWay; twoWay != nil {
+		if err := checkFrameSize("two-way", twoWay.FrameSize); err != nil {
+			return err
+		}
+	}
 	if y1564 := step.Config.Y1564; y1564 != nil {
 		for _, size := range y1564.FrameSizes {
 			if err := checkFrameSize("Y.1564", size); err != nil {

@@ -24,6 +24,7 @@ import { defaultRFC6349Config, type RFC6349Config } from '../components/RFC6349C
 import type { ReflectorProfile } from '../components/settings/types';
 import { defaultTrafficGenConfig, type TrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig, type TSNConfig } from '../components/TSNConfigForm';
+import { defaultTwoWayConfig, type TwoWayConfig } from '../components/TwoWayConfigForm';
 import { defaultY1564Config, type Y1564Config } from '../components/Y1564ConfigForm';
 import type { ApiError } from '../lib/apiError';
 
@@ -58,6 +59,7 @@ interface TestState {
   rfc2889Config: RFC2889Config;
   pathCheckConfig: PathCheckConfig;
   rfc6349Config: RFC6349Config;
+  twoWayConfig: TwoWayConfig;
   y1564Config: Y1564Config;
   probeConfig: ProbeConfig;
   tsnConfig: TSNConfig;
@@ -76,6 +78,7 @@ interface TestActions {
   setRFC2889Config: (update: SetState<RFC2889Config>) => void;
   setPathCheckConfig: (update: SetState<PathCheckConfig>) => void;
   setRFC6349Config: (update: SetState<RFC6349Config>) => void;
+  setTwoWayConfig: (update: SetState<TwoWayConfig>) => void;
   setY1564Config: (update: SetState<Y1564Config>) => void;
   setProbeConfig: (update: SetState<ProbeConfig>) => void;
   setTSNConfig: (update: SetState<TSNConfig>) => void;
@@ -101,6 +104,7 @@ export const useTestStore = create<TestStore>()(
       rfc2889Config: defaultRFC2889Config,
       pathCheckConfig: defaultPathCheckConfig,
       rfc6349Config: defaultRFC6349Config,
+      twoWayConfig: defaultTwoWayConfig,
       y1564Config: defaultY1564Config,
       probeConfig: defaultProbeConfig,
       tsnConfig: defaultTSNConfig,
@@ -135,6 +139,8 @@ export const useTestStore = create<TestStore>()(
         set((s) => ({ rfc2889Config: resolve(u, s.rfc2889Config) }), false, 'setRFC2889Config'),
       setRFC6349Config: (u) =>
         set((s) => ({ rfc6349Config: resolve(u, s.rfc6349Config) }), false, 'setRFC6349Config'),
+      setTwoWayConfig: (u) =>
+        set((s) => ({ twoWayConfig: resolve(u, s.twoWayConfig) }), false, 'setTwoWayConfig'),
       setPathCheckConfig: (u) =>
         set(
           (s) => ({ pathCheckConfig: resolve(u, s.pathCheckConfig) }),

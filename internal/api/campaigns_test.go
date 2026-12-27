@@ -736,8 +736,8 @@ func TestATestThatNeedsPairingNeedsEveryDevicePaired(t *testing.T) {
 			}
 		}
 	}
-	if refused != 2 {
-		t.Errorf("%d tests need pairing, want the broadcast and the TCP test", refused)
+	if refused != 3 {
+		t.Errorf("%d tests need pairing, want the broadcast, the TCP and the two-way test", refused)
 	}
 	if list := decoded[api.CampaignList](
 		t, deviceCall(t, b.s, b.token, http.MethodGet, campaignsPath, ""), http.StatusOK); len(list.Campaigns) != 0 {

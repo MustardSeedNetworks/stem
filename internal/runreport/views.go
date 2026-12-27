@@ -15,7 +15,7 @@ func phasesOf(testType string) []phase {
 		{block: "rfc2544", name: "duration", label: "trialTime", unit: seconds, zero: defaultSetting},
 		{block: "rfc2544", name: "warmup", unit: seconds},
 	}
-	resolution := setting{block: "rfc2544", name: "resolution", unit: "percent", zero: defaultSetting}
+	resolution := setting{block: "rfc2544", name: "resolution", unit: unitPercent, zero: defaultSetting}
 	trials := setting{block: "rfc2544", name: "trials", unit: "none", zero: defaultSetting}
 	targetRate := setting{block: "pathCheck", name: "targetRateMbps", unit: "mbps", zero: "setting.lineRate"}
 	segment := setting{block: "pathCheck", name: "mss", unit: "bytes", zero: defaultSetting}
@@ -26,7 +26,7 @@ func phasesOf(testType string) []phase {
 		return []phase{{testType: testType, settings: append(trial, resolution), show: showLatency}}
 	case "rfc2544_frame_loss":
 		return []phase{{testType: testType, settings: append(trial,
-			setting{block: "rfc2544", name: "stepSize", unit: "percent", zero: defaultSetting}), show: showFrameLoss}}
+			setting{block: "rfc2544", name: "stepSize", unit: unitPercent, zero: defaultSetting}), show: showFrameLoss}}
 	case "rfc2544_back_to_back":
 		return []phase{{testType: testType, settings: []setting{trials}, show: showBackToBack}}
 	case "rfc2544_system_recovery":
@@ -39,6 +39,8 @@ func phasesOf(testType string) []phase {
 		return []phase{{testType: testType, settings: switchSettings(), show: showBroadcast}}
 	case tcpTest:
 		return []phase{{testType: testType, settings: tcpSettings(), show: showTCP}}
+	case twoWayTest:
+		return []phase{{testType: testType, settings: twoWaySettings(), show: showTwoWay}}
 	case "pathcheck_throughput":
 		return []phase{{testType: testType, settings: []setting{
 			targetRate,
@@ -64,7 +66,7 @@ func phasesOf(testType string) []phase {
 	case "custom_stream":
 		return []phase{{testType: testType, settings: []setting{
 			{block: "trafficGen", name: "frameSize", unit: "bytes", zero: defaultSetting},
-			{block: "trafficGen", name: "ratePct", unit: "percent"},
+			{block: "trafficGen", name: "ratePct", unit: unitPercent},
 			{block: "trafficGen", name: "duration", unit: seconds, zero: defaultSetting},
 			{block: "trafficGen", name: "warmup", unit: seconds},
 		}, show: showCustomStream}}
@@ -112,6 +114,7 @@ func servicePhases(testType string) []phase {
 const (
 	broadcastTest = "rfc2889_broadcast"
 	tcpTest       = "rfc6349_throughput"
+	twoWayTest    = "two_way_throughput"
 )
 
 // The halves of a stored result that holds two tests, by their names there.

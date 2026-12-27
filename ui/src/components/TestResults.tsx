@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { failureText, whyOf } from '../lib/failureText';
 import { linkSpeedText } from '../lib/linkSpeedText';
 import { useModuleLabel } from '../lib/useModuleLabel';
+import { useTestName } from '../lib/useTestName';
 import { runOutcome, stepOutcome } from '../lib/verdict';
 import type { Stats, TestResult } from '../types/api';
 import type { RunPlanStep } from '../types/generated/test-result';
@@ -24,6 +25,7 @@ import { ActionErrorNotice } from './ActionErrorNotice';
 import { DscpResultNote } from './DscpResultNote';
 import { TagNote } from './TagNote';
 import { PathsDifferNote, TestPacketPath } from './TestPacketPath';
+import { TwoWayRates, type TwoWayResult } from './TwoWayRates';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -136,6 +138,7 @@ export function TestResults({
 }: TestResultsProps): ReactElement | null {
   const { t } = useTranslation('common');
   const moduleLabel = useModuleLabel();
+  const testName = useTestName();
   if (!result) {
     const failed = failureText(runError.failure, { hint: runError.errorHint });
     // A run that has begun but has no result yet: what is happening, in one
@@ -176,7 +179,9 @@ export function TestResults({
       headerAction={<StatusPill tone={outcome.tone} label={outcome.label} />}
       data-testid="test-results"
     >
-      <p className="text-base font-semibold text-text-primary">{result.testType}</p>
+      <p className="text-base font-semibold text-text-primary">
+        {result.testType && testName(result.testType)}
+      </p>
       <p className="text-sm text-text-muted">
         {t('results.moduleName', { module: moduleLabel(result.module) })}
       </p>
@@ -211,7 +216,7 @@ export function TestResults({
               className="py-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-text-primary">{step.testType}</span>
+                <span className="font-medium text-text-primary">{testName(step.testType)}</span>
                 <StatusPill
                   {...stepOutcome(t, { status: step.status, verdict: step.result?.verdict })}
                 />
@@ -225,6 +230,12 @@ export function TestResults({
               <DscpResultNote dscp={step.result?.dscp} />
               <HostLimitedWarning data={step.result?.data} className="mt-2" />
               <HostDelayNote data={step.result?.data} />
+              {step.testType === 'two_way_throughput' && step.result?.data ? (
+                <TwoWayRates
+                  result={step.result.data as TwoWayResult}
+                  failed={step.result.verdict === 'fail'}
+                />
+              ) : null}
               {step.result?.data ? (
                 <pre className="mt-2 max-w-full overflow-auto text-xs text-text-muted">
                   {JSON.stringify(step.result.data, null, 2)}

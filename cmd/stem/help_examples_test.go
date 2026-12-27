@@ -11,10 +11,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/help"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 // uiHelpDir holds the web UI's copy of the help topics and tutorials.
@@ -209,6 +212,21 @@ func stepSetting(testType, setting string, args ...string) (any, bool, error) {
 	return value, ok, nil
 }
 
+// daemonDefault is what the daemon, which knows the link, puts in for a setting that the CLI leaves out.
+func daemonDefault(testType, setting string) (any, bool) {
+	cfg := &modtypes.TestConfig{FrameSize: api.UsualFrameSize(testType)}
+	switch setting {
+	case "y1564.cir":
+		return servicetest.DefaultCIR(cfg), true
+	case "twoWay.upMbps", "twoWay.downMbps":
+		return certify.BuildTwoWayTest(cfg).Asked[twoway.Up].Mbps, true
+	case "twoWay.frameSize":
+		return float64(cfg.FrameSize), true
+	default:
+		return nil, false
+	}
+}
+
 // TestHelpParameterFlagsSetTheirSetting holds every Parameters row that names
 // a `stem test` flag to what the flag does: the CLI defines it, passes it to
 // the topic's test type, sets the row's setting with it, and sends the row's
@@ -237,8 +255,8 @@ func TestHelpParameterFlagsSetTheirSetting(t *testing.T) {
 			case reflect.DeepEqual(set, unset):
 				t.Errorf("%s: %s %s leaves %s at %v", source, p.Flag, p.Example, p.Setting, unset)
 			}
-			if p.Setting == "y1564.cir" {
-				unset = servicetest.DefaultCIR(&modtypes.TestConfig{}) // The daemon's: it knows the link.
+			if daemons, known := daemonDefault(id, p.Setting); known {
+				unset = daemons
 			}
 			def, _, err := stepSetting(id, p.Setting, p.Flag+"="+p.Default)
 			if err != nil || !reflect.DeepEqual(def, unset) {

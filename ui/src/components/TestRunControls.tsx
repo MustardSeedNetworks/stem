@@ -73,6 +73,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
     y1564Config,
     pathCheckConfig,
     rfc6349Config,
+    twoWayConfig,
     trafficGenConfig,
     probeConfig,
   } = useAppContext();
@@ -119,6 +120,7 @@ export function TestRunControls({ groups }: TestRunControlsProps): ReactElement 
         y1564: y1564Config,
         pathCheck: pathCheckConfig,
         rfc6349: rfc6349Config,
+        twoWay: twoWayConfig,
         trafficGen: trafficGenConfig,
         probe: probeConfig,
       },

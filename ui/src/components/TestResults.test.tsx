@@ -105,6 +105,20 @@ describe('TestResults', () => {
     expect(screen.getByText('no reply from peer')).toBeInTheDocument();
   });
 
+  it('names each test as its picker does', () => {
+    const step = { testType: 'two_way_throughput', module: 'certify', status: 'passed' };
+    render(
+      <TestResults
+        testStatus="completed"
+        result={result({ testType: 'rfc2544_latency', steps: [step] })}
+      />,
+    );
+
+    expect(screen.getByText('RFC 2544: Latency')).toBeInTheDocument();
+    expect(screen.getByText('Two-Way Throughput, Paired Reflector')).toBeInTheDocument();
+    expect(screen.queryByText(/rfc2544_latency|two_way_throughput/)).toBeNull();
+  });
+
   // Only an explicit pass is a pass (#2494), and the pill is the one place an
   // operator reads it.
   it.each([

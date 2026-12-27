@@ -94,7 +94,9 @@ type Client struct {
 	trials  chan trialAnswer
 	// twoWay is what a two-way session asked for; nil in any other.
 	twoWay *TwoWay
-	done   chan struct{}
+	// reflector is when the reflector last gave a sign of life.
+	reflector lastSign
+	done      chan struct{}
 
 	mu  sync.Mutex
 	why Reason
@@ -180,6 +182,10 @@ func open(ctx context.Context, dialer *net.Dialer, code pairing.Code, request Re
 	if err = c.greet(code.Secret, request); err != nil {
 		_ = conn.Close()
 		return nil, dropped(err)
+	}
+	c.Heard()
+	if c.twoWay != nil {
+		go c.reflector.whenQuiet(c.done, func() { c.end(ReasonQuiet) })
 	}
 	go c.listen()
 	go c.stayAlive()
@@ -365,12 +371,15 @@ func (c *Client) end(why Reason) {
 
 func (c *Client) listen() {
 	for {
-		_ = c.conn.SetReadDeadline(time.Now().Add(quietLimit))
+		if c.twoWay == nil { // whenQuiet knows better.
+			_ = c.conn.SetReadDeadline(time.Now().Add(quietLimit))
+		}
 		kind, body, err := readMessage(c.conn)
 		if err != nil {
 			c.end(endReason(err))
 			return
 		}
+		c.Heard()
 		switch kind {
 		case msgAlive:
 		case msgToken:

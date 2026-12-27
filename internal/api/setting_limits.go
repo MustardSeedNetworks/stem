@@ -178,6 +178,8 @@ func settingsBlock(testType string) string {
 		return "rfc2889"
 	case testType == certify.TestTCPThroughput:
 		return "rfc6349"
+	case testType == certify.TestTwoWay:
+		return "twoWay"
 	case isPathCheckTest(testType):
 		return "pathCheck"
 	case IsServiceActivationTest(testType):

@@ -73,6 +73,15 @@ export const RFC2889ConfigSchema = v.object({
 
 export const RFC6349ConfigSchema = v.object(limitedNumbers('rfc6349'));
 
+// =============================================================================
+// Two-way — a rate and an allowed loss for each direction
+// =============================================================================
+
+export const TwoWayConfigSchema = v.object({
+  ...limitedNumbers('twoWay'),
+  frameSize: FrameSizeSchema,
+});
+
 export const PathCheckConfigSchema = v.pipe(
   v.object(limitedNumbers('pathCheck')),
   // Forwarded onto a field, like every cross-field rule here: the resolver drops

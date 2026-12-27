@@ -14,7 +14,7 @@ rather than implied.
 
 ## 1. What Stem measures
 
-Six modules, 19 test types with the reflector. `stem list-tests` is the
+Six modules, 22 test types with the reflector. `stem list-tests` is the
 authoritative list; this table is the map. [Test methods](TEST_METHODS.md) says
 what each test sends, measures and does not claim.
 
@@ -24,7 +24,7 @@ what each test sends, measures and does not claim.
 | ServiceTest | ITU-T Y.1564 / MEF | `y1564_config`, `y1564_perf`, `y1564`, `mef_config`, `mef_perf`, `mef` |
 | TrafficGen | custom | `custom_stream` |
 | Measure | none | `udp_probe` |
-| Certify | RFC 2889 / TSN / path checks | `rfc2889_forwarding`, `rfc2889_broadcast`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
+| Certify | RFC 2889 / RFC 6349 / TSN / path checks | `rfc2889_forwarding`, `rfc2889_broadcast`, `rfc6349_throughput`, `two_way_throughput`, `pathcheck_throughput`, `pathcheck_rtt`, `tsn_latency` |
 | Reflector | loopback/echo | `reflect` |
 
 **Test names are exact.** `-t throughput` is rejected; the type is
@@ -228,6 +228,27 @@ transfer achieves. `pathcheck_throughput` passes when all of these hold:
 If the test master could not send 90 % of the target itself, the run ends in an
 error, because the path was not tested at that rate.
 
+### Upload and download at the same time
+
+`two_way_throughput` loads both directions at once, each at its own rate:
+
+```bash
+sudo stem test -i eth0 --peer 192.0.2.10 -t two_way_throughput \
+  --rate-up 100 --rate-down 20 --max-loss-up 0.1 --max-loss-down 0.1
+```
+
+Up is from the test master to the reflector. The rates count whole frames, without
+the preamble and the gap. The reflector has to be paired, and it refuses a rate
+that its own link does not carry. It sends from UDP port 3843 and receives there,
+so every firewall on the path must let that port through.
+
+The first trial has both rates as you enter them. If a direction loses more than
+you allow, Stem lowers its rate and searches for the highest one that holds while
+the other direction keeps its load. The result says for each direction what was
+sent, what that computer could not send, and what arrived. `-d` is the time of one
+trial. A search takes several, up to 60 trials or an hour. A computer that sends
+less than asked is never a pass. [Test methods](TEST_METHODS.md) has the details.
+
 ### What Stem does not measure for TSN
 
 `tsn_latency` compares round-trip latency, its mean deviation and frame loss
@@ -250,7 +271,7 @@ through a reflector cannot replace:
 
 ### The test master and the reflector are two machines
 
-Every measurement is a round trip. One host generates and measures
+Every measurement but those of TCP and two-way throughput is a round trip. One host generates and measures
 (`stem test`), the other returns frames unchanged (`stem reflect`). Pointing a
 test master at a host that is not reflecting produces 100% loss, not an error.
 

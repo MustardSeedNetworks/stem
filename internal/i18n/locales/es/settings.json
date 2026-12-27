@@ -311,6 +311,14 @@
         "tooltip": "Generar patrones de tráfico personalizados con tamaño de trama, tasa y duración configurables."
       }
     },
+    "twoWay": {
+      "title": "Throughput Bidireccional",
+      "throughput": {
+        "name": "Throughput Bidireccional, Reflector Emparejado",
+        "desc": "Los dos sentidos a la vez, cada uno con su tasa",
+        "tooltip": "Cargar los dos sentidos de una ruta al mismo tiempo, por ejemplo 100 Mbps de subida y 20 Mbps de bajada. Necesita un reflector emparejado y el puerto UDP 3843 abierto en todos los cortafuegos de la ruta."
+      }
+    },
     "rfc6349": {
       "title": "Throughput TCP (RFC 6349)",
       "throughput": {
@@ -526,6 +534,18 @@
         "weight": "Los pesos deben ser números enteros de 1 a 1000.",
         "duplicate": "Cada tamaño de trama puede aparecer una sola vez."
       }
+    },
+    "twoWay": {
+      "toReflector": "Hacia el reflector",
+      "fromReflector": "Desde el reflector",
+      "trials": "Ensayos",
+      "atMost": "Un sentido que pierde demasiado se prueba de nuevo con tasas menores. Por eso, una prueba puede necesitar muchos ensayos y durar hasta una hora.",
+      "upMbps": "Tasa hacia el reflector (Mbps)",
+      "downMbps": "Tasa desde el reflector (Mbps)",
+      "maxLossUpPct": "Pérdida permitida hacia el reflector (%)",
+      "maxLossDownPct": "Pérdida permitida desde el reflector (%)",
+      "frameSize": "Tamaño de trama",
+      "duration": "Duración de cada ensayo (s)"
     },
     "rfc6349": {
       "pathTitle": "Ruta",

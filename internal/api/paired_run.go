@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 // pairedSession is a session with the paired reflector, as a run uses it.
@@ -31,6 +32,12 @@ type pairedSession interface {
 	Done() <-chan struct{}
 	Why() refsession.Reason
 	Close() error
+}
+
+// farEndSession is one whose reflector sends a stream of its own.
+type farEndSession interface {
+	pairedSession
+	twoway.Reflector
 }
 
 // executeOne runs one execution of a step, in a session with the paired reflector
@@ -56,6 +63,9 @@ func (s *Server) executeOne(
 	defer func() { _ = session.Close() }()
 	cfg.Params[certify.ParamPairedSession] = session.Key()
 	cfg.Params[certify.ParamPairedStreams] = tcptest.Streams(session)
+	if farEnd, ok := session.(farEndSession); ok {
+		cfg.Params[certify.ParamPairedFarEnd] = twoway.Reflector(farEnd)
+	}
 
 	// Frames sent after the session ends are not answered and would read as loss.
 	finished := make(chan struct{})
@@ -80,6 +90,9 @@ func (s *Server) executeOne(
 	}
 	if limited, ok := errors.AsType[*tcptest.WindowError](err); ok {
 		return nil, windowRefused(limited)
+	}
+	if failure, failed := trialFailed(err); failed {
+		return nil, &failureError{failure: failure, cause: err.Error()}
 	}
 	return result, err
 }
@@ -273,9 +286,12 @@ func (s *Server) openSessionWith(
 		return nil, sessionRefused(err, code.Address)
 	}
 	request := refsession.Request{Test: refsession.TestBroadcast, RateMbps: float64(cfg.LinkBps) / bitsPerMegabit}
-	if testType == certify.TestTCPThroughput {
+	switch testType {
+	case certify.TestTCPThroughput:
 		request = tcpRequest(cfg)
-	} else {
+	case certify.TestTwoWay:
+		request = certify.TwoWayRequest(cfg)
+	default:
 		iface, ifaceErr := net.InterfaceByName(cfg.Interface)
 		if ifaceErr != nil {
 			return nil, fmt.Errorf("read the test interface's address: %w", ifaceErr)
@@ -367,6 +383,8 @@ func pairedFailure(err error, address string) i18n.Failure {
 	case errors.Is(err, refsession.ErrOtherReflector):
 		host, _, _ := net.SplitHostPort(address)
 		return i18n.OtherReflectorAt(host)
+	case errors.Is(err, refsession.ErrSendsNothing):
+		return i18n.SendsNothing.Failure()
 	case isRefusal:
 		return refusalFailure(refused)
 	}
@@ -410,6 +428,29 @@ func windowRefused(limited *tcptest.WindowError) error {
 		failure: i18n.OverWindow(limited.Reflector, limited.Allowed, limited.Wanted),
 		cause:   limited.Error(),
 	}
+}
+
+// trialFailed is why a trial of a two-way test could not run at one of its ends.
+func trialFailed(err error) (i18n.Failure, bool) {
+	if errors.Is(err, twoway.ErrNothingCameBack) {
+		return i18n.NothingBackFrom(refsession.TwoWayPort), true
+	}
+	failed, ok := errors.AsType[*refsession.TrialError](err)
+	if !ok {
+		return i18n.Failure{}, false
+	}
+	switch failed.Failure {
+	case refsession.TrialNoPort:
+		return i18n.PortHeldAtReflector(refsession.TwoWayPort), true
+	case refsession.TrialNothingArrived:
+		return i18n.NothingReached(refsession.TwoWayPort), true
+	case refsession.TrialTwoTags:
+		return i18n.TwoTags.Failure(), true
+	case refsession.TrialLink:
+		return i18n.TrialOverLink.Failure(), true
+	case refsession.TrialFailed:
+	}
+	return i18n.FarEndFailed.Failure(), true
 }
 
 // sessionEnded explains a session that ended before its test did. What was

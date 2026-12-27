@@ -64,14 +64,17 @@ func (p *page) forwardingRates(m *dp.RFC2889ForwardingResult) [][2]string {
 	fps, pct, mbps := none, none, none
 	if m.ThroughputFps > 0 {
 		fps = p.rate(m.ThroughputFps, 0, m.GeneratorLimited)
-		pct = p.unit(p.bound(p.apart(m.ThroughputPct, fullLoadPct, rateDecimals, down), m.GeneratorLimited), "percent")
+		pct = p.unit(
+			p.bound(p.apart(m.ThroughputPct, fullLoadPct, rateDecimals, down), m.GeneratorLimited),
+			unitPercent,
+		)
 		mbps = p.unit(p.rate(m.ThroughputMbps, rateDecimals, m.GeneratorLimited), "mbps")
 		p.section.figure = p.unit(p.rate(m.ThroughputPct, rateDecimals, m.GeneratorLimited), "lineRate")
 	}
 	offered := func(fps, load float64) string {
 		return p.say("forwarding", "fps", p.figure(fps, 0, down), "load", p.figure(load, 0, nearest))
 	}
-	p.field("field.acceptableLoss", p.unit(p.figure(p.criteria["maxLossPct"], lossDecimals, nearest), "percent"))
+	p.field("field.acceptableLoss", p.unit(p.figure(p.criteria["maxLossPct"], lossDecimals, nearest), unitPercent))
 	return [][2]string{
 		{"throughputFps", fps},
 		{"throughputPct", pct},
@@ -143,7 +146,11 @@ func showPathThroughput(p *page, rows []row) error {
 		marked(m.Limits.Rate),
 	)
 	delivery := &limit{
-		name: "delivery", unit: "percent", decimals: rateDecimals, allowed: p.criteria["minDeliveryPct"], atLeast: true,
+		name:     "delivery",
+		unit:     unitPercent,
+		decimals: rateDecimals,
+		allowed:  p.criteria["minDeliveryPct"],
+		atLeast:  true,
 	}
 	delivery.add(m.DeliveryPct, "", marked(m.Limits.Delivery))
 	limits := []*limit{rate, delivery}
@@ -174,11 +181,11 @@ func showProbe(p *page, rows []row) error {
 		return err
 	}
 	delay := func(us float64) string { return p.milliseconds(us/usPerMs, m.RTTSamples > 0) }
-	p.section.figure = p.say("figure.loss", "value", p.unit(p.figure(m.LossPct, lossDecimals, up), "percent"))
+	p.section.figure = p.say("figure.loss", "value", p.unit(p.figure(m.LossPct, lossDecimals, up), unitPercent))
 	p.figures(
 		[2]string{"framesSent", p.count(m.FramesSent)},
 		[2]string{"framesBack", p.count(m.FramesReceived)},
-		[2]string{"lossPct", p.unit(p.figure(m.LossPct, lossDecimals, up), "percent")},
+		[2]string{"lossPct", p.unit(p.figure(m.LossPct, lossDecimals, up), unitPercent)},
 		[2]string{"rttShortest", delay(m.RTTMinUs)},
 		[2]string{"rttMean", delay(m.RTTAvgUs)},
 		[2]string{"rttMax", delay(m.RTTMaxUs)},
@@ -211,7 +218,7 @@ func showTSN(p *page, rows []row) error {
 			marked(m.Limits.MeanDeviation),
 		)
 	}
-	loss := &limit{name: "loss", unit: "percent", decimals: lossDecimals, allowed: p.criteria["maxLossPct"]}
+	loss := &limit{name: "loss", unit: unitPercent, decimals: lossDecimals, allowed: p.criteria["maxLossPct"]}
 	loss.add(m.LossPct, "", marked(m.Limits.Loss))
 	p.limits(delay, deviation, loss)
 
@@ -243,11 +250,11 @@ func showCustomStream(p *page, rows []row) error {
 	if err != nil {
 		return err
 	}
-	p.section.figure = p.say("figure.loss", "value", p.unit(p.figure(m.LossPct, lossDecimals, up), "percent"))
+	p.section.figure = p.say("figure.loss", "value", p.unit(p.figure(m.LossPct, lossDecimals, up), unitPercent))
 	p.figures(
 		[2]string{"framesSent", p.count(m.PacketsSent)},
 		[2]string{"framesBack", p.count(m.PacketsRecv)},
-		[2]string{"lossPct", p.unit(p.figure(m.LossPct, lossDecimals, up), "percent")},
+		[2]string{"lossPct", p.unit(p.figure(m.LossPct, lossDecimals, up), unitPercent)},
 		[2]string{"sendRate", p.unit(p.figure(m.AchievedMbps, rateDecimals, down), "mbps")},
 		[2]string{"sendFps", p.figure(m.AchievedPPS, 0, down)},
 		[2]string{"sendTime", p.unit(p.figure(m.ElapsedSec, rateDecimals, nearest), seconds)},

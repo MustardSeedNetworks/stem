@@ -14,5 +14,6 @@ export { RFC6349Section } from './RFC6349Section';
 export { TestCheckbox } from './TestCheckbox';
 export { TrafficGenSection } from './TrafficGenSection';
 export { TSNSection } from './TSNSection';
+export { TwoWaySection } from './TwoWaySection';
 export type { TestDefinition, TestSectionProps } from './types';
 export { Y1564Section } from './Y1564Section';

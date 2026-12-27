@@ -45,12 +45,14 @@ func reportServer(t *testing.T, measurement func(module string) any) (*api.Serve
 	// These tests poll faster than one address may.
 	t.Setenv("STEM_API_RATE_LIMIT", "100000")
 	s, token, iface := startPlanServer(t, nil)
+	farEnd := new(scriptedFarEnd)
 	s.UseTestExecutorResolver(func(module string) (api.TestExecutorFactory, bool) {
 		return func(string) (api.TestExecutor, error) {
-			return (&scriptedDataplane{measurement: measurement(module)}).executor(module)
+			return (&scriptedDataplane{measurement: measurement(module), farEnd: farEnd}).executor(module)
 		}, true
 	})
 	api.PairPeerForTest(t, s, "192.0.2.1")
+	s.FarEndForTest(farEnd)
 	return s, token, iface
 }
 

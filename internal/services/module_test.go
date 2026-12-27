@@ -23,7 +23,7 @@ const (
 	testModuleServiceTest = "servicetest"
 	testModuleTrafficGen  = "trafficgen"
 	expectedModuleCount   = 6
-	expectedTestCount     = 21
+	expectedTestCount     = 22
 	expectedColorLength   = 7
 )
 
@@ -438,7 +438,7 @@ func TestTotalTestCount(t *testing.T) {
 	// Count all tests across all modules.
 	total := services.DefaultRegistry().TestCount()
 
-	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 1 (measure) + 6 (certify) = 21.
+	// Expected: 1 (reflector) + 6 (benchmark) + 6 (servicetest) + 1 (trafficgen) + 1 (measure) + 7 (certify) = 22.
 	if total != expectedTestCount {
 		t.Errorf("Total test count = %d, want %d", total, expectedTestCount)
 	}

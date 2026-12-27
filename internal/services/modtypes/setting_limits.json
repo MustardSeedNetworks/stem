@@ -21,6 +21,13 @@
     "minEfficiencyPct": { "default": 0, "min": 0, "max": 100, "unit": "%" },
     "maxBufferDelayPct": { "default": 0, "min": 0, "max": 100000, "unit": "%" }
   },
+  "twoWay": {
+    "upMbps": { "min": 0.001, "max": 400000, "unit": "Mbps" },
+    "downMbps": { "min": 0.001, "max": 400000, "unit": "Mbps" },
+    "maxLossUpPct": { "default": 0, "min": 0, "max": 100, "unit": "%" },
+    "maxLossDownPct": { "default": 0, "min": 0, "max": 100, "unit": "%" },
+    "duration": { "default": 60, "min": 1, "max": 300, "whole": true, "unit": "s" }
+  },
   "pathCheck": {
     "targetRateMbps": { "min": 0, "max": 400000, "unit": "Mbps" },
     "minRTTMs": { "default": 0, "min": 0, "max": 60000, "unit": "ms" },

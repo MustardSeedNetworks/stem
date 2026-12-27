@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/netip"
 	"reflect"
-	"runtime"
 	"slices"
 	"sync/atomic"
 	"syscall"
@@ -551,22 +550,17 @@ func TestAServiceVLANInterfaceIsNotUsed(t *testing.T) {
 }
 
 // asAnyone calls do as an account that is not root, as Stem's service is. Only do's own thread
-// changes, and it ends with the goroutine that never unlocks it.
+// changes.
 func asAnyone(t *testing.T, do func()) {
 	t.Helper()
-	done := make(chan syscall.Errno)
-	go func() {
-		runtime.LockOSThread()
+	<-onEndingThread(func() {
 		const nobody = 65534
-		_, _, errno := syscall.RawSyscall(unix.SYS_SETRESUID, nobody, nobody, nobody)
-		if errno == 0 {
-			do()
+		if _, _, errno := syscall.RawSyscall(unix.SYS_SETRESUID, nobody, nobody, nobody); errno != 0 {
+			t.Error(errno)
+			return
 		}
-		done <- errno
-	}()
-	if errno := <-done; errno != 0 {
-		t.Fatal(errno)
-	}
+		do()
+	})
 }
 
 func TestACancelEndsTheWaitForTheCard(t *testing.T) {

@@ -560,8 +560,8 @@ func TestExecutorModuleEmbedding(t *testing.T) {
 	}
 
 	types := exec.TestTypes()
-	if len(types) != 6 {
-		t.Errorf("TestTypes() returned %d types, want 6", len(types))
+	if len(types) != 7 {
+		t.Errorf("TestTypes() returned %d types, want 7", len(types))
 	}
 
 	if !exec.CanRun("rfc2889_forwarding") {

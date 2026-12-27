@@ -44,7 +44,7 @@ export async function endPairing(): Promise<ReflectorPairing> {
 }
 
 /** These run in a session with a paired reflector (ADR-0017). */
-const PAIRED_TESTS = ['rfc2889_broadcast', 'rfc6349_throughput'];
+const PAIRED_TESTS = ['rfc2889_broadcast', 'rfc6349_throughput', 'two_way_throughput'];
 
 /** Whether one of the tests runs only with a paired reflector. */
 export function needsPairing(tests: readonly string[]): boolean {

@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 // settingBlock is one block of a test step's config: a value for every field a
@@ -85,6 +86,25 @@ func blocksWithoutMarks() map[string]settingBlock {
 				"maxTransferTimeRatio": 1.6, "minEfficiencyPct": 91.0, "maxBufferDelayPct": 51.0,
 			},
 			tests: []string{"rfc6349_throughput"},
+		},
+		"twoWay": {
+			base: map[string]any{
+				"upMbps":         10.0,
+				"downMbps":       5.0,
+				"maxLossUpPct":   0.4,
+				"maxLossDownPct": 0.0,
+				"frameSize":      128,
+				"duration":       10,
+			},
+			changed: map[string]any{
+				"upMbps":         11.0,
+				"downMbps":       6.0,
+				"maxLossUpPct":   0.1,
+				"maxLossDownPct": 0.5,
+				"frameSize":      256,
+				"duration":       11,
+			},
+			tests: []string{"two_way_throughput"},
 		},
 		"pathCheck": {
 			base: map[string]any{
@@ -325,16 +345,21 @@ func givenToTheDataplane(t *testing.T, step api.TestStepRequest) []any {
 	if measurement == nil {
 		measurement = outcome.ungraded
 	}
+	if step.TestType == certify.TestTwoWay {
+		measurement = twoWayPath{sent: 1, arrived: 0.997} // The limit on this loss decides which trials follow.
+	}
 
 	var given []any
 	for _, cfg := range configs {
-		dataplane := &scriptedDataplane{measurement: measurement}
+		farEnd := new(scriptedFarEnd)
+		dataplane := &scriptedDataplane{measurement: measurement, farEnd: farEnd}
 		executor, execErr := dataplane.executor(services.GetModuleForTest(step.TestType).Name())
 		if execErr != nil {
 			t.Fatal(execErr)
 		}
 		cfg.Params[certify.ParamPairedSession] = refsession.FrameKey{1} // the daemon opens the session
 		cfg.Params[certify.ParamPairedStreams] = noStreams{}
+		cfg.Params[certify.ParamPairedFarEnd] = twoway.Reflector(farEnd)
 		if _, execErr = executor.Execute(step.TestType, cfg); execErr != nil {
 			t.Fatalf("%s: %v", step.TestType, execErr)
 		}

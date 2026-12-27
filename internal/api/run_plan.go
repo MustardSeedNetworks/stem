@@ -574,14 +574,14 @@ func (p *runPlan) moduleConfig(iface string, step RunPlanStep, run frameRun) *mo
 	}
 	cfg.FrameMix = run.mix
 	if cfg.FrameSize == 0 {
-		cfg.FrameSize = max(usualFrameSize(step.TestType), smallestFrameSize+cfg.VLAN.Bytes())
+		cfg.FrameSize = max(UsualFrameSize(step.TestType), smallestFrameSize+cfg.VLAN.Bytes())
 	}
 	cfg.LinkBps = uint64(math.Round(p.Link.MbpsFor(wireFrameSize(step.TestType, cfg)) * bitsPerMegabit))
 	return cfg
 }
 
-// usualFrameSize is what a test of one frame size sends when nobody chose one.
-func usualFrameSize(testType string) uint32 {
+// UsualFrameSize is what a test of one frame size sends when nobody chose one.
+func UsualFrameSize(testType string) uint32 {
 	switch {
 	case isRFC2889Test(testType):
 		return smallestFrameSize

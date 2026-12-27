@@ -12,6 +12,7 @@ import { defaultRFC2889Config } from '../components/RFC2889ConfigForm';
 import { defaultRFC6349Config } from '../components/RFC6349ConfigForm';
 import { defaultTrafficGenConfig } from '../components/TrafficGenConfigForm';
 import { defaultTSNConfig } from '../components/TSNConfigForm';
+import { defaultTwoWayConfig } from '../components/TwoWayConfigForm';
 import { defaultY1564Config } from '../components/Y1564ConfigForm';
 import { tests as helpTopics } from '../data/help/tests';
 import i18n from '../i18n';
@@ -23,6 +24,7 @@ import {
   RFC6349ConfigSchema,
   TrafficGenConfigSchema,
   TSNConfigSchema,
+  TwoWayConfigSchema,
   Y1564ConfigSchema,
 } from './configs';
 
@@ -35,6 +37,7 @@ const FORMS: Record<keyof typeof table, [schema: v.GenericSchema, config: object
   probe: [ProbeConfigSchema, defaultProbeConfig],
   tsn: [TSNConfigSchema, defaultTSNConfig],
   trafficGen: [TrafficGenConfigSchema, defaultTrafficGenConfig],
+  twoWay: [TwoWayConfigSchema, defaultTwoWayConfig],
 };
 
 interface Limit {
