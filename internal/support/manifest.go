@@ -28,6 +28,8 @@ type LeftOut struct {
 	// License is that the license file is of no use on the computer the backup is of: it
 	// belongs to another one, or it is damaged. Its key can be entered again.
 	License bool `json:"license"`
+	// OldLicenses are license files that Stem had set aside when a key was entered.
+	OldLicenses int `json:"oldLicenses"`
 }
 
 // backupManifest numbers the layout of a backup. It has no time in it: two backups of

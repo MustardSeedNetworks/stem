@@ -122,7 +122,7 @@ const (
 // managed reports whether name, a slash-separated path relative to the data
 // directory, is part of what a backup carries.
 func managed(name string) bool {
-	return isSettings(name) || isSettings(setAsideFrom(name)) ||
+	return isSettings(name) || carriedAside(setAsideFrom(name)) ||
 		strings.HasPrefix(name, stateDir+"/") || isRun(name) || isCampaign(name)
 }
 
@@ -130,8 +130,13 @@ func isSettings(name string) bool {
 	return slices.Contains(stateFiles(), name) || isDevicePairing(name)
 }
 
-// setAsideFrom is the file that Stem set aside as name, or "". A person may still want it,
-// so a backup carries it like the original.
+// carriedAside reports whether a backup carries what Stem set aside of the file original,
+// because a person may still want it. An old license is of no use: its key brings it back.
+func carriedAside(original string) bool {
+	return isSettings(original) && original != license.FileName
+}
+
+// setAsideFrom is the file that Stem set aside as name, or "".
 func setAsideFrom(name string) string {
 	return parseAside(name).original
 }
@@ -271,26 +276,26 @@ func Backup(dataDir string, checks Checks, w io.Writer) (LeftOut, error) {
 	if err != nil {
 		return left, err
 	}
-	names, noLicense, err := usable(root, dataDir, names, checks)
+	names, left.License, err = usable(root, dataDir, names, checks)
 	if err != nil {
 		return left, err
 	}
 	if len(names) == 0 {
 		return left, fmt.Errorf("%w in %s", ErrNothingToBackUp, dataDir)
 	}
-	asides, unfit, err := setAside(root)
+	asides, err := setAside(root, &left)
 	if err != nil {
 		return left, err
 	}
-	runs, unreadRuns, err := presentRuns(root)
+	var runs, campaigns []string
+	runs, left.Runs, err = presentRuns(root)
 	if err != nil {
 		return left, err
 	}
-	campaigns, unreadCampaigns, err := presentCampaigns(root)
+	campaigns, left.Campaigns, err = presentCampaigns(root)
 	if err != nil {
 		return left, err
 	}
-	left = LeftOut{Runs: unreadRuns, Campaigns: unreadCampaigns, SetAside: unfit, License: noLicense}
 	manifest, err := storedfile.Encode(backupManifestKind(), backupManifest{LeftOut: left})
 	if err != nil {
 		return left, err
@@ -406,8 +411,8 @@ func readForBackup(root *os.Root, name string) ([]byte, error) {
 }
 
 // setAside lists the settings that Stem set aside because it could not read them, as far as a
-// backup has room for them: the newest first. It counts the others.
-func setAside(root *os.Root) ([]string, int, error) {
+// backup has room for them: the newest first. left counts the others, and the old licenses.
+func setAside(root *os.Root, left *LeftOut) ([]string, error) {
 	dirs := []string{pairing.DevicesDir}
 	for _, name := range stateFiles() {
 		dirs = append(dirs, path.Dir(name))
@@ -417,10 +422,15 @@ func setAside(root *os.Root) ([]string, int, error) {
 	for _, dir := range slices.Compact(dirs) {
 		files, err := fs.ReadDir(root.FS(), dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, 0, fmt.Errorf("list %s: %w", dir, err)
+			return nil, fmt.Errorf("list %s: %w", dir, err)
 		}
 		for _, file := range files {
-			if a := parseAside(path.Join(dir, file.Name())); file.Type().IsRegular() && isSettings(a.original) {
+			a := parseAside(path.Join(dir, file.Name()))
+			switch {
+			case !file.Type().IsRegular():
+			case a.original == license.FileName:
+				left.OldLicenses++
+			case carriedAside(a.original):
 				found = append(found, a)
 			}
 		}
@@ -433,17 +443,18 @@ func setAside(root *os.Root) ([]string, int, error) {
 	for _, a := range found {
 		info, err := root.Lstat(a.name)
 		if err != nil {
-			return nil, 0, fmt.Errorf("inspect %s: %w", a.name, err)
+			return nil, fmt.Errorf("inspect %s: %w", a.name, err)
 		}
 		if len(names) == maxAsides || info.Size() > asideLimit(a.original) || size+info.Size() > maxAsideBytes {
 			logging.Warn("a file that was set aside does not fit in the backup",
 				"event", "backup.aside_left_out", "name", a.name, "bytes", info.Size())
+			left.SetAside++
 			continue
 		}
 		size += info.Size()
 		names = append(names, a.name)
 	}
-	return names, len(found) - len(names), nil
+	return names, nil
 }
 
 // presentRuns lists the stored runs, and counts those that Stem cannot read.

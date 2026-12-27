@@ -113,6 +113,7 @@ func TestABackupCarriesTheSettingsThatWereSetAside(t *testing.T) {
 	}
 	never := map[string]string{
 		"api-tokens/tokens.json" + at:     "of a token",
+		".license" + at:                   "of another computer",
 		"reflector-resume.json" + at:      "a marker",
 		"reflector.json.unread-by-hand":   "not Stem's",
 		"session/devices/no-id.json" + at: "nobody's",

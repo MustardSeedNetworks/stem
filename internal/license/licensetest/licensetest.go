@@ -5,11 +5,16 @@
 package licensetest
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -70,6 +75,31 @@ func PaidManager(t testing.TB, exp time.Time) *license.Manager {
 		t.Fatalf("activate: %s", res.Message)
 	}
 	return mgr
+}
+
+// SaveLater puts a license file in dir that a later version of Stem saved on this computer.
+// roots saves none, so it is sealed here in the same way.
+func SaveLater(t testing.TB, dir string) {
+	t.Helper()
+	computer, err := fnd.GenerateFingerprint()
+	if err != nil {
+		t.Fatalf("identify the computer: %v", err)
+	}
+	key := sha256.Sum256([]byte(computer.Hash() + license.Policy().EncryptionSalt))
+	block, err := aes.NewCipher(key[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	_, _ = rand.Read(nonce) // never fails
+	sealed := base64.StdEncoding.EncodeToString(gcm.Seal(nonce, nonce, []byte(`{"format":2}`), nil))
+	if err = os.WriteFile(filepath.Join(dir, license.FileName), []byte(sealed), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Key is a license for tier signed with priv that ends at exp; zero is one
