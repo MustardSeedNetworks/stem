@@ -176,7 +176,39 @@ func TestAnAPITokenIsNotToldWhereTheLicenseIs(t *testing.T) {
 		t.Errorf("the administrator is not told the file: %s", got)
 	}
 	got := get(context.WithValue(t.Context(), apiTokenKey{}, apitoken.Token{Scope: apitoken.Run}))
-	if strings.Contains(got, dir) || !strings.Contains(got, "cannot be opened") {
+	if strings.Contains(got, dir) || !strings.Contains(got, "file cannot be used") {
 		t.Errorf("an API token is told %s", got)
+	}
+}
+
+// A license that a newer Stem saved keeps its reason and step.
+func TestALicenseOfANewerVersion(t *testing.T) {
+	t.Parallel()
+	const file = "/var/lib/stem/.license"
+	message, hint, reason := unusableFile(errors.Join(errors.New("load"), &fndlicense.RejectError{
+		Reason: fndlicense.ReasonNewerVersion, Message: "The license file " + file + " was written by a newer version.",
+	}))
+	if reason != fndlicense.ReasonNewerVersion || hint != reason.Hint() || !strings.Contains(message, file) {
+		t.Errorf("message %q, hint %q, reason %q", message, hint, reason)
+	}
+}
+
+// Whatever the reason, one that roots adds included, a message that names the license
+// file does not reach an API token.
+func TestNoReasonTellsAnAPITokenWhereTheLicenseIs(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, reason := range fndlicense.Reasons() {
+		message, hint, said := unusableFile(&fndlicense.RejectError{
+			Reason: reason, Message: "The license file " + filepath.Join(dir, license.FileName) + " is refused.",
+		})
+		if got := messageWithoutFile(LicenseStatus{Message: message, Reason: said}); got == "" ||
+			strings.Contains(got+hint, dir) {
+			t.Errorf("%s: an API token is told %q, %q", reason, got, hint)
+		}
+	}
+	const plain = "The license expired on 2026-12-01 (UTC)."
+	if got := messageWithoutFile(LicenseStatus{Message: plain}); got != plain {
+		t.Errorf("a message without the file became %q", got)
 	}
 }

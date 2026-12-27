@@ -88,6 +88,10 @@
         "message": "Este archivo de licencia no se puede abrir en este dispositivo.",
         "hint": "Escriba su clave de licencia actual."
       },
+      "newer_version": {
+        "message": "Una versión más reciente de Stem guardó esta licencia y esta versión no puede leerla.",
+        "hint": "Vuelva a instalar la versión de Stem que guardó la licencia o escriba su clave de licencia en Configuración > Licencia. Si en su lugar quita la licencia, esa versión también pedirá la clave de nuevo."
+      },
       "no_machine_id": {
         "message": "Este equipo no tiene un identificador de máquina válido en /etc/machine-id, así que no se puede usar una licencia en él.",
         "hint": "Fuera de un contenedor, ejecute `systemd-machine-id-setup` como root; si no usa systemd, ejecute `dbus-uuidgen --ensure=/etc/machine-id` y, solo si ese archivo está vacío o no es válido, elimínelo antes. Para un contenedor, guarde la salida de `systemd-id128 new` en un archivo aparte y móntelo en /etc/machine-id. Después, reinicie el servicio."

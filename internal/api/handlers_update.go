@@ -349,7 +349,9 @@ func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	state.Updater = s.updaterState(ctx, attempt)
 	if attempted {
 		state.LastAttempt = &attempt
-		state.CutShort = attempt.CutShort(time.Now())
+		if _, state.Waiting = attempt.Waiting(); !state.Waiting {
+			state.CutShort = attempt.CutShort(time.Now())
+		}
 	}
 	pending, found, err := update.PendingRequest(s.dataDir)
 	if err != nil {

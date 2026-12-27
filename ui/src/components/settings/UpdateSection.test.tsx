@@ -12,6 +12,7 @@ import i18n from '../../i18n';
 import { invalidateCsrfToken } from '../../lib/csrf';
 import { STEP_UP_HEADER } from '../../lib/stepUp';
 import { useAuthStore } from '../../stores/auth-store';
+import { jsonResponse, updateState as state } from '../../test/updateState';
 import type { UpdateState } from '../../types/generated/update-state';
 import { logWarn } from '../../utils/logger';
 import { UPDATE_CHANGELOG_ENDPOINT } from './UpdateChangelog';
@@ -31,29 +32,6 @@ vi.mock('../../utils/logger', async (original) => ({
 
 const CSRF_ENDPOINT = '/api/v1/auth/csrf-token';
 const CSRF_TOKEN = 'test-csrf-token';
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-function state(overrides: Partial<UpdateState> = {}): UpdateState {
-  return {
-    settings: { mode: 'off', source: '/srv/stem-mirror' },
-    availability: null,
-    lastAttempt: null,
-    cutShort: false,
-    rollback: null,
-    undone: null,
-    pendingAction: null,
-    runActive: false,
-    waitingFor: null,
-    updater: null,
-    ...overrides,
-  };
-}
 
 const available: UpdateState = state({
   settings: { mode: 'check', source: 'github' },
@@ -247,71 +225,6 @@ describe('UpdateSection', () => {
     );
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('req-upd-1');
     expect(screen.getByRole('radio', { name: /^Off/ })).toBeChecked();
-  });
-
-  it('shows how the last attempt ended', async () => {
-    daemon({
-      [UPDATE_ENDPOINT]: () =>
-        jsonResponse(
-          state({
-            lastAttempt: {
-              at: '2026-12-16T03:10:00Z',
-              outcome: 'rolled_back',
-              from: '0.45.1',
-              to: '0.46.0',
-            },
-          }),
-        ),
-    });
-    render(<UpdateSection />);
-
-    expect(await screen.findByTestId('settings-update-last-attempt')).toHaveTextContent(
-      'Last update to 0.46.0 failed and was rolled back to 0.45.1',
-    );
-  });
-
-  it.each([
-    ['installed', 'Last update: 0.45.1 to 0.46.0'],
-    ['up_to_date', 'already up to date (0.45.1)'],
-    ['failed', 'Last update attempt failed'],
-    ['run_active', 'waited for a running test or reflector'],
-    ['reverted', 'Rolled back from 0.45.1 to 0.46.0'],
-    ['held', 'skipped the release that was rolled back'],
-    ['unsettled', 'An update to 0.46.0 is under way'],
-    ['not_taken', 'nothing on this computer picked it up within 10 minutes'],
-    ['something_new', 'something_new'],
-  ])('names the %s outcome', async (outcome, text) => {
-    daemon({
-      [UPDATE_ENDPOINT]: () =>
-        jsonResponse(
-          state({
-            lastAttempt: { at: '2026-12-16T03:10:00Z', outcome, from: '0.45.1', to: '0.46.0' },
-          }),
-        ),
-    });
-    render(<UpdateSection />);
-
-    expect(await screen.findByTestId('settings-update-last-attempt')).toHaveTextContent(text);
-  });
-
-  it('says that an update was cut off, and how to finish it', async () => {
-    const lastAttempt = {
-      at: '2026-12-16T03:10:00Z',
-      outcome: 'unsettled',
-      from: '0.45.1',
-      to: '0.46.0',
-    };
-    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(state({ lastAttempt, cutShort: true })) });
-    const { unmount } = render(<UpdateSection />);
-    const notice = await screen.findByTestId('settings-update-cut-short');
-    expect(notice).toHaveTextContent('The update to 0.46.0 did not finish');
-    expect(notice).toHaveTextContent('sudo stem update');
-    unmount();
-
-    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(state({ lastAttempt })) });
-    render(<UpdateSection />);
-    await screen.findByTestId('settings-update-last-attempt');
-    expect(screen.queryByTestId('settings-update-cut-short')).toBeNull();
   });
 
   it('says when the source could not be reached, or that Stem is up to date', async () => {

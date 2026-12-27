@@ -13,6 +13,7 @@ export interface UpdateState {
   availability: Availability | null;
   lastAttempt: Status | null;
   cutShort: boolean;
+  waiting: boolean;
   rollback: RollbackPoint | null;
   undone: UndoneUpdate | null;
   pendingAction: ('install' | 'rollback') | null;

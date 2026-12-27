@@ -14,6 +14,7 @@ const REASONS: Record<LicenseReason, true> = {
   withdrawn: true,
   trial_used: true,
   wrong_device: true,
+  newer_version: true,
   no_machine_id: true,
   machine_id_unreadable: true,
   no_machine_guid: true,

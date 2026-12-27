@@ -17,6 +17,7 @@ function stateWith(updater: Updater | null): UpdateState {
     availability: null,
     lastAttempt: null,
     cutShort: false,
+    waiting: false,
     rollback: { version: '0.45.0', replacedBy: '0.45.1', at: '2026-12-16T12:00:00Z' },
     undone: null,
     pendingAction: null,

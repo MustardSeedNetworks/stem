@@ -145,6 +145,7 @@
       "powershell": "En PowerShell como administrador en el equipo de Stem, ejecute:",
       "retry": "Cuando esté resuelto, repita aquí la instalación o la vuelta a la versión anterior."
     },
+    "waiting": "La actualización a {{to}} está en espera y continuará por sí sola. No tiene que hacer nada.",
     "cutShort": "Una actualización quedó interrumpida",
     "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, en unos minutos; en Windows, después del próximo arranque de este equipo. Para hacerlo ahora, ejecute en este equipo \"sudo stem update\" (en Windows, \"stem update\" como administrador).",
     "rollback": "Volver a {{version}}",

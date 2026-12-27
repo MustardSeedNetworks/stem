@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -133,6 +134,16 @@ func maskedKey(key string) string {
 	return "…" + key[len(key)-shownKeyEnd:]
 }
 
+// messageWithoutFile is the message for an API token, which is not told where the
+// license file is. The reason and the hint stay, so a message that names the file is
+// replaced whole, whatever its reason.
+func messageWithoutFile(status LicenseStatus) string {
+	if strings.Contains(status.Message, license.FileName) {
+		return "The saved license file cannot be used."
+	}
+	return status.Message
+}
+
 // handleLicense reports the current licence state, and on DELETE removes it.
 // Deactivation lives on this route rather than the CLI's own file write: the
 // daemon holds the manager, so a licence removed anywhere else would go on
@@ -145,8 +156,8 @@ func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 			status = LicenseStatusOf(s.licenseManager)
 		}
 		// Only the administrator, who signs in, is told where the file is.
-		if _, token := apiTokenFrom(r.Context()); token && status.Reason == fndlicense.ReasonWrongDevice {
-			status.Message = "The license file cannot be opened on this device."
+		if _, token := apiTokenFrom(r.Context()); token {
+			status.Message = messageWithoutFile(status)
 		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, status)
 	case http.MethodDelete:

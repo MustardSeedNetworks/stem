@@ -25,6 +25,7 @@ function state(overrides: Partial<UpdateState> = {}): UpdateState {
     availability: null,
     lastAttempt: null,
     cutShort: false,
+    waiting: false,
     rollback: null,
     undone: null,
     pendingAction: null,

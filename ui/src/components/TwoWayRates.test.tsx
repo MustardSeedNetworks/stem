@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../i18n';
 import type { TestResult } from '../types/api';
@@ -17,7 +18,9 @@ const rate = (mbps: number, changes: Partial<TwoWayResult['up']['asked']> = {}) 
   ...changes,
 });
 
-const show = (data: TwoWayResult, verdict: 'pass' | 'fail' | 'inconclusive'): void => {
+type Verdict = 'pass' | 'fail' | 'inconclusive';
+
+const table = (data: TwoWayResult, verdict: Verdict): ReactElement => {
   const result = {
     testType: 'two_way_throughput',
     module: 'certify',
@@ -32,11 +35,17 @@ const show = (data: TwoWayResult, verdict: 'pass' | 'fail' | 'inconclusive'): vo
       },
     ],
   } as unknown as TestResult;
-  render(<TestResults testStatus="completed" result={result} />);
+  return <TestResults testStatus="completed" result={result} />;
 };
 
+const show = (data: TwoWayResult, verdict: Verdict) => render(table(data, verdict));
+
 /** The figures of a trial, each as its name and its value in both directions. */
-const rows = (name: 'asked' | 'held'): string[][] => {
+const rows = (
+  name: 'asked' | 'held',
+  up = 'To the reflector',
+  down = 'From the reflector',
+): string[][] => {
   const shown = (direction: string, tag: 'dt' | 'dd'): string[] => {
     const list = within(screen.getByTestId(`two-way-${name}`)).getByRole('region', {
       name: direction,
@@ -45,8 +54,6 @@ const rows = (name: 'asked' | 'held'): string[][] => {
       (cell.textContent ?? '').replaceAll('\u00a0', ' '),
     );
   };
-  const up = 'To the reflector';
-  const down = 'From the reflector';
   expect(shown(down, 'dt')).toEqual(shown(up, 'dt'));
   return shown(up, 'dt').map((label, i) => [
     label,
@@ -126,5 +133,48 @@ describe('the result of a two-way test', () => {
     );
     const note = screen.queryByText(/^Which lower rates the path carries was not found\. .{20}/);
     expect(note !== null).toBe(said);
+  });
+
+  it('changes to Spanish while it is on screen, with its numbers and its reason', async () => {
+    show({ ...notKept, notFound: { code: 'two_way_no_time' } }, 'fail');
+    await act(() => i18n.changeLanguage('es'));
+    expect(rows('asked', 'Hacia el reflector', 'Desde el reflector')).toEqual([
+      ['Tasa objetivo', '100 Mbps', '50 Mbps'],
+      ['Tasa enviada', '99,88 Mbps', '50 Mbps'],
+      ['Tasa que llegó', '80 Mbps', '50 Mbps'],
+      ['Tramas enviadas', '998.765', '1.000.000'],
+      ['Tramas previstas que no se enviaron porque el emisor era demasiado lento', '1235', '0'],
+      ['Tramas que llegaron', '800.000', '1.000.000'],
+      ['Pérdida', '19,9011 %', '0 %'],
+      ['Tramas que descartó el propio equipo receptor, en todo el ensayo', 'No se sabe', '7'],
+    ]);
+    expect(rows('held', 'Hacia el reflector', 'Desde el reflector')[0]).toEqual([
+      'Tasa objetivo',
+      '80 Mbps',
+      '50 Mbps',
+    ]);
+    expect(screen.getByText(/la búsqueda de las tasas no terminó en el tiempo/)).toBeVisible();
+    expect(screen.getByText(/los dos comparten algo/)).toBeVisible();
+  });
+
+  it('shows the next result in place of the last one', () => {
+    const { rerender } = show(notKept, 'fail');
+    const first = rows('asked');
+
+    // The same figures again, as each poll brings them.
+    rerender(table(structuredClone(notKept), 'fail'));
+    expect(rows('asked')).toEqual(first);
+
+    // Only the direction from the reflector is another one now.
+    const down = { asked: rate(60), held: rate(40) };
+    rerender(table({ ...notKept, down }, 'fail'));
+    expect(rows('asked').map(([, up]) => up)).toEqual(first.map(([, up]) => up));
+    expect(rows('asked')[0]).toEqual(['Target rate', '100 Mbps', '60 Mbps']);
+    expect(rows('held')[0]).toEqual(['Target rate', '80 Mbps', '40 Mbps']);
+
+    const kept = { asked: rate(100), held: rate(100) };
+    rerender(table({ up: kept, down: kept, sharedCapacity: false }, 'pass'));
+    expect(screen.queryByTestId('two-way-held')).toBeNull();
+    expect(screen.queryByText(/the two share something/)).toBeNull();
   });
 });
