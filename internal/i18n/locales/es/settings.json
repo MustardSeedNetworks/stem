@@ -146,7 +146,7 @@
       "retry": "Cuando esté resuelto, repita aquí la instalación o la vuelta a la versión anterior."
     },
     "cutShort": "Una actualización quedó interrumpida",
-    "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo stem update\" en él (en Windows, \"stem update\" como administrador).",
+    "cutShortDesc": "La actualización a {{to}} no terminó. Stem la termina, o vuelve a la versión anterior, en unos minutos; en Windows, después del próximo arranque de este equipo. Para hacerlo ahora, ejecute en este equipo \"sudo stem update\" (en Windows, \"stem update\" como administrador).",
     "rollback": "Volver a {{version}}",
     "rollbackConfirm": "Volver",
     "rollbackTitle": "Volver a la versión {{version}}",
