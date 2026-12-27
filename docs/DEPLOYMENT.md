@@ -74,7 +74,7 @@ sudo dpkg -i stem_${VERSION}_amd64.deb
 
 # RHEL/Fedora (arm64: stem-${VERSION}-1.aarch64.rpm)
 curl -LO https://github.com/MustardSeedNetworks/stem/releases/download/v${VERSION}/stem-${VERSION}-1.x86_64.rpm
-sudo rpm -i stem-${VERSION}-1.x86_64.rpm
+sudo dnf install ./stem-${VERSION}-1.x86_64.rpm
 
 # Portable tarball (linux-amd64, linux-arm64, darwin-arm64)
 curl -LO https://github.com/MustardSeedNetworks/stem/releases/download/v${VERSION}/stem-${VERSION}-linux-amd64.tar.gz
@@ -1038,7 +1038,7 @@ off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.s
 
 | Command | Web UI action, or why it stays a command |
 | --- | --- |
-| `sudo dpkg -i`, `sudo rpm -i`, the macOS `.pkg`, `sudo ./install.sh`, `upgrade.sh`, `uninstall.sh`, the Windows `.msi` | **Stays.** Installing and removing software is the host's package manager's job, and there is no Stem to open until it is installed. After that, updates come from Settings (below). |
+| `sudo dpkg -i`, `sudo dnf install`, the macOS `.pkg`, `sudo ./install.sh`, `upgrade.sh`, `uninstall.sh`, the Windows `.msi` | **Stays.** Installing and removing software is the host's package manager's job, and there is no Stem to open until it is installed. After that, updates come from Settings (below). |
 | `debconf-set-selections`, `sudo installer -applyChoiceChangesXML` | **Stays.** These set installer choices for scripted installs. Settings > Updates changes the same choice afterwards. |
 | Reading the setup code (`sudo cat /var/lib/stem/setup/setup-code`), `sudo stem setup` | **Stays.** Reading a root-owned file on the host is the proof that the person setting Stem up controls the host. The setup page names the file. `stem setup` is the headless alternative to that page. |
 | Recovery trigger (`sudo touch /var/lib/stem/recovery/recover`) | **Stays**, for the same reason: it is the security boundary for a forgotten password. The recovery page names the token file. |

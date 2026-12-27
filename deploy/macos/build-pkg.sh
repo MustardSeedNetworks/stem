@@ -156,9 +156,12 @@ cp "$SCRIPT_DIR/resources/conclusion.html" "$BUILD_DIR/resources/"
 
 # Build component package. Stem.app belongs in /Applications, so the installer
 # must not update a copy it finds elsewhere.
+# Without a version check the app also goes back when Installer puts an older
+# Stem on: by itself it keeps the newer app beside the older program.
 log_step "5/6 Building component package..."
 pkgbuild --analyze --root "$BUILD_DIR/payload" "$BUILD_DIR/component.plist"
 plutil -replace 0.BundleIsRelocatable -bool NO "$BUILD_DIR/component.plist"
+plutil -replace 0.BundleIsVersionChecked -bool NO "$BUILD_DIR/component.plist"
 pkgbuild \
     --root "$BUILD_DIR/payload" \
     --component-plist "$BUILD_DIR/component.plist" \
