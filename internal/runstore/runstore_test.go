@@ -9,11 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 func open(t *testing.T, dir string) (*runstore.Store, error) {
@@ -93,7 +96,7 @@ func TestTheRunPastTheLimitRemovesTheOldest(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "runs")
 	mustOpen(t, dir)
 	for n := range runstore.Limit {
-		data, err := json.Marshal(record(n))
+		data, err := storedfile.Encode(storedfile.First(runstore.MaxFileBytes), record(n))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,21 +167,30 @@ func TestDeleteAndClear(t *testing.T) {
 	}
 }
 
-func TestADamagedFileCostsOnlyItsRun(t *testing.T) {
+func TestARefusedFileCostsOnlyItsRun(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "runs")
-	s := mustOpen(t, dir)
-	add(t, s, record(1))
-	add(t, s, record(2))
-	if err := os.WriteFile(filepath.Join(dir, "stem-0a-2.json"), []byte(`{"id":`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := open(t, dir)
-	if err == nil {
-		t.Error("Open said nothing about the damaged file")
-	}
-	if got := ids(reopened); len(got) != 1 || got[0] != "stem-0a-1" {
-		t.Errorf("runs = %v, want only the readable one", got)
+	source := filepath.Join(t.TempDir(), "runs")
+	add(t, mustOpen(t, source), record(2))
+	for name, content := range storedfiletest.RefusedAt(t, filepath.Join(source, "stem-0a-2.json")) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := filepath.Join(t.TempDir(), "runs")
+			add(t, mustOpen(t, dir), record(1))
+			path := filepath.Join(dir, "stem-0a-2.json")
+			storedfiletest.Put(t, path, content)
+			s, err := open(t, dir)
+			if err == nil || !strings.Contains(err.Error(), "stem-0a-2") {
+				t.Errorf("Open = %v, want the run named", err)
+			}
+			if got := ids(s); len(got) != 1 || got[0] != "stem-0a-1" || s.Unread() != 1 {
+				t.Errorf("runs = %v and %d left out, want the readable one and 1", got, s.Unread())
+			}
+			add(t, s, record(3))
+			if err = s.Clear(); err != nil {
+				t.Fatal(err)
+			}
+			storedfiletest.Unchanged(t, path, content)
+		})
 	}
 }
 

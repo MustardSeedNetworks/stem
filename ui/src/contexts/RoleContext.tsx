@@ -73,7 +73,7 @@ async function readDaemonRole(): Promise<StemRole | undefined> {
  * back into context state (`role`, `roleSwitchError`).
  */
 type SwitchResult =
-  | { kind: 'ok'; mode: StemRole }
+  | { kind: 'ok'; mode: StemRole; notSaved: boolean }
   | { kind: 'error'; error: RoleSwitchError }
   | { kind: 'cancelled' };
 
@@ -136,7 +136,7 @@ async function requestModeSwitch(next: StemRole): Promise<SwitchResult> {
 
   // Trust the server's echoed mode rather than our local request —
   // handles the rare race where the server normalizes the value.
-  return { kind: 'ok', mode: parsed.value.mode };
+  return { kind: 'ok', mode: parsed.value.mode, notSaved: parsed.value.notSaved ?? false };
 }
 
 export interface RoleContextValue {
@@ -145,6 +145,10 @@ export interface RoleContextValue {
   isSwitchingRole: boolean;
   roleSwitchError: RoleSwitchError | null;
   clearRoleSwitchError: () => void;
+  /** The daemon took the last switch and could not save it: it holds until a restart. */
+  roleNotSaved: boolean;
+  /** The reflector's settings were saved, and this role with them. */
+  markRoleSaved: (saved: StemRole) => void;
 }
 
 const RoleContext = createContext<RoleContextValue | null>(null);
@@ -157,6 +161,7 @@ export function RoleProvider({ children }: RoleProviderProps) {
   const [role, setRoleState] = useState<StemRole>(() => readPersistedRole());
   const [isSwitchingRole, setIsSwitchingRole] = useState<boolean>(false);
   const [roleSwitchError, setRoleSwitchError] = useState<RoleSwitchError | null>(null);
+  const [roleNotSaved, setRoleNotSaved] = useState<boolean>(false);
 
   // Track the latest in-flight switch so an older response cannot
   // overwrite a newer one if the user clicks quickly.
@@ -200,6 +205,7 @@ export function RoleProvider({ children }: RoleProviderProps) {
     }
     if (result.kind === 'ok') {
       setRoleState(result.mode);
+      setRoleNotSaved(result.notSaved);
       setRoleSwitchError(null);
     } else if (result.kind === 'error') {
       setRoleSwitchError(result.error);
@@ -233,6 +239,13 @@ export function RoleProvider({ children }: RoleProviderProps) {
     setRoleSwitchError(null);
   }, []);
 
+  const markRoleSaved = useCallback(
+    (saved: StemRole): void => {
+      if (saved === role) setRoleNotSaved(false);
+    },
+    [role],
+  );
+
   const value = useMemo<RoleContextValue>(
     () => ({
       role,
@@ -240,8 +253,18 @@ export function RoleProvider({ children }: RoleProviderProps) {
       isSwitchingRole,
       roleSwitchError,
       clearRoleSwitchError,
+      roleNotSaved,
+      markRoleSaved,
     }),
-    [role, setRole, isSwitchingRole, roleSwitchError, clearRoleSwitchError],
+    [
+      role,
+      setRole,
+      isSwitchingRole,
+      roleSwitchError,
+      clearRoleSwitchError,
+      roleNotSaved,
+      markRoleSaved,
+    ],
   );
 
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;

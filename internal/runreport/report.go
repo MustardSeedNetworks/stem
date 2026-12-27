@@ -127,9 +127,6 @@ func Build(record runstore.Record, options Options) (report.Document, error) {
 	if len(stored.Steps) == 0 {
 		return report.Document{}, ErrNotReportable
 	}
-	if !record.LimitMarks {
-		return report.Document{}, ErrOtherVersion
-	}
 	t, err := newTexts(options.Language)
 	if err != nil {
 		return report.Document{}, err

@@ -61,7 +61,7 @@ func TestChangePasswordRefusals(t *testing.T) {
 		{
 			name:      "new password too short",
 			current:   stepUpPassword,
-			next:      "short",
+			next:      "Qz7!x",
 			wantCode:  http.StatusBadRequest,
 			wantError: apierr.InvalidInput,
 			wantField: "newPassword",

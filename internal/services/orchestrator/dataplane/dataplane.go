@@ -43,6 +43,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
+	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
 const (
@@ -68,9 +69,9 @@ type Context struct {
 	// initialUserNS is read once: a process never changes user namespace.
 	initialUserNS bool
 	// releaseTags lets the card take VLAN tags out again, nil when it was not stopped;
-	// cardStripsTags says that it could not be.
+	// cardStripsTags is why it could not be, empty when it could.
 	releaseTags    func()
-	cardStripsTags bool
+	cardStripsTags packetpath.Reason
 	// card is the port's, nil when nobody asks for restarts of its link.
 	card modtypes.PortCard
 	port string
@@ -130,7 +131,7 @@ func (c *Context) Configure(cfg *Config) error {
 		ccfg.loss_step_pct = C.double(cfg.LossStepPct)
 	}
 
-	ccfg.force_packet = C.bool(cfg.PacketSocket || c.cardStripsTags)
+	ccfg.force_packet = C.bool(cfg.PacketSocket || c.cardStripsTags != "")
 	c.card, c.port = cfg.VLAN.Card, cfg.Interface
 	c.useKeptProgram()
 	if err := c.configureC(ccfg); err != nil {
@@ -338,7 +339,7 @@ func (c *Context) openPath(cfg *Config, ccfg *C.rfc2544_config_t) error {
 	if ret < 0 {
 		return fmt.Errorf("prepare the packet path: %w", syscall.Errno(-ret))
 	}
-	if cfg.taggedAnywhere() && c.releaseTags == nil && !c.cardStripsTags {
+	if cfg.taggedAnywhere() && c.releaseTags == nil && c.cardStripsTags == "" {
 		if err := c.keepTags(cfg, ccfg); err != nil {
 			return err
 		}
@@ -357,6 +358,7 @@ func (c *Context) keepTags(cfg *Config, ccfg *C.rfc2544_config_t) error {
 	if path.path != C.STEM_PATH_XDP {
 		return nil
 	}
+	why := packetpath.ReasonVLANStripping
 	if cfg.VLAN.Card != nil {
 		release, err := c.keepOnCard(cfg)
 		if err == nil {
@@ -366,8 +368,9 @@ func (c *Context) keepTags(cfg *Config, ccfg *C.rfc2544_config_t) error {
 		if errors.Is(err, ErrCancelled) {
 			return err
 		}
+		why = vlantags.WhyKept(err)
 	}
-	c.cardStripsTags, ccfg.force_packet = true, true
+	c.cardStripsTags, ccfg.force_packet = why, true
 	if err := c.configureC(ccfg); err != nil {
 		return err
 	}
@@ -506,8 +509,8 @@ func (c *Context) PacketPath() (packetpath.PacketPath, bool) {
 		return packetpath.PacketPath{}, false
 	}
 	path := packetpath.FromFacts(facts, c.initialUserNS)
-	if c.cardStripsTags {
-		path = packetpath.CardStripsTags(path)
+	if c.cardStripsTags != "" {
+		path = packetpath.CardStripsTags(path, c.cardStripsTags)
 	}
 	return path, true
 }

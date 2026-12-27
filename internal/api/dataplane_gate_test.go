@@ -24,7 +24,7 @@ func setupNoDataplaneServer(t *testing.T) *api.Server {
 
 // TestDataplaneGate_RefusesRequestsThatNeedTheDataplane pins stem#1650: a
 // binary without a dataplane (the darwin and Windows builds) refuses a
-// reflector or test start up front with the capability's reason, as a client
+// reflector or test start up front as a client
 // error rather than the 500 the dataplane failure used to surface as.
 func TestDataplaneGate_RefusesRequestsThatNeedTheDataplane(t *testing.T) {
 	tests := []struct {
@@ -51,8 +51,11 @@ func TestDataplaneGate_RefusesRequestsThatNeedTheDataplane(t *testing.T) {
 			if w.Code != http.StatusUnprocessableEntity {
 				t.Fatalf("status = %d, want 422; body=%q", w.Code, w.Body.String())
 			}
-			if !strings.Contains(w.Body.String(), noDataplaneReason) {
-				t.Errorf("body = %q, want the capability reason %q", w.Body.String(), noDataplaneReason)
+			// The page words the code, and a caller of the API reads the message.
+			for _, want := range []string{`"text":{"code":"no_dataplane"}`, "This build of Stem cannot transmit"} {
+				if !strings.Contains(w.Body.String(), want) {
+					t.Errorf("body = %q, want %q", w.Body.String(), want)
+				}
 			}
 		})
 	}

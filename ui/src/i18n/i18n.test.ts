@@ -21,6 +21,7 @@ describe('i18n configuration', () => {
       'errors',
       'failures',
       'reasons',
+      'refusals',
       'recovery',
       'security',
       'settings',

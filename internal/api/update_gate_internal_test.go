@@ -301,7 +301,7 @@ func TestTheWorkersRaiseARequestLeftAtStart(t *testing.T) {
 }
 
 func saysUpdateWaits(w *httptest.ResponseRecorder) bool {
-	return strings.Contains(w.Body.String(), errUpdateWaits.Message)
+	return strings.Contains(w.Body.String(), errUpdateWaits().Message)
 }
 
 // A test and a device check wait for the update as a campaign does, and go
@@ -338,7 +338,7 @@ func TestAWaitingUpdateComesBeforeASingleTest(t *testing.T) {
 
 func assertRefusedForUpdate(t *testing.T, s *Server, id string, err error) {
 	t.Helper()
-	if refusal, ok := errors.AsType[*apierr.Error](err); !ok || refusal != errUpdateWaits {
+	if refusal, ok := errors.AsType[*apierr.Error](err); !ok || refusal.Message != errUpdateWaits().Message {
 		t.Errorf("starting the campaign: %v, want it refused for the update", err)
 		s.endCampaign(t.Context(), id, errCampaignCancelled)
 	}

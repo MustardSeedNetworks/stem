@@ -59,7 +59,6 @@
     "paused": "Paused",
     "passed": "Passed",
     "inconclusive": "No verdict",
-    "notJudged": "Not judged",
     "failed": "Failed",
     "idle": "Idle",
     "ready": "Ready",
@@ -271,6 +270,7 @@
       "bannerBody": "Tests and the reflector run only on x86_64 Linux, installed from the .deb or .rpm package.",
       "startDisabledTooltip": "Reflector mode is not available on this platform. It needs x86_64 Linux and the .deb or .rpm package."
     },
+    "notSaved": "Stem cannot use the file with the reflector's settings, so this role holds only until Stem restarts. The Reflector page says what to do.",
     "switchError": {
       "label": "Role switch failed:",
       "dismiss": "Dismiss",
@@ -347,6 +347,7 @@
         "memlock_limit": "The memory-lock limit is too low for the receive buffers.",
         "not_built": "This edition has no XDP packet path.",
         "vlan_stripping": "Stem cannot make sure that the interface leaves VLAN tags in received frames, so it uses AF_PACKET to keep the tags.",
+        "vlan_file_unreadable": "Stem cannot use the file in which it notes the network cards that it changed (vlan-stripping.json), so it changes none and uses AF_PACKET to keep the VLAN tags. The deployment guide (docs/DEPLOYMENT.md) says what to do.",
         "jumbo_mtu": "The interface MTU is larger than an XDP frame holds, so Stem uses AF_PACKET to keep jumbo frames.",
         "library_missing": "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)."
       }
@@ -483,7 +484,8 @@
     "limitLabel": "Rate limit (Mbps)",
     "limitHint": "Optional. Leave it empty to let a test use the whole line: a lower limit can become the result of the test.",
     "limited": "Tests may use at most {{mbps}} Mbps.",
-    "restored": "This pairing came from a backup. If the computer the backup was made on is still in use, both now answer to the same code. Replace the code on one of them."
+    "restored": "This pairing came from a backup. If the computer the backup was made on is still in use, both now answer to the same code. Replace the code on one of them.",
+    "unreadable": "This reflector has a saved pairing that Stem cannot read: the file is damaged, or a later version of Stem wrote it. Paired tests do not run until you make a new code and pair the test master again. Stem then keeps the old file under another name."
   },
   "paired": {
     "title": "Paired reflector",

@@ -14,7 +14,6 @@
 package daemonconn
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -24,6 +23,8 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 const (
@@ -38,6 +39,9 @@ const (
 	// forbiddenMode is the group and world half of the mode: any bit set
 	// there means another account can reach the token.
 	forbiddenMode os.FileMode = 0o077
+
+	// maxFileBytes is far more than an address and a token take.
+	maxFileBytes = 64 << 10
 )
 
 var (
@@ -100,21 +104,23 @@ func (d Descriptor) validate() error {
 	return nil
 }
 
+func fileKind() storedfile.Kind { return storedfile.First(maxFileBytes) }
+
 // Path returns the descriptor file inside dataDir.
 func Path(dataDir string) string {
 	return filepath.Join(dataDir, dirName, fileName)
 }
 
-// Publish writes the descriptor, replacing any previous one. trust is the
-// securedir trust of the daemon's identity: the directory is made private to
-// it, and the file is written owner-only and replaced atomically, so a client
-// reading concurrently sees the old descriptor or the new one, never a
-// half-written file.
+// Publish writes the descriptor, replacing any previous one, readable or not: it describes
+// the daemon that runs now. trust is the securedir trust of the daemon's identity: the
+// directory is made private to it, and the file is written owner-only and replaced
+// atomically, so a client reading concurrently sees the old descriptor or the new one,
+// never a half-written file.
 func Publish(dataDir string, d Descriptor, trust securedir.Options) error {
 	if err := d.validate(); err != nil {
 		return err
 	}
-	encoded, err := json.Marshal(d)
+	encoded, err := storedfile.Encode(fileKind(), d)
 	if err != nil {
 		return fmt.Errorf("encode daemon descriptor: %w", err)
 	}
@@ -166,7 +172,7 @@ func Read(dataDir string) (Descriptor, error) {
 		return Descriptor{}, fmt.Errorf("read daemon descriptor: %w", readErr)
 	}
 	var d Descriptor
-	if err := json.Unmarshal(data, &d); err != nil {
+	if err := fileKind().Format.Decode(data, &d); err != nil {
 		return Descriptor{}, fmt.Errorf("decode daemon descriptor: %w", err)
 	}
 	if err := d.validate(); err != nil {

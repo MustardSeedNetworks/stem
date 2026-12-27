@@ -8,10 +8,8 @@ package device
 import (
 	"cmp"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/netip"
 	"os"
@@ -24,7 +22,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 const (
@@ -37,11 +37,8 @@ const (
 	// MaxNameLength bounds a device's name, in characters.
 	MaxNameLength = 64
 
-	fileFormat = 1
-	fileMode   = 0o600
-
-	// maxFileBytes is far more than MaxDevices of the longest entries take.
-	maxFileBytes = 1 << 20
+	// MaxFileBytes is far more than MaxDevices of the longest entries take.
+	MaxFileBytes = 1 << 20
 )
 
 // idPattern is what an ID looks like: it is part of a URL.
@@ -89,15 +86,17 @@ type Device struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+func fileKind() storedfile.Kind { return storedfile.First(MaxFileBytes) }
+
 type deviceFile struct {
-	Format  int      `json:"format"`
 	Devices []Device `json:"devices"`
 }
 
 // Store is the device list of one data directory. It is safe for concurrent
 // use.
 type Store struct {
-	path string
+	path  string
+	trust securedir.Options
 
 	mu       sync.Mutex
 	devices  []Device
@@ -108,8 +107,8 @@ type Store struct {
 // Open reads the list kept in dataDir. The Store it returns always answers:
 // with an error it refuses every call, so a damaged list is never replaced by
 // a new one without the operator knowing.
-func Open(dataDir string) (*Store, error) {
-	s := &Store{path: filepath.Join(dataDir, FileName)}
+func Open(dataDir string, trust securedir.Options) (*Store, error) {
+	s := &Store{path: filepath.Join(dataDir, FileName), trust: trust}
 	s.devices, s.unusable = s.load()
 	if s.unusable == nil {
 		_, err := os.Stat(s.path)
@@ -123,43 +122,44 @@ func Open(dataDir string) (*Store, error) {
 func (s *Store) Loaded() bool { return s.loaded }
 
 func (s *Store) load() ([]Device, error) {
-	file, err := os.Open(s.path)
+	content, err := storedfile.Read[deviceFile](fileKind(), s.path, s.trust)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
 	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, maxFileBytes+1))
+	devices, err := content.checked()
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnusable, err)
+		return nil, fmt.Errorf("%w: %s: %w", ErrUnusable, s.path, err)
 	}
-	if len(data) > maxFileBytes {
-		return nil, fmt.Errorf("%w: %s is larger than %d bytes", ErrUnusable, s.path, maxFileBytes)
+	return devices, nil
+}
+
+// CheckFile refuses what [Open] refuses.
+func CheckFile(data []byte) error {
+	content, err := storedfile.Decode[deviceFile](fileKind(), FileName, data)
+	if err != nil {
+		return err
 	}
-	var content deviceFile
-	if err = json.Unmarshal(data, &content); err != nil {
-		return nil, fmt.Errorf("%w: %s is damaged: %w", ErrUnusable, s.path, err)
+	_, err = content.checked()
+	return err
+}
+
+// checked gives a restored or edited file the checks an entry gets, because its
+// addresses are where traffic will be sent.
+func (f deviceFile) checked() ([]Device, error) {
+	if len(f.Devices) > MaxDevices {
+		return nil, fmt.Errorf("%d devices, more than %d", len(f.Devices), MaxDevices)
 	}
-	if content.Format != fileFormat {
-		return nil, fmt.Errorf("%w: %s has format %d and this version reads format %d",
-			ErrUnusable, s.path, content.Format, fileFormat)
-	}
-	// A restored or edited file gets the checks an entry gets, because its
-	// addresses are where traffic will be sent.
-	if len(content.Devices) > MaxDevices {
-		return nil, fmt.Errorf("%w: %s holds %d devices, more than %d",
-			ErrUnusable, s.path, len(content.Devices), MaxDevices)
-	}
-	devices := make([]Device, 0, len(content.Devices))
-	for _, d := range content.Devices {
+	devices := make([]Device, 0, len(f.Devices))
+	for _, d := range f.Devices {
 		if !IsID(d.ID) || slices.ContainsFunc(devices, func(o Device) bool { return o.ID == d.ID }) {
-			return nil, fmt.Errorf("%w: the device ID %q in %s is missing, not one or used twice",
-				ErrUnusable, d.ID, s.path)
+			return nil, fmt.Errorf("the device ID %q is missing, not one or used twice", d.ID)
 		}
+		var err error
 		if d.Target, err = check(d.Target, devices, d.ID); err != nil {
-			return nil, fmt.Errorf("%w: device %q in %s: %w", ErrUnusable, d.Name, s.path, err)
+			return nil, fmt.Errorf("device %q: %w", d.Name, err)
 		}
 		devices = append(devices, d)
 	}
@@ -169,11 +169,7 @@ func (s *Store) load() ([]Device, error) {
 // saveLocked replaces the file with devices and adopts them only once they are
 // on disk.
 func (s *Store) saveLocked(devices []Device) error {
-	data, err := json.Marshal(deviceFile{Format: fileFormat, Devices: devices})
-	if err != nil {
-		return fmt.Errorf("encode the devices: %w", err)
-	}
-	if err = atomicfile.WriteFile(s.path, data, fileMode); err != nil {
+	if err := storedfile.Write(fileKind(), s.path, deviceFile{Devices: devices}, s.trust); err != nil {
 		return fmt.Errorf("write the devices: %w", err)
 	}
 	s.devices = devices

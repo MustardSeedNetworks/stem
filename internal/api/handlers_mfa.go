@@ -28,6 +28,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/totp"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -98,9 +99,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 
 	username := s.authManager.GetUsername()
 	if username == "" {
-		writeError(w, r, apierr.New(apierr.Precondition,
-			"No administrator account exists yet, so there is nothing to enrol.",
-			"Finish first-run setup, sign in, then set up the authenticator."))
+		writeError(w, r, refuse(apierr.Precondition, i18n.RefusedMFANoAccount, nil))
 		return
 	}
 
@@ -262,8 +261,11 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		// the caller starts over from the password with a new code.
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
 			logging.MFAResultFailure, "wrong code")
-		writeError(w, r, apierr.Wrap(err, apierr.Unauthenticated, "The authenticator code is not correct.",
-			"Sign in with your password again, then enter a new code.").WithField("code"))
+		writeError(
+			w,
+			r,
+			refuse(apierr.Unauthenticated, i18n.RefusedSignInCodeWrong, nil).WithCause(err).WithField("code"),
+		)
 		return
 	default:
 		logging.AuditMFAAttempt(r.Context(), r, username, logging.MFAFactorTOTP,
@@ -300,29 +302,19 @@ func (s *Server) handleMFAStatus(w http.ResponseWriter, r *http.Request) {
 func mapMFAError(err error) error {
 	switch {
 	case errors.Is(err, totp.ErrInvalidCode):
-		return apierr.Wrap(
-			err,
-			apierr.InvalidInput,
-			"The authenticator code is not correct.",
-			"Enter the current 6-digit code from your authenticator app; check that the device's clock is right.",
-		).WithField("code")
+		return refuse(apierr.InvalidInput, i18n.RefusedMFACodeWrong, nil).WithCause(err).WithField("code")
 	case errors.Is(err, totp.ErrNotEnrolled), errors.Is(err, totp.ErrNoEnrolment):
-		return apierr.Wrap(err, apierr.Precondition, "No authenticator setup is in progress.",
-			"Start the authenticator setup again from Settings, then enter the code it shows.")
+		return refuse(apierr.Precondition, i18n.RefusedMFANotStarted, nil).WithCause(err)
 	case errors.Is(err, totp.ErrAlreadyEnrolled):
-		return apierr.Wrap(err, apierr.Conflict, "An authenticator is already set up.",
-			"Turn the current authenticator off in Settings first if you want to replace it.")
+		return refuse(apierr.Conflict, i18n.RefusedMFAAlreadyOn, nil).WithCause(err)
 	case errors.Is(err, session.ErrInvalidToken):
 		// Expired, already used, ended by a wrong code or by recovery: the
 		// pending step cannot tell them apart once it is gone.
-		return apierr.Wrap(err, apierr.Unauthenticated, "This sign-in is no longer valid or took too long.",
-			"Sign in with your password again, then enter the code.")
+		return refuse(apierr.Unauthenticated, i18n.RefusedSignInExpired, nil).WithCause(err)
 	case errors.Is(err, auth.ErrWebAuthnNoCredentials):
-		return apierr.Wrap(err, apierr.Precondition, "No passkey is registered for this account.",
-			"Sign in with your password, then register a passkey in Settings.")
+		return refuse(apierr.Precondition, i18n.RefusedNoPasskey, nil).WithCause(err)
 	case errors.Is(err, auth.ErrWebAuthnNotConfigured):
-		return apierr.Wrap(err, apierr.Unavailable, "Passkeys are not available on this daemon.",
-			"Open the UI through the host name the daemon's certificate names, over HTTPS, then retry.")
+		return refuse(apierr.Unavailable, i18n.RefusedPasskeysUnavailable, nil).WithCause(err)
 	}
 	return err
 }

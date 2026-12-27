@@ -16,6 +16,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile/storedfiletest"
 )
 
 const address = "192.0.2.10:3842"
@@ -84,6 +86,32 @@ func TestReplacingThePairingEndsTheOldCode(t *testing.T) {
 	}
 	if first.Fingerprint == second.Fingerprint {
 		t.Error("the certificate was kept: a test master with the old code would not notice")
+	}
+}
+
+func TestARefusedPairingIsReplacedByANewCode(t *testing.T) {
+	source, sourceDir := newStore(t)
+	pair(t, source)
+	files := storedfiletest.RefusedAt(t, filepath.Join(sourceDir, filepath.FromSlash(pairing.File)))
+	files["no certificate"] = []byte(
+		`{"format":1,"certificate":"","key":"","secretHash":"","created":"2026-12-01T00:00:00Z"}`,
+	)
+	for name, content := range files {
+		t.Run(name, func(t *testing.T) {
+			s, dir := newStore(t)
+			pair(t, s)
+			file := filepath.Join(dir, filepath.FromSlash(pairing.File))
+			storedfiletest.Put(t, file, content)
+			if _, err := s.Load(); !storedfile.Refused(err) || strings.Contains(err.Error(), "PRIVATE") {
+				t.Errorf("Load = %v, want it refused", err)
+			}
+			storedfiletest.Unchanged(t, file, content)
+			made, _ := pair(t, s)
+			storedfiletest.SetAside(t, file, content)
+			if loaded, err := s.Load(); err != nil || loaded.Fingerprint != made.Fingerprint {
+				t.Errorf("after a new code: %v", err)
+			}
+		})
 	}
 }
 

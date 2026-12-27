@@ -14,28 +14,23 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
+	"github.com/MustardSeedNetworks/stem/internal/support"
 )
 
-const (
-	// reflectorStateFile holds the persisted reflector configuration.
-	reflectorStateFile = "reflector.json"
-
-	// stateFileMode keeps daemon state files readable and writable only by
-	// the daemon's own account; they are not operator-editable configuration.
-	stateFileMode os.FileMode = 0o600
-)
+// reflectorStateFile holds the persisted reflector configuration.
+const reflectorStateFile = support.ReflectorSettings
 
 // reflectorStatePath returns the state file inside dataDir.
 func reflectorStatePath(dataDir string) string {
@@ -51,38 +46,59 @@ type savedReflectorState struct {
 	Mode string `json:"mode,omitempty"`
 }
 
-// persistReflectorState writes the current reflector configuration and role.
-func (s *Server) persistReflectorState() error {
+func reflectorStateKind() storedfile.Kind { return storedfile.First(support.MaxReflectorBytes) }
+
+// Check refuses a role that this version does not have.
+func (s savedReflectorState) Check() error {
+	switch s.Mode {
+	case "", modeTestMaster, modeReflector:
+		return nil
+	}
+	return fmt.Errorf("unknown role %q", s.Mode)
+}
+
+// CheckReflectorSettings refuses the content of a reflector.json that the daemon refuses.
+func CheckReflectorSettings(data []byte) error {
+	_, err := storedfile.Decode[savedReflectorState](reflectorStateKind(), reflectorStateFile, data)
+	return err
+}
+
+// persistReflectorState writes the current reflector configuration and role with save.
+func (s *Server) persistReflectorState(save func(savedReflectorState) error) error {
 	s.statsMu.RLock()
 	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
 	s.statsMu.RUnlock()
-	return s.writeReflectorState(state)
+	return save(state)
 }
 
 // saveReflectorState writes state, and adopts it only once it is on disk, so
-// a failed save changes nothing. Callers hold reflectorMu.
+// a failed save changes nothing. A file that Stem refused stays as it is.
+// Callers hold reflectorMu.
 func (s *Server) saveReflectorState(state savedReflectorState) error {
-	if err := s.writeReflectorState(state); err != nil {
-		return err
+	err := storedfile.Write(reflectorStateKind(), reflectorStatePath(s.dataDir), state, s.stateTrust)
+	if err != nil {
+		return fmt.Errorf("write reflector state: %w", err)
 	}
+	s.adoptReflectorState(state)
+	return nil
+}
+
+func (s *Server) adoptReflectorState(state savedReflectorState) {
 	s.statsMu.Lock()
 	s.reflectorConfig = state.ReflectorConfig
 	s.bootMode = state.Mode
 	s.statsMu.Unlock()
-	return nil
 }
 
-func (s *Server) writeReflectorState(state savedReflectorState) error {
-	encoded, err := json.Marshal(state)
+// replaceReflectorState writes the settings a person entered as a whole. A file that Stem
+// refused is kept beside the new one, and the reflector can start again.
+func (s *Server) replaceReflectorState(state savedReflectorState) error {
+	err := storedfile.Replace(reflectorStateKind(), reflectorStatePath(s.dataDir), state, s.stateTrust)
 	if err != nil {
-		return fmt.Errorf("encode reflector state: %w", err)
-	}
-
-	if err = atomicfile.WriteFile(reflectorStatePath(s.dataDir), encoded, stateFileMode); err != nil {
 		return fmt.Errorf("write reflector state: %w", err)
 	}
 	s.statsMu.Lock()
-	s.stateUnreadable = false
+	s.stateRefused = nil
 	s.statsMu.Unlock()
 	return nil
 }
@@ -92,17 +108,13 @@ func (s *Server) writeReflectorState(state savedReflectorState) error {
 // read is reported and the defaults are left alone: a daemon must not infer
 // "bring a dataplane up on some interface" from a damaged file.
 func (s *Server) loadReflectorState() error {
-	data, err := os.ReadFile(reflectorStatePath(s.dataDir))
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return fmt.Errorf("read reflector state: %w", err)
+	path := reflectorStatePath(s.dataDir)
+	state, err := storedfile.Read[savedReflectorState](reflectorStateKind(), path, s.stateTrust)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
 	}
-
-	var state savedReflectorState
-	if unmarshalErr := json.Unmarshal(data, &state); unmarshalErr != nil {
-		return fmt.Errorf("decode reflector state: %w", unmarshalErr)
+	if err != nil {
+		return fmt.Errorf("read reflector state: %w", err)
 	}
 
 	// A build with no dataplane cannot adopt the Reflector role, so it stays
@@ -111,14 +123,8 @@ func (s *Server) loadReflectorState() error {
 
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
-	switch state.Mode {
-	case "", modeTestMaster:
-	case modeReflector:
-		if available {
-			s.mode = modeReflector
-		}
-	default:
-		return fmt.Errorf("decode reflector state: unknown role %q", state.Mode)
+	if state.Mode == modeReflector && available {
+		s.mode = modeReflector
 	}
 	s.reflectorConfig = state.ReflectorConfig
 	s.bootMode = state.Mode
@@ -135,12 +141,8 @@ func (s *Server) loadReflectorState() error {
 // once the update lets go, and the API serves meanwhile: the update's health
 // check reads it.
 func (s *Server) autostartReflector(ctx context.Context) {
-	s.statsMu.RLock()
-	cfg := s.reflectorConfig
-	bootMode := s.bootMode
-	s.statsMu.RUnlock()
-
-	if !cfg.shouldAutostart() || bootMode == modeTestMaster {
+	cfg, starts := s.startAtBoot()
+	if !starts {
 		return
 	}
 
@@ -154,6 +156,13 @@ func (s *Server) autostartReflector(ctx context.Context) {
 		logging.Info("reflector started at boot",
 			"event", "reflector.autostart", "interface", cfg.Interface, "profile", cfg.Profile)
 	})
+}
+
+// startAtBoot is the saved settings and whether the reflector starts with the daemon.
+func (s *Server) startAtBoot() (ReflectorConfig, bool) {
+	s.statsMu.RLock()
+	defer s.statsMu.RUnlock()
+	return s.reflectorConfig, s.reflectorConfig.shouldAutostart() && s.bootMode != modeTestMaster
 }
 
 // runLockRetry is how often a waiting start asks for the run lock again.
@@ -236,7 +245,7 @@ func (s *Server) initStateFromDataDir() error {
 		return err
 	}
 	s.runs = runs
-	s.devices = openDevices(s.dataDir)
+	s.devices = openDevices(s.dataDir, s.stateTrust)
 	if s.campaigns, err = openCampaigns(s.dataDir, s.stateTrust); err != nil {
 		return err
 	}
@@ -267,13 +276,53 @@ func (s *Server) reportUnreadableState(cause error) {
 	logging.Error("the reflector settings cannot be read, so the reflector is not started",
 		"event", "reflector.state.unusable", "path", path, "error", cause)
 
-	reason := cause
-	if pathErr, ok := errors.AsType[*os.PathError](cause); ok {
-		reason = pathErr.Err
-	}
+	refused := &failureError{failure: settingsFailure(path, cause), cause: cause.Error()}
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
-	s.stateUnreadable = true
+	s.stateRefused = refused
 	s.testStatus = statusError
-	s.testError = failed(i18n.CannotReadSettings(path, reason.Error()))
+	s.testError = failed(refused.failure)
+}
+
+func settingsFailure(path string, cause error) i18n.Failure {
+	switch {
+	case storedfile.Later(cause):
+		return i18n.LaterSettings(path)
+	case storedfile.Damaged(cause):
+		return i18n.DamagedSettings(path)
+	}
+	if pathErr, ok := errors.AsType[*os.PathError](cause); ok {
+		cause = pathErr.Err
+	}
+	return i18n.CannotReadSettings(path, cause.Error())
+}
+
+// checkSettingsFile is [Server.refusedSettings] for a change of the settings: the file may
+// have become another since the daemon started.
+func (s *Server) checkSettingsFile() error {
+	if refused := s.refusedSettings(); refused != nil {
+		return refused
+	}
+	path := reflectorStatePath(s.dataDir)
+	_, err := storedfile.Read[savedReflectorState](reflectorStateKind(), path, s.stateTrust)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	logging.Error("the file of the reflector settings changed and cannot be used",
+		"event", "reflector.state.unusable", "path", path, "error", err)
+	s.statsMu.Lock()
+	s.stateRefused = &failureError{failure: settingsFailure(path, err), cause: err.Error()}
+	s.statsMu.Unlock()
+	return s.refusedSettings()
+}
+
+// refusedSettings is why no reflector starts: Stem could not read the settings, and the
+// defaults may answer what they kept out. It is nil when they were read.
+func (s *Server) refusedSettings() error {
+	s.statsMu.RLock()
+	defer s.statsMu.RUnlock()
+	if s.stateRefused == nil {
+		return nil
+	}
+	return s.stateRefused
 }

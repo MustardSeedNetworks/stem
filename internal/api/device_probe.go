@@ -101,7 +101,7 @@ func (s *Server) handleDeviceProbe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.updateWaits() {
-		writeError(w, r, errUpdateWaits)
+		writeError(w, r, errUpdateWaits())
 		return
 	}
 	if err = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(probeAnswerWithin)); err != nil {

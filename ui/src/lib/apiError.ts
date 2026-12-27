@@ -20,6 +20,7 @@ import {
   toApiError,
 } from '@mustardseednetworks/auth-ui/errors';
 import i18n from '../i18n';
+import type { RefusalsTranslations } from '../i18n/types';
 import { logWarn } from '../utils/logger';
 
 export type { ApiError, ApiErrorCode };
@@ -76,7 +77,33 @@ function parseJsonObject(text: string): Record<string, unknown> | undefined {
   }
 }
 
-/** Reads a failed response into an `ApiError`. Consumes the body. */
+function isRefusal(code: string): code is keyof RefusalsTranslations {
+  return i18n.exists(`refusals:${code}.message`);
+}
+
+/**
+ * A refusal in the page's language. One without a text code, or with a code this
+ * page does not know, keeps the daemon's own words. A component passes the language
+ * it renders in, or the React compiler reuses the words of the last one.
+ */
+export function inPageLanguage<E extends Pick<ApiError, 'message' | 'hint' | 'text'>>(
+  error: E,
+  language: string = i18n.language,
+): E {
+  const code = error.text?.code;
+  if (code === undefined || !isRefusal(code)) {
+    return error;
+  }
+  const values = error.text?.values ?? {};
+  const t = i18n.getFixedT(language, 'refusals');
+  return {
+    ...error,
+    message: t(`${code}.message`, values),
+    hint: t(`${code}.hint`, values),
+  };
+}
+
+/** Reads a failed response into an `ApiError` in the page's language. Consumes the body. */
 export async function failureFromResponse(response: Response): Promise<ApiError> {
   let text = '';
   try {
@@ -92,7 +119,9 @@ export async function failureFromResponse(response: Response): Promise<ApiError>
   }
   const body = parseJsonObject(text);
   if (body !== undefined) {
-    return apiErrorFromBody(response.status, body, response.headers, response.statusText);
+    return inPageLanguage(
+      apiErrorFromBody(response.status, body, response.headers, response.statusText),
+    );
   }
   const plain = text.trim();
   const usable = plain !== '' && plain.length <= MAX_TEXT_MESSAGE && !plain.startsWith('<');

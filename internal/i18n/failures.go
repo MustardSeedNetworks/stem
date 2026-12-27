@@ -42,8 +42,9 @@ const (
 	AnswersPort        Code = "answers_port"
 	AnswersVendor      Code = "answers_vendor"
 	SettingsUnreadable Code = "settings_unreadable"
+	SettingsDamaged    Code = "settings_damaged"
+	SettingsNewer      Code = "settings_newer"
 	AddressTaken       Code = "address_taken"
-	RecordedBefore     Code = "recorded_before"
 	NoLink             Code = "no_link"
 	SettingOutside     Code = "setting_outside"
 	SettingNotWhole    Code = "setting_not_whole"
@@ -58,7 +59,7 @@ type Plain string
 // The failures without values.
 const (
 	TestFailed         Plain = "test_failed"
-	InternalFault      Plain = "internal_fault"
+	RunInternalFault   Plain = "run_internal_fault"
 	CriteriaNotMet     Plain = "criteria_not_met"
 	NothingSent        Plain = "nothing_sent"
 	NoReturn           Plain = "no_return"
@@ -238,15 +239,20 @@ func CannotReadSettings(path, cause string) Failure {
 	return Failure{SettingsUnreadable, map[string]any{"path": path, "cause": cause}}
 }
 
+// DamagedSettings is a reflector that does not run because its settings at path are damaged.
+func DamagedSettings(path string) Failure {
+	return Failure{SettingsDamaged, map[string]any{"path": path}}
+}
+
+// LaterSettings is a reflector that does not run because a later version of Stem wrote its
+// settings at path.
+func LaterSettings(path string) Failure {
+	return Failure{SettingsNewer, map[string]any{"path": path}}
+}
+
 // AddressTakenBy is an address for this computer on the VLAN that user answered for.
 func AddressTakenBy(address, user string) Failure {
 	return Failure{AddressTaken, map[string]any{"address": address, "user": user}}
-}
-
-// RecordedBy is a run that an earlier version judged in its own way, so that its verdict
-// is not shown.
-func RecordedBy(version string) Failure {
-	return Failure{RecordedBefore, map[string]any{"version": version}}
 }
 
 // Text is what an operator is told about a failure.

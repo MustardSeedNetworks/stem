@@ -213,3 +213,8 @@ failures:
 # daemon sends: t(`reasons:${why.code}`). internal/i18n/reasons_test.go holds the file to
 # the daemon's closed list of codes.
 reasons:
+
+# refusals.json/* — why the API refused a request, looked up by the text code the daemon
+# sends: t(`refusals:${code}.message`). internal/i18n/refusals_test.go holds the file to
+# the daemon's closed list of codes.
+refusals:

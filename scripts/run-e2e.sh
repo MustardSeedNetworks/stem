@@ -67,16 +67,30 @@ if [ ! -x ./bin/stem ]; then
 fi
 
 free_port() {
-  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
+  # One of the thousand from $1. All are below the ports that the system gives to
+  # outgoing connections, which could take one before stem does.
+  # ui/e2e/helpers/own-daemon.ts has its ports above these.
+  python3 - "$1" <<'PY'
+import random
+import socket
+import sys
+
+first = int(sys.argv[1])
+for port in random.sample(range(first, first + 1000), 50):
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", port)) != 0:
+            print(port)
+            break
+PY
 }
-port=$(free_port)
+port=$(free_port 10000)
 "$repo_dir/scripts/e2e-daemon.sh" "$run_dir" "$port" >"$server_log" 2>&1 &
 server_pid=$!
 
 # e2e/first-run-setup.spec.ts claims a daemon of its own through the wizard.
 # --port is exact, so it fails rather than walking into the suite daemon's range.
 firstrun_dir="$run_dir/firstrun"
-firstrun_port=$(free_port)
+firstrun_port=$(free_port 11000)
 "$repo_dir/scripts/e2e-daemon.sh" "$firstrun_dir" "$firstrun_port" unclaimed >"$run_dir/firstrun.log" 2>&1 &
 firstrun_pid=$!
 
@@ -84,10 +98,8 @@ base_url=
 attempt=0
 while [ "$attempt" -lt 120 ]; do
   # -p is explicit, so the daemon binds exactly $port or exits; it never walks
-  # to a neighbour. Polling only $port matters: the first-run daemon's free
-  # port is often $port+1 (macOS hands out ephemeral ports in sequence), and a
-  # scan of the range used to find it first and sign the suite in to the
-  # unclaimed daemon, failing global-setup with a 401.
+  # to a neighbour. A scan of a range could find the unclaimed first-run daemon
+  # and sign the suite in to that, failing global-setup with a 401.
   if curl -skf "https://127.0.0.1:$port/__version" >/dev/null 2>&1; then
     base_url="https://localhost:$port"
     break
@@ -111,11 +123,9 @@ fi
 # a 308 to https and nothing else; if it ever served content over plaintext,
 # the suite would silently return to the #959 failure mode.
 # A third daemon, claimed like the first, for e2e/restart-stem.spec.ts:
-# restarting ends every session, so it must not be the suite's daemon. It
-# starts once the suite's daemon has answered: free ports are often adjacent,
-# and the scan above would otherwise take this one for the suite's.
+# restarting ends every session, so it must not be the suite's daemon.
 restart_dir="$run_dir/restart"
-restart_port=$(free_port)
+restart_port=$(free_port 12000)
 "$repo_dir/scripts/e2e-daemon.sh" "$restart_dir" "$restart_port" >"$run_dir/restart.log" 2>&1 &
 restart_pid=$!
 

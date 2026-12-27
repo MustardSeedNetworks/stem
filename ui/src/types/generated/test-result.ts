@@ -12,7 +12,7 @@ export interface TestResultResponse {
   status: string;
   testType?: string;
   module?: string;
-  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error' | 'notJudged';
+  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
   error?: string;
   message?: string;
   failure?: Failure;
@@ -79,7 +79,7 @@ export interface DSCPCount {
 export interface RunPlanStep {
   testType: string;
   module: string;
-  status: 'pending' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'notJudged' | 'skipped' | 'cancelled';
+  status: 'pending' | 'running' | 'passed' | 'failed' | 'inconclusive' | 'skipped' | 'cancelled';
   config?: TestConfig;
   error?: string;
   failure?: Failure;
@@ -214,7 +214,7 @@ export interface TestResultResponse1 {
   status: string;
   testType?: string;
   module?: string;
-  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error' | 'notJudged';
+  verdict?: 'pass' | 'fail' | 'inconclusive' | 'error';
   error?: string;
   message?: string;
   failure?: Failure;
@@ -256,6 +256,7 @@ export interface PacketPath {
         | 'jumbo_mtu'
         | 'library_missing'
         | 'vlan_stripping'
+        | 'vlan_file_unreadable'
         | 'setup_failed'
       )
     | null;

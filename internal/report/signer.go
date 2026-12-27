@@ -131,6 +131,12 @@ func newSigner() (*Signer, []byte, error) {
 	return &Signer{key: key, cert: cert}, data, nil
 }
 
+// CheckKey refuses the content of a key file that [OpenSigner] would refuse.
+func CheckKey(data []byte) error {
+	_, err := decodeSigner(data)
+	return err
+}
+
 func parseSigner(path string, data []byte) (*Signer, error) {
 	signer, err := decodeSigner(data)
 	if err != nil {

@@ -2,7 +2,6 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createWriteStream } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type APIRequest, test as base, expect } from '@playwright/test';
@@ -18,14 +17,21 @@ import { type APIRequest, test as base, expect } from '@playwright/test';
 const REPO = resolve(import.meta.dirname, '../../..');
 const READY_MS = 30_000;
 
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  await once(server, 'close');
-  return port;
+/**
+ * Below the ports that Linux (32768) and macOS (49152) give to outgoing connections, which
+ * could take one before Stem does, and above those of scripts/run-e2e.sh. Each worker has
+ * its own.
+ */
+const FIRST_PORT = 20_000;
+const PORTS_PER_WORKER = 100;
+let started = 0;
+
+function nextPort(): number {
+  const port = FIRST_PORT + base.info().parallelIndex * PORTS_PER_WORKER;
+  return port + (started++ % PORTS_PER_WORKER);
 }
+
+class PortTaken extends Error {}
 
 export class OwnDaemon {
   readonly dataDir: string;
@@ -43,11 +49,39 @@ export class OwnDaemon {
   }
 
   static async start(requests: APIRequest, env: Record<string, string> = {}): Promise<OwnDaemon> {
-    const dataDir = await mkdtemp(join(tmpdir(), 'stem-e2e-own.'));
-    const daemon = new OwnDaemon(dataDir, await freePort(), env);
+    const daemon = await OwnDaemon.#startOnFreePort(requests, env, []);
+    daemon.#password = (await readFile(join(daemon.dataDir, 'admin-password'), 'utf8')).trim();
+    return daemon;
+  }
+
+  /** One whose administrator the test creates. */
+  static startUnclaimed(requests: APIRequest): Promise<OwnDaemon> {
+    return OwnDaemon.#startOnFreePort(requests, {}, ['unclaimed']);
+  }
+
+  /** Another program can have the port. The next one is tried once; every other failure stands. */
+  static async #startOnFreePort(
+    requests: APIRequest,
+    env: Record<string, string>,
+    claim: string[],
+  ): Promise<OwnDaemon> {
     try {
-      await daemon.#run(requests, []);
-      daemon.#password = (await readFile(join(daemon.dataDir, 'admin-password'), 'utf8')).trim();
+      return await OwnDaemon.#startOn(nextPort(), requests, env, claim);
+    } catch (error) {
+      if (!(error instanceof PortTaken)) throw error;
+      return await OwnDaemon.#startOn(nextPort(), requests, env, claim);
+    }
+  }
+
+  static async #startOn(
+    port: number,
+    requests: APIRequest,
+    env: Record<string, string>,
+    claim: string[],
+  ): Promise<OwnDaemon> {
+    const daemon = new OwnDaemon(await mkdtemp(join(tmpdir(), 'stem-e2e-own.')), port, env);
+    try {
+      await daemon.#run(requests, claim);
     } catch (error) {
       await daemon.remove();
       throw error;
@@ -76,6 +110,9 @@ export class OwnDaemon {
     const out = join(this.dataDir, 'daemon.out');
     const log = createWriteStream(out, { flags: 'a' });
     await once(log, 'open');
+    // A restart writes behind what the daemon wrote before it.
+    const before = (await readFile(out, 'utf8')).length;
+    const output = async () => (await readFile(out, 'utf8')).slice(before);
     const child = spawn(
       join(REPO, 'scripts/e2e-daemon.sh'),
       [this.dataDir, String(this.#port), ...claim],
@@ -89,23 +126,25 @@ export class OwnDaemon {
     this.#process = child;
     const api = await requests.newContext({ baseURL: this.url, ignoreHTTPSErrors: true });
     try {
+      // Only once this daemon listens: before that, another one on the port could answer.
       await expect
         .poll(
-          async () => {
-            if (child.exitCode !== null) {
-              const tail = (await readFile(out, 'utf8')).slice(-4000);
-              throw new Error(`stem exited ${child.exitCode}:\n${tail}`);
-            }
-            return api.get('/__version').then(
-              (r) => r.status(),
-              () => 0,
-            );
-          },
+          async () =>
+            child.exitCode !== null ||
+            ((await output()).includes('Starting HTTPS server') &&
+              (await api.get('/__version').then(
+                (r) => r.ok(),
+                () => false,
+              ))),
           { message: 'the daemon answers', timeout: READY_MS, intervals: [100, 250] },
         )
-        .toBe(200);
+        .toBe(true);
     } finally {
       await api.dispose();
+    }
+    if (child.exitCode !== null) {
+      const why = `stem exited ${child.exitCode}:\n${(await output()).slice(-4000)}`;
+      throw why.includes('address already in use') ? new PortTaken(why) : new Error(why);
     }
   }
 

@@ -10,10 +10,12 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 // maxDeviceRequestBody caps the body that adds or changes a device.
@@ -75,8 +77,8 @@ func (s *Server) deviceRoutes() []route.Route {
 
 // openDevices opens the device list under dataDir. One that cannot be read
 // refuses every change and stops nothing else.
-func openDevices(dataDir string) *device.Store {
-	store, err := device.Open(dataDir)
+func openDevices(dataDir string, trust securedir.Options) *device.Store {
+	store, err := device.Open(dataDir, trust)
 	if err != nil {
 		logging.Error("the device list cannot be used until its file is restored or deleted and Stem is restarted",
 			"event", "device.list_unusable", "path", filepath.Join(dataDir, device.FileName), "error", err)
@@ -194,12 +196,21 @@ func (s *Server) deviceError(err error) error {
 		return apierr.Wrap(err, apierr.Conflict,
 			fmt.Sprintf("There are already %d devices, the most Stem keeps.", device.MaxDevices),
 			"Remove one that is no longer tested, then add this one again.")
+	case errors.Is(err, device.ErrUnusable) && storedfile.Denied(err):
+		return apierr.Wrap(
+			err,
+			apierr.Unavailable,
+			"Stem may not use the file with its device list, so the list cannot be used or changed.",
+			"Make the account Stem runs as the owner of "+filepath.Join(s.dataDir, device.FileName)+
+				" again, then restart Stem.",
+		)
 	case errors.Is(err, device.ErrUnusable):
 		return apierr.Wrap(
 			err,
 			apierr.Unavailable,
 			"Stem cannot read its device list, so it cannot be used or changed.",
-			"Stop Stem, restore a backup or delete "+filepath.Join(s.dataDir, device.FileName)+", then start Stem.",
+			"The file is damaged, or a later version of Stem wrote it. Install that version again, or stop Stem, "+
+				"move "+filepath.Join(s.dataDir, device.FileName)+" away or restore a backup, and start Stem.",
 		)
 	default:
 		return storageError(err, "The device list")

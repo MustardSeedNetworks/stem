@@ -22,6 +22,7 @@ import (
 	fndratelimit "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/stem/internal/api/ratelimit"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -56,15 +57,14 @@ func (s *Server) newRegistrar() *route.Registrar {
 
 // rateLimited refuses a request over its route's limiter, with retry advice.
 func rateLimited(w http.ResponseWriter, r *http.Request, retryAfter time.Duration) {
-	writeError(w, r, errTooManyRequests.WithRetryAfter(retryAfter))
+	writeError(w, r, errTooManyRequests().WithRetryAfter(retryAfter))
 }
 
 // errTooManyRequests is a limiter's refusal; the retry advice is the
 // limiter's own, added per refusal.
-var errTooManyRequests = apierr.New(apierr.RateLimited,
-	"Too many requests from this address in the last minute.",
-	"Wait a moment, then retry.",
-)
+func errTooManyRequests() *apierr.Error {
+	return refuse(apierr.RateLimited, i18n.RefusedTooManyRequests, nil)
+}
 
 // csrfSessionKey keys CSRF tokens by sha256 of the session's access token,
 // read the way the auth layer reads it (the cookie first, then a bearer), which

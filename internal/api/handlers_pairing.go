@@ -60,7 +60,10 @@ type ReflectorPairing struct {
 	// Restored means the pairing came out of a backup: another reflector may
 	// answer to the same code, until it is replaced on one of them.
 	Restored bool `json:"restored,omitempty"`
-	Port     int  `json:"port"`
+	// Unreadable means there is a saved pairing that this version of Stem cannot read, so
+	// the reflector takes no paired tests until a new code is made.
+	Unreadable bool `json:"unreadable,omitempty"`
+	Port       int  `json:"port"`
 	// TwoWay is what an earlier two-way test that did not end holds up: "ending" is other
 	// two-way tests, and "restart" every paired test and the reflector until Stem restarts.
 	TwoWay string `json:"twoWay,omitempty" jsonschema:"enum=ending,enum=restart"`
@@ -199,6 +202,7 @@ func (s *Server) reflectorPairing() ReflectorPairing {
 		Fingerprint: status.Fingerprint,
 		MaxMbps:     status.MaxMbps,
 		Restored:    status.Restored,
+		Unreadable:  status.Unreadable,
 		Port:        sessionPort,
 		TwoWay:      s.twoWay.held(),
 		Firewall: []FirewallCommand{

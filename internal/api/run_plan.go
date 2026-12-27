@@ -32,9 +32,7 @@ const (
 	// stepInconclusive is a step that measured and had nothing to judge the
 	// measurement against. It does not stop the plan.
 	stepInconclusive = "inconclusive"
-	// stepNotJudged is a stored step that an earlier version judged.
-	stepNotJudged = "notJudged"
-	stepSkipped   = "skipped"
+	stepSkipped      = "skipped"
 
 	// runPlanWorker names the supervised worker in the log line an operator
 	// reads when a run faults.
@@ -149,7 +147,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 	if current >= 0 && current < len(s.runPlan.Steps) {
 		step := &s.runPlan.Steps[current]
 		step.Status = stepFailed
-		fault := failed(i18n.InternalFault.Failure())
+		fault := failed(i18n.RunInternalFault.Failure())
 		step.Error, step.Failure = fault.Message, fault.Failure
 		step.Result = stepResponse(*step, &modtypes.Result{Verdict: modtypes.VerdictError, Reason: step.Error})
 		s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
@@ -158,7 +156,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 		s.runPlan.Steps[later].Status = stepSkipped
 	}
 	s.testStatus = statusError
-	s.testError = failed(i18n.InternalFault.Failure())
+	s.testError = failed(i18n.RunInternalFault.Failure())
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""
@@ -496,7 +494,7 @@ func stepStatusOf(verdict modtypes.Verdict) string {
 		return stepPassed
 	case modtypes.VerdictInconclusive:
 		return stepInconclusive
-	case modtypes.VerdictFail, modtypes.VerdictError, modtypes.VerdictNotJudged:
+	case modtypes.VerdictFail, modtypes.VerdictError:
 	}
 	return stepFailed
 }

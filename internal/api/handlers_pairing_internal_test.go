@@ -612,15 +612,17 @@ func TestTheReflectorDoesNotStartWhileAStreamGoesOn(t *testing.T) {
 	if got := status(); got != "ending" {
 		t.Errorf("after a trial that was cut off: %q, want ending", got)
 	}
-	if err := s.startReflector(ReflectorConfig{Profile: "none"}, func() {}); errors.Is(err, errFarEndGoesOn) {
+	start := func() error { return s.startReflector(ReflectorConfig{Profile: "none"}, func() {}) }
+	refused := errFarEndGoesOn().Message
+	if err := start(); err != nil && strings.Contains(err.Error(), refused) {
 		t.Error("a trial that sends nothing any more keeps the reflector from starting")
 	}
 	s.twoWay.unstoppable = 1
 	if got := status(); got != "restart" {
 		t.Errorf("after a trial that may still send: %q, want restart", got)
 	}
-	if err := s.startReflector(ReflectorConfig{Profile: "none"}, func() {}); !errors.Is(err, errFarEndGoesOn) {
-		t.Errorf("start: %v, want %v", err, errFarEndGoesOn)
+	if err := start(); err == nil || !strings.Contains(err.Error(), refused) {
+		t.Errorf("start: %v, want %q", err, refused)
 	}
 }
 

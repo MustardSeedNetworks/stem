@@ -152,6 +152,14 @@ func TestSettingsRestoreRefusalsChangeNothing(t *testing.T) {
 	}
 }
 
+// The reason is the version, not the first field that is new in it.
+func TestSettingsRestoreNamesALaterVersion(t *testing.T) {
+	w := restoreBackup(t, backupServer(t), `{"product":"stem","version":2,"newField":{"a":1}}`)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "A later version of Stem") {
+		t.Errorf("restore = %d %s, want it to name the version", w.Code, w.Body)
+	}
+}
+
 func TestSettingsRestoreIsRefusedDuringARun(t *testing.T) {
 	s := backupServer(t)
 	backup := downloadBackup(t, s)
@@ -169,8 +177,8 @@ func TestSettingsRestorePutsTheUpdateModeBack(t *testing.T) {
 	}
 	w := restoreBackup(t, s, `{"product":"stem","version":1,"updates":"off",
 		"reflector":{"profile":"all","signatureFilter":["all"],"ouiFilter":"","portFilter":0}}`)
-	if w.Code < http.StatusInternalServerError {
-		t.Fatalf("restore = %d %s, want a server error", w.Code, w.Body)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "could not be saved") {
+		t.Fatalf("restore = %d %s, want it to say that the settings could not be saved", w.Code, w.Body)
 	}
 	if got := updateMode(t, s); got != update.ModeAutomatic {
 		t.Errorf("update mode = %q, want it put back", got)

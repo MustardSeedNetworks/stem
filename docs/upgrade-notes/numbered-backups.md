@@ -1,0 +1,1 @@
+- **Backups made before this version:** `stem restore` refuses them. After the update, make a new one with `stem backup`. Keep the old archive only if you may go back to the version that made it.

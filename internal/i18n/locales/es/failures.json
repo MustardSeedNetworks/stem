@@ -3,7 +3,7 @@
     "message": "La prueba falló.",
     "hint": "Consulte los resultados de los pasos y busque la causa en el registro del servicio (`stem logs`)."
   },
-  "internal_fault": {
+  "run_internal_fault": {
     "message": "La ejecución se detuvo por un fallo interno de Stem.",
     "hint": "Repita la prueba una vez. Si vuelve a fallar, ejecute `stem support-bundle` e informe del fallo."
   },
@@ -205,7 +205,15 @@
   },
   "settings_unreadable": {
     "message": "El reflector no está en ejecución: Stem no puede leer su configuración en {{path}} ({{cause}}).",
-    "hint": "Cambie al rol Reflector y guarde de nuevo su configuración; esto sustituye el archivo. O haga que el archivo vuelva a pertenecer a la cuenta con la que se ejecuta Stem y reinicie Stem."
+    "hint": "Haga que el archivo vuelva a pertenecer a la cuenta con la que se ejecuta Stem y reinicie Stem."
+  },
+  "settings_damaged": {
+    "message": "El reflector no está en ejecución: su configuración en {{path}} está dañada.",
+    "hint": "Cambie al rol Reflector, elija la interfaz y el perfil, y active «Iniciar al arrancar». Así se guarda una configuración nueva y Stem conserva el archivo anterior con otro nombre. Después puede volver a desactivar «Iniciar al arrancar»."
+  },
+  "settings_newer": {
+    "message": "El reflector no está en ejecución: una versión posterior de Stem escribió su configuración en {{path}}.",
+    "hint": "Vuelva a instalar la versión de Stem que escribió la configuración. O bien cambie al rol Reflector, elija la interfaz y el perfil, y active «Iniciar al arrancar». Así se guarda una configuración nueva y Stem conserva el archivo anterior con otro nombre. Después puede volver a desactivar «Iniciar al arrancar»."
   },
   "not_promiscuous": {
     "message": "El sistema no permitió que Stem recibiera todas las tramas del puerto.",
@@ -238,9 +246,5 @@
   "address_taken": {
     "message": "La dirección {{address}} ya está en uso en la VLAN: {{user}} respondió por ella.",
     "hint": "Introduzca una dirección libre en la VLAN, que no use ningún otro dispositivo ni otro puerto de este equipo. Algunos routers responden por todas las direcciones. En ese caso, cree en este equipo una interfaz VLAN en el puerto y deje vacía la dirección en la VLAN."
-  },
-  "recorded_before": {
-    "message": "Esto lo registró Stem {{version}}, antes de que los límites se evaluaran así.",
-    "hint": "Repita la prueba."
   }
 }

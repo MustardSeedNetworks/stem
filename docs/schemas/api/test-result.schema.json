@@ -152,6 +152,7 @@
                 "jumbo_mtu",
                 "library_missing",
                 "vlan_stripping",
+                "vlan_file_unreadable",
                 "setup_failed"
               ]
             },
@@ -466,7 +467,6 @@
             "passed",
             "failed",
             "inconclusive",
-            "notJudged",
             "skipped",
             "cancelled"
           ]
@@ -687,8 +687,7 @@
             "pass",
             "fail",
             "inconclusive",
-            "error",
-            "notJudged"
+            "error"
           ]
         },
         "error": {

@@ -33,12 +33,14 @@ export const DEFAULT_ROLE: StemRole = 'reflector';
  * ModeUpdateResponse struct (internal/api/types.go). `status` is
  * "updated" when the mode changed and "unchanged" when the server was
  * already in the requested mode; `previous` is always populated and
- * equals `mode` when status == "unchanged".
+ * equals `mode` when status == "unchanged". `notSaved` means that the role
+ * holds only until the daemon restarts.
  */
 export const ModeUpdateResponseSchema = v.object({
   status: v.string(),
   mode: StemRoleSchema,
   previous: StemRoleSchema,
+  notSaved: v.optional(v.boolean()),
 });
 
 export type ModeUpdateResponse = v.InferOutput<typeof ModeUpdateResponseSchema>;

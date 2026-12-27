@@ -13,7 +13,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
-	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
@@ -120,12 +119,6 @@ func (s *Server) handleRunReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc, err := runreport.Build(record, options)
-	if errors.Is(err, runreport.ErrOtherVersion) && !record.LimitMarks {
-		writeError(w, r, apierr.Wrap(err, apierr.Precondition,
-			"This run cannot be reported. "+failed(i18n.RecordedBy(record.StemVersion)).Message,
-			"Make the report from the new run."))
-		return
-	}
 	if err != nil {
 		writeError(w, r, reportError(err))
 		return

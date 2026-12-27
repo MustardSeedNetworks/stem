@@ -77,6 +77,9 @@ type ModeUpdateResponse struct {
 	Status   string `json:"status"`
 	Mode     string `json:"mode"`
 	Previous string `json:"previous"`
+	// NotSaved means that the role holds only until Stem restarts, because Stem cannot use
+	// the file with the reflector's settings.
+	NotSaved bool `json:"notSaved,omitempty"`
 }
 
 // SettingsResponse for settings queries.
@@ -413,7 +416,7 @@ type TestResultResponse struct {
 	Module   string `json:"module,omitempty"`
 	// Verdict is what the run concluded. It is absent until the run ends, and
 	// for a reflector, which concludes nothing; only "pass" is a pass.
-	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error,enum=notJudged"`
+	Verdict modtypes.Verdict `json:"verdict,omitempty" jsonschema:"enum=pass,enum=fail,enum=inconclusive,enum=error"`
 	// Error is why the verdict is fail or error, Message why it is
 	// inconclusive. Failure is the Error of a run that never got to a test, by its code.
 	Error   string        `json:"error,omitempty"`
@@ -575,7 +578,7 @@ type Stats struct {
 type RunPlanStep struct {
 	TestType string      `json:"testType"`
 	Module   string      `json:"module"`
-	Status   string      `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=notJudged,enum=skipped,enum=cancelled"`
+	Status   string      `json:"status"           jsonschema:"enum=pending,enum=running,enum=passed,enum=failed,enum=inconclusive,enum=skipped,enum=cancelled"`
 	Config   *TestConfig `json:"config,omitempty"`
 	Error    string      `json:"error,omitempty"`
 	// Failure is why the step came to no result, by its code. It is absent for a cause

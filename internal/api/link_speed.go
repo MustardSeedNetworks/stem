@@ -26,6 +26,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/services/servicetest"
 	"github.com/MustardSeedNetworks/stem/internal/services/trafficgen"
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 	"github.com/MustardSeedNetworks/stem/internal/vlantags"
 )
 
@@ -106,6 +107,13 @@ func (s *Server) addLinkSpeeds(ifaces []netif.InterfaceInfo) {
 // saying whether a rate fits, or what a percentage is of, so it is an error.
 func (s *Server) linkSpeed(iface string) (linkspeed.Speed, error) {
 	entered, err := s.linkSpeeds.All()
+	if storedfile.Refused(err) {
+		return linkspeed.Speed{}, apierr.Wrap(err, apierr.Precondition,
+			"Stem cannot use the file with the link speeds entered on this computer: "+
+				"it is damaged, or a later version of Stem wrote it.",
+			"On the interface, enter the speed of the link or clear it. "+
+				"Stem then starts a new file and keeps the old one under another name.").WithField("interface")
+	}
 	if err != nil {
 		return linkspeed.Speed{}, apierr.Wrap(err, apierr.Internal,
 			"The link speeds entered on this computer could not be read.",

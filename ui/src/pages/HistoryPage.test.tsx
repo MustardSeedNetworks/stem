@@ -100,6 +100,27 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+describe('HistoryPage — runs it cannot show', () => {
+  it('says how many there are and where, and never that there are none', async () => {
+    daemon = new FakeRunHistory([]);
+    daemon.leftOut = { count: 2, folder: '/var/lib/stem/runs' };
+    renderWithQueries(<HistoryPage />);
+
+    expect(await screen.findByTestId('history-left-out')).toHaveTextContent(
+      /^2 runs are not shown: another version of Stem .* \/var\/lib\/stem\/runs\.$/,
+    );
+    expect(screen.queryByText('No runs yet')).toBeNull();
+  });
+
+  it('says so beside the runs it shows, in Spanish too', async () => {
+    await i18n.changeLanguage('es');
+    daemon.leftOut = { count: 1, folder: '/var/lib/stem/runs' };
+    await renderHistory();
+
+    expect(screen.getByTestId('history-left-out')).toHaveTextContent(/^No se muestra 1 ejecución/);
+  });
+});
+
 describe('HistoryPage — list + detail', () => {
   it('says the verdict is missing for a run that recorded none, never passed', async () => {
     await renderHistory();
@@ -258,44 +279,6 @@ describe('HistoryPage — list + detail', () => {
     const { runs } = await fetchRuns({ results: true });
     expect(historyToCsv(runs)).toContain('INCONCLUSIVE');
     expect(historyToCsv(runs)).not.toMatch(/pass/i);
-  });
-
-  it('shows a run of an earlier version as not judged, with why and what it measured', async () => {
-    const why = 'recorded by Stem 0.55.0, before limits were judged this way; run the test again';
-    daemon.runs = [
-      storedRun({
-        id: 'old',
-        testType: 'y1564_config',
-        verdict: 'notJudged',
-        error: why,
-        result: {
-          status: 'completed',
-          verdict: 'notJudged',
-          steps: [
-            {
-              testType: 'y1564_config',
-              module: 'servicetest',
-              status: 'notJudged',
-              result: {
-                status: 'completed',
-                verdict: 'notJudged',
-                message: why,
-                data: { steps: [{ flrPct: 0.125 }] },
-              },
-            },
-          ],
-        },
-      }),
-    ];
-    await renderHistory();
-    expect(within(row(/y1564_config/)).getByText('Not judged')).toBeVisible();
-    await waitFor(() => expect(within(detail()).getByText('0.125')).toBeVisible());
-    expect(within(detail()).getAllByText(why)).toHaveLength(2);
-    expect(detail().textContent).not.toMatch(/pass|fail/i);
-    const csv = historyToCsv((await fetchRuns({ results: true })).runs);
-    expect(csv).toContain('NOT JUDGED');
-    expect(csv).toContain(why);
-    expect(csv).toContain('0.125');
   });
 
   it("gives the reasons of a run in the page's language", async () => {

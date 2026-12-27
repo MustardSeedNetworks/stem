@@ -11,11 +11,9 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"math"
 	"math/big"
@@ -26,15 +24,19 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
 const (
 	dirName      = "session"
 	pairingFile  = "pairing.json"
 	restoredFile = "restored"
-	maxStateSize = 64 << 10
+	// MaxFileBytes bounds the file of a pairing, on either side.
+	MaxFileBytes = 64 << 10
 	// validity is long because nothing checks it: the test master pins this
 	// exact certificate, and the pairing ends when it is replaced.
 	validity = 100 * 365 * 24 * time.Hour
@@ -46,8 +48,27 @@ const (
 const (
 	File         = dirName + "/" + pairingFile
 	RestoredFile = dirName + "/" + restoredFile
-	RestoredMark = "true"
 )
+
+type restoredMark struct {
+	Restored bool `json:"restored"`
+}
+
+// RestoredMark is what [RestoredFile] holds.
+func RestoredMark() ([]byte, error) {
+	return storedfile.Encode(fileKind(), restoredMark{Restored: true})
+}
+
+// CheckFile refuses what a [Store] refuses of [File] or of a file in [DevicesDir]. The
+// error says nothing of what a damaged one holds.
+func CheckFile(name string, data []byte) error {
+	if name == File {
+		_, err := storedfile.Decode[savedPairing](fileKind(), name, data)
+		return err
+	}
+	_, err := storedfile.Decode[savedDevice](fileKind(), name, data)
+	return err
+}
 
 // InDir reports whether name, relative to the data directory, is where pairings are
 // kept.
@@ -57,7 +78,7 @@ func InDir(name string) bool { return strings.HasPrefix(name, dirName+"/") }
 var ErrNotPaired = errors.New("this computer is not paired")
 
 // errDamaged says nothing of the file, which holds a key or a secret.
-var errDamaged = errors.New("the saved pairing is damaged: pair again")
+var errDamaged = fmt.Errorf("%w: the saved pairing is damaged: pair again", fileformat.ErrUnreadable)
 
 // Pairing is the reflector's half: the certificate of its session listener and
 // what it needs to recognize the secret, which it does not keep.
@@ -129,7 +150,7 @@ func (s *Store) Create(address string, maxMbps float64) (*Pairing, Code, error) 
 	if _, err = code.Encode(); err != nil {
 		return nil, Code{}, err
 	}
-	if err = errors.Join(s.write(pairingFile, saved), s.remove(restoredFile)); err != nil {
+	if err = errors.Join(replace(s, pairingFile, saved), s.remove(restoredFile)); err != nil {
 		return nil, Code{}, err
 	}
 	return pairing, code, nil
@@ -137,24 +158,30 @@ func (s *Store) Create(address string, maxMbps float64) (*Pairing, Code, error) 
 
 // Load is the reflector's pairing, or [ErrNotPaired].
 func (s *Store) Load() (*Pairing, error) {
-	var saved savedPairing
-	if err := s.read(pairingFile, &saved); err != nil {
+	saved, err := read[savedPairing](s, pairingFile)
+	if err != nil {
 		return nil, err
 	}
 	pairing, err := saved.open()
 	if err != nil {
 		return nil, err
 	}
-	var marked bool
-	if err = s.read(restoredFile, &marked); err != nil && !errors.Is(err, ErrNotPaired) {
+	marked, err := read[restoredMark](s, restoredFile)
+	if err != nil && !errors.Is(err, ErrNotPaired) {
 		return nil, err
 	}
-	pairing.Restored = marked
+	pairing.Restored = marked.Restored
 	return pairing, nil
 }
 
 // Remove ends the reflector's pairing. Every copy of its code stops working.
 func (s *Store) Remove() error { return s.remove(pairingFile) }
+
+// Check refuses a pairing that no reflector could serve.
+func (s savedPairing) Check() error {
+	_, err := s.open()
+	return err
+}
 
 func (s savedPairing) open() (*Pairing, error) {
 	if s.MaxMbps < 0 || math.IsNaN(s.MaxMbps) {
@@ -207,7 +234,10 @@ func newCertificate() ([]byte, []byte, error) {
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}), nil
 }
 
-func (s *Store) write(name string, state any) error {
+func fileKind() storedfile.Kind { return storedfile.FirstSecret(MaxFileBytes) }
+
+// replace writes a pairing that a person makes. One that cannot be read is kept beside it.
+func replace[T any](s *Store, name string, state T) error {
 	dataDir, err := securedir.Canonical(s.dataDir, s.trust)
 	if err != nil {
 		return fmt.Errorf("open the data directory: %w", err)
@@ -218,37 +248,26 @@ func (s *Store) write(name string, state any) error {
 			return fmt.Errorf("make the session directory: %w", err)
 		}
 	}
-	data, err := json.Marshal(state)
-	if err != nil {
-		return fmt.Errorf("save the pairing: %w", err)
-	}
-	if err = securedir.WriteFile(file, data, s.trust); err != nil {
+	if err = storedfile.Replace(fileKind(), file, state, s.trust); err != nil {
 		return fmt.Errorf("save the pairing: %w", err)
 	}
 	return nil
 }
 
-func (s *Store) read(name string, state any) error {
-	dataDir, err := securedir.Canonical(s.dataDir, s.trust)
-	if err != nil {
-		return fmt.Errorf("open the data directory: %w", err)
+// read says nothing of what a damaged file holds, which is a key or a secret.
+func read[T any](s *Store, name string) (T, error) {
+	file := filepath.Join(s.dataDir, dirName, filepath.FromSlash(name))
+	state, err := storedfile.Read[T](fileKind(), file, s.trust)
+	switch {
+	case err == nil:
+		return state, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return state, ErrNotPaired
+	case storedfile.Damaged(err):
+		return state, errDamaged
+	default:
+		return state, fmt.Errorf("read the pairing: %w", err)
 	}
-	file, err := securedir.OpenFile(filepath.Join(dataDir, dirName, name), os.O_RDONLY, s.trust)
-	if errors.Is(err, fs.ErrNotExist) {
-		return ErrNotPaired
-	}
-	if err != nil {
-		return fmt.Errorf("read the pairing: %w", err)
-	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, maxStateSize))
-	if err != nil {
-		return fmt.Errorf("read the pairing: %w", err)
-	}
-	if json.Unmarshal(data, state) != nil {
-		return errDamaged
-	}
-	return nil
 }
 
 func (s *Store) remove(name string) error {

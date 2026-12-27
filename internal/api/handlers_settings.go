@@ -126,12 +126,20 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 	state := savedReflectorState{ReflectorConfig: s.reflectorConfig, Mode: s.bootMode}
 	s.statsMu.RUnlock()
 
-	if state.Mode != req.Mode {
+	// Settings that Stem refused stay as they are, so the role then holds until a restart.
+	notSaved := s.refusedSettings() != nil
+	if state.Mode != req.Mode && !notSaved {
 		state.Mode = req.Mode
 		if err := s.saveReflectorState(state); err != nil {
 			writeError(w, r, storageError(err, "The role"))
 			return
 		}
+	}
+	if notSaved {
+		// Settings entered later are saved with this role.
+		s.statsMu.Lock()
+		s.bootMode = req.Mode
+		s.statsMu.Unlock()
 	}
 
 	// No-op same-mode: short-circuit before tearing anything down.
@@ -141,6 +149,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 			Status:   "unchanged",
 			Mode:     req.Mode,
 			Previous: oldMode,
+			NotSaved: notSaved,
 		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 		return
@@ -168,6 +177,7 @@ func (s *Server) handleModeUpdate(w http.ResponseWriter, r *http.Request) {
 		Status:   "updated",
 		Mode:     req.Mode,
 		Previous: oldMode,
+		NotSaved: notSaved,
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, resp)
 }

@@ -50,11 +50,12 @@ func everyFailure() []i18n.Failure {
 		i18n.AnswersOnPort(4000, 3842),
 		i18n.AnswersOnlyVendor("00:c0:17", "eth1"),
 		i18n.AddressTakenBy("192.0.2.20", "00:c0:17:01:02:03"),
-		i18n.RecordedBy("0.55.0"),
 		i18n.CannotReadSettings("/var/lib/stem/reflector.json", "permission denied"),
+		i18n.DamagedSettings("/var/lib/stem/reflector.json"),
+		i18n.LaterSettings("/var/lib/stem/reflector.json"),
 	}
 	for _, plain := range []i18n.Plain{
-		i18n.TestFailed, i18n.InternalFault, i18n.CriteriaNotMet, i18n.NothingSent, i18n.NoReturn,
+		i18n.TestFailed, i18n.RunInternalFault, i18n.CriteriaNotMet, i18n.NothingSent, i18n.NoReturn,
 		i18n.NoNeighbor, i18n.NoRoute, i18n.NoBroadcast, i18n.NotPromiscuous,
 		i18n.LinkDropped, i18n.PortGone, i18n.PortOff, i18n.LinkLost,
 		i18n.ProgramRemoved, i18n.DeviceChanged, i18n.NoIPv4, i18n.Refused, i18n.RefusedCode,

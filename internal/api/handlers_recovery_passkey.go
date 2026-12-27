@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
@@ -64,19 +65,14 @@ func (s *Server) handleRecoveryPasskeyFinish(w http.ResponseWriter, r *http.Requ
 	browser := recoveryBrowser(r)
 	session, ok := s.takePasskeyCeremony(w, r, passkey.Recovery, "")
 	if !ok {
-		writeError(w, r, errCeremonyExpired)
+		writeError(w, r, errCeremonyExpired())
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodySize)
 	_, credential, err := s.passkeys.FinishLogin(s.authManager.ResolvePasskey, session, r)
 	if err != nil {
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		writeError(w, r, apierr.Wrap(
-			err,
-			apierr.Unauthenticated,
-			"The passkey could not be verified.",
-			"Use a passkey registered for this daemon. Without one, ask an administrator, or reset the password with the recovery file.",
-		))
+		writeError(w, r, refuse(apierr.Unauthenticated, i18n.RefusedRecoveryPasskeyRefused, nil).WithCause(err))
 		return
 	}
 	// As at sign-in, the updated counter is durable before the proof counts.
@@ -86,9 +82,7 @@ func (s *Server) handleRecoveryPasskeyFinish(w http.ResponseWriter, r *http.Requ
 	}
 	grant, err := s.passkeyGrants.Issue(s.authManager.GetUsername(), browser)
 	if err != nil {
-		writeError(w, r, apierr.Wrap(err, apierr.RateLimited,
-			"Too many password resets are in progress.",
-			"Wait a few minutes, then start again."))
+		writeError(w, r, refuse(apierr.RateLimited, i18n.RefusedRecoveryBusy, nil).WithCause(err))
 		return
 	}
 	setPasskeyCookie(w, passkey.Recovery, browser, int(recovery.GrantTTL/time.Second))
@@ -126,9 +120,7 @@ func (s *Server) handleRecoveryPasskeyComplete(w http.ResponseWriter, r *http.Re
 	case errors.Is(err, recovery.ErrNoGrant):
 		setPasskeyCookie(w, passkey.Recovery, "", -1)
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, "")
-		writeError(w, r, apierr.Wrap(err, apierr.Unauthenticated,
-			"The passkey proof is missing or has expired.",
-			"Start again and sign in with your passkey."))
+		writeError(w, r, refuse(apierr.Unauthenticated, i18n.RefusedRecoveryProofExpired, nil).WithCause(err))
 		return
 	case s.writePasswordStepError(w, r, username, err):
 		return

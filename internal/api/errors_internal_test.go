@@ -229,9 +229,14 @@ func TestStorageError(t *testing.T) {
 		t.Errorf("permission failure = %+v, want permission_denied naming the path", e)
 	}
 
-	other := storageError(errors.New("disk exploded"), "The setting")
-	if e, ok := apierr.As(other); !ok || e.Code != apierr.Internal || !strings.Contains(e.Message, "The setting") {
-		t.Errorf("unrecognised failure = %+v, want an internal fault naming what was not saved", e)
+	for _, err := range []error{
+		errors.New("disk exploded"),
+		&fs.PathError{Op: "write", Path: "/var/lib/stem/update.json", Err: syscall.ENOSPC},
+	} {
+		other := storageError(err, "The setting")
+		if e, ok := apierr.As(other); !ok || e.Code != apierr.Internal || !strings.Contains(e.Message, "The setting") {
+			t.Errorf("%v = %+v, want an internal fault naming what was not saved", err, e)
+		}
 	}
 }
 

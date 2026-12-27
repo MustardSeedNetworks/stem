@@ -168,8 +168,8 @@ type Server struct {
 	runOrigin       runOrigin // What the run in flight is recorded with; guarded by statsMu
 	runStartedAt    time.Time // When the run in flight began; the daemon's own clock (#1333)
 	testResult      *TestResultResponse
-	stateUnreadable bool       // reflector.json could not be loaded at start; guarded by statsMu
-	testError       runFailure // classified cause of the failed run, reported on /api/v1/stats
+	stateRefused    *failureError // why reflector.json was not loaded at start; guarded by statsMu
+	testError       runFailure    // classified cause of the failed run, reported on /api/v1/stats
 	runPlan         *runPlan
 	startTime       time.Time
 	selectedIface   string
