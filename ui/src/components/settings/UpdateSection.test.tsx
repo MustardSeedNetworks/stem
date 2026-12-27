@@ -294,6 +294,22 @@ describe('UpdateSection', () => {
     expect(await screen.findByTestId('settings-update-last-attempt')).toHaveTextContent(text);
   });
 
+  it('names an attempt that failed before it knew the release', async () => {
+    const lastAttempt = {
+      at: '2026-12-16T03:10:00Z',
+      outcome: 'failed',
+      from: '0.45.1',
+      cause: 'failed',
+      error: 'the release source did not answer',
+    };
+    daemon({ [UPDATE_ENDPOINT]: () => jsonResponse(state({ lastAttempt })) });
+    render(<UpdateSection />);
+
+    expect(await screen.findByTestId('settings-update-last-attempt')).toHaveTextContent(
+      'the release source did not answer',
+    );
+  });
+
   it('says that an update was cut off, and how to finish it', async () => {
     const lastAttempt = {
       at: '2026-12-16T03:10:00Z',

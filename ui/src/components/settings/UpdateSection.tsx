@@ -50,7 +50,7 @@ function attemptBesideUndone({ lastAttempt, undone }: UpdateState): Status | nul
   const told =
     lastAttempt?.cause !== 'in_use' &&
     (lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined);
-  return told && lastAttempt?.to === undone?.version ? null : lastAttempt;
+  return told && undone !== null && lastAttempt?.to === undone.version ? null : lastAttempt;
 }
 
 function LastAttempt({ attempt }: { attempt: Status | null }): ReactElement | null {
