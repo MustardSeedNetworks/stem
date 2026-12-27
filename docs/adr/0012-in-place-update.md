@@ -367,9 +367,10 @@ and never a test run:
 
 Undoing an update restores the data directory from before it, with exceptions
 (`KeepOnRollback` in `internal/updatepolicy`): who may sign in (`auth`, `setup`,
-`recovery`), the API tokens, the approved interfaces, and the logs. A changed
-password, a removed passkey or a revoked token stays that way, and the failed
-version's log says why it was undone.
+`recovery`), the API tokens, the approved interfaces, the license, and the logs. A
+changed password, a removed passkey or a revoked token stays that way, a license key
+entered since the update stays too, and the failed version's log says why it was
+undone.
 
 - **The older release reads the newer files.** The credential store has kept its
   format since roots v0.72.0, which 0.54.0 uses. A release that changes the format

@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
 )
 
@@ -42,7 +43,7 @@ func prepare() error {
 	if err != nil {
 		return err
 	}
-	key, err := licensetest.Key(priv, time.Now().Add(lasts))
+	key, err := licensetest.Key(priv, license.TierProfessional, time.Now().Add(lasts))
 	if err != nil {
 		return err
 	}

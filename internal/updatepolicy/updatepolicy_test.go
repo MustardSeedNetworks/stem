@@ -12,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/auth"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
+	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
@@ -28,7 +29,7 @@ func TestUndoingAnUpdateKeepsWhoMaySignIn(t *testing.T) {
 	}
 	for _, name := range []string{
 		filepath.Base(paths.Store), filepath.Base(paths.Setup), filepath.Base(paths.Recovery),
-		"api-tokens", "campaigns", ifapproval.FileName,
+		"api-tokens", "campaigns", ifapproval.FileName, license.FileName,
 	} {
 		if !slices.Contains(product.KeepOnRollback, name) {
 			t.Errorf("%s goes back to an older state when an update is undone", name)

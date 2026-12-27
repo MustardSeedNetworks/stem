@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-// Package licensetest activates paid licenses signed with a throwaway key, for
-// tests of what Stem says and grants around a license's end. The production
-// key cannot sign in a test.
+// Package licensetest issues license keys for tests, signed with a throwaway
+// key that no installation trusts. The production key cannot sign in a test.
 package licensetest
 
 import (
@@ -10,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -19,51 +19,92 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/license"
 )
 
-// PaidManager returns a manager with an activated Professional license that
-// ends at exp; zero is one without an end. To see it expire, call this and let
-// the time pass in a synctest bubble.
-func PaidManager(t testing.TB, exp time.Time) *license.Manager {
+// Issuer signs license keys with a key of its own.
+type Issuer struct {
+	verifier *fnd.Verifier
+	key      ed25519.PrivateKey
+}
+
+// NewIssuer returns an issuer that only its own managers trust.
+func NewIssuer(t testing.TB) Issuer {
 	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatalf("generate key: %v", err)
 	}
-	policy, dir := license.Policy(), t.TempDir()
+	return Issuer{verifier: fnd.NewVerifier(pub, license.Policy()), key: priv}
+}
+
+// Key is a license for tier that ends at exp; zero is one without an end.
+func (i Issuer) Key(t testing.TB, tier license.Tier, exp time.Time) string {
+	t.Helper()
+	key, err := Key(i.key, tier, exp)
+	if err != nil {
+		t.Fatalf("sign the license: %v", err)
+	}
+	return key
+}
+
+// Manager loads the license in dir and accepts this issuer's keys.
+func (i Issuer) Manager(t testing.TB, dir string) *license.Manager {
+	t.Helper()
 	trust, err := auth.Trust(dir)
 	if err != nil {
 		t.Fatalf("trust: %v", err)
 	}
-	mgr, err := fnd.NewManagerWithDir(fnd.NewVerifier(pub, policy), policy, dir, trust)
+	mgr, err := fnd.NewManagerWithDir(i.verifier, license.Policy(), dir, trust)
 	if err != nil {
 		t.Fatalf("license manager: %v", err)
 	}
+	return mgr
+}
 
-	key, err := Key(priv, exp)
-	if err != nil {
-		t.Fatalf("sign the license: %v", err)
-	}
-	if res := mgr.Activate(key); !res.Success {
+// PaidManager returns a manager with an activated Professional license that
+// ends at exp; zero is one without an end. To see it expire, call this and let
+// the time pass in a synctest bubble.
+func PaidManager(t testing.TB, exp time.Time) *license.Manager {
+	t.Helper()
+	issuer := NewIssuer(t)
+	mgr := issuer.Manager(t, t.TempDir())
+	if res := mgr.Activate(issuer.Key(t, license.TierProfessional, exp)); !res.Success {
 		t.Fatalf("activate: %s", res.Message)
 	}
 	return mgr
 }
 
-// Key is a Professional license signed with priv that ends at exp; zero is one
+// Key is a license for tier signed with priv that ends at exp; zero is one
 // without an end.
-func Key(priv ed25519.PrivateKey, exp time.Time) (string, error) {
+func Key(priv ed25519.PrivateKey, tier license.Tier, exp time.Time) (string, error) {
 	policy := license.Policy()
-	_, code, _ := policy.FeaturesForTier(int(license.TierProfessional))
+	_, code, ok := policy.FeaturesForTier(int(tier))
+	if !ok {
+		return "", fmt.Errorf("tier %s has no product code", tier)
+	}
 	payload := fnd.Payload{
 		Version:  1,
 		Product:  policy.ProductName,
 		Code:     code,
 		Serial:   "TEST",
-		Tier:     int(license.TierProfessional),
+		Tier:     int(tier),
 		IssuedAt: time.Now().Add(-time.Hour).Unix(),
 	}
 	if !exp.IsZero() {
 		payload.ExpiresAt = exp.Unix()
 	}
+	return sign(priv, payload)
+}
+
+// Sign is a key with exactly this payload, whatever Stem's policy says of it.
+func (i Issuer) Sign(t testing.TB, payload fnd.Payload) string {
+	t.Helper()
+	key, err := sign(i.key, payload)
+	if err != nil {
+		t.Fatalf("sign the license: %v", err)
+	}
+	return key
+}
+
+func sign(priv ed25519.PrivateKey, payload fnd.Payload) (string, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return "", err

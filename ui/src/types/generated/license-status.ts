@@ -23,4 +23,19 @@ export interface LicenseStatus {
   expiresAt?: string;
   message?: string;
   hint?: string;
+  reason?:
+    | 'malformed'
+    | 'bad_signature'
+    | 'unsupported_version'
+    | 'wrong_product'
+    | 'unknown_tier'
+    | 'code_mismatch'
+    | 'expired'
+    | 'withdrawn'
+    | 'trial_used'
+    | 'wrong_device'
+    | 'no_machine_id'
+    | 'machine_id_unreadable'
+    | 'no_machine_guid'
+    | 'no_platform_uuid';
 }

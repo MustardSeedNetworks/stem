@@ -129,15 +129,40 @@ describe('LicenseSection — real locale copy', () => {
       daysRemaining: 0,
       deviceHash: 'abcdef0123456789',
       features: ['reflector'],
-      message: 'It was activated on a different machine.',
-      hint: 'Activate your license key again on this device.',
+      message: 'The license file cannot be read.',
+      hint: 'Enter your current license key.',
     });
     renderSection();
 
     expect(await screen.findByText('Not in force')).toBeInTheDocument();
     const problem = screen.getByTestId('license-problem');
-    expect(problem).toHaveTextContent('It was activated on a different machine.');
-    expect(problem).toHaveTextContent('Activate your license key again on this device.');
+    expect(problem).toHaveTextContent('The license file cannot be read.');
+    expect(problem).toHaveTextContent('Enter your current license key.');
+  });
+
+  it('sets the commands of a hint in the code font', async () => {
+    stubLicense({
+      activated: false,
+      isTrialMode: false,
+      tier: 0,
+      trialAvailable: false,
+      daysRemaining: 0,
+      deviceHash: '',
+      features: ['reflector'],
+      reason: 'no_machine_id',
+      message: 'unused',
+      hint: 'unused',
+    });
+    renderSection();
+
+    const problem = await screen.findByTestId('license-problem');
+    const commands = [...problem.querySelectorAll('code')].map((code) => code.textContent);
+    expect(commands).toEqual([
+      'systemd-machine-id-setup',
+      'dbus-uuidgen --ensure=/etc/machine-id',
+      'systemd-id128 new',
+    ]);
+    expect(problem).not.toHaveTextContent('`');
   });
 
   it('localizes a paid licence: badge and expiry label', async () => {

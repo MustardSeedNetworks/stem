@@ -39,6 +39,7 @@ export interface Status {
   error?: string;
   cause?: string;
   process?: number;
+  nextTry?: string;
 }
 export interface RollbackPoint {
   version: string;

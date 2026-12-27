@@ -108,8 +108,10 @@ func displayLicenseStatus(status api.LicenseStatus) {
 		_, _ = fmt.Fprintln(os.Stdout, "  stem license --activate MSN1.<payload>.<signature>")
 	}
 
-	_, _ = fmt.Fprintf(os.Stdout, "\nDevice ID: %s\n", status.DeviceHash)
-	_, _ = fmt.Fprintf(os.Stdout, "Platform:  %s\n", status.Platform)
+	if status.DeviceHash != "" {
+		_, _ = fmt.Fprintf(os.Stdout, "\nDevice ID: %s\n", status.DeviceHash)
+		_, _ = fmt.Fprintf(os.Stdout, "Platform:  %s\n", status.Platform)
+	}
 
 	if len(status.Features) > 0 {
 		_, _ = fmt.Fprintf(os.Stdout, "\nEnabled Features:\n")
@@ -208,6 +210,9 @@ func licenseOffline(flags licenseCmdFlags) error {
 	}
 
 	mgr, err := loadLicenseAsReader()
+	if reject, ok := errors.AsType[*fndlicense.RejectError](err); ok {
+		return reportFailure(apierr.Wrap(err, apierr.Unavailable, reject.Message, reject.Hint()))
+	}
 	if err != nil {
 		return reportFailure(apierr.Wrap(err, apierr.Unavailable,
 			fmt.Sprintf("Licensing cannot start on this host: %v.", err),

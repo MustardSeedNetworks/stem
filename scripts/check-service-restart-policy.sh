@@ -66,7 +66,7 @@ fi
 
 # The banner said "installed successfully" whatever the unit was doing. Judge
 # the output, not the prose: comment lines may name the old string to explain it.
-if grep -v '^[[:space:]]*#' "${POSTINSTALL}" | grep -qi 'installed successfully'; then
+if grep -v '^[[:space:]]*#' "${POSTINSTALL}" | grep -i 'installed successfully' >/dev/null; then
 	fail "${POSTINSTALL} claims success unconditionally; say what is actually true"
 fi
 

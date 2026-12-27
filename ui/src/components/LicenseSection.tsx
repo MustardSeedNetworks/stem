@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { LICENSE_ENDPOINT, useLicense } from '../contexts/LicenseContext';
 import { type ApiError, failureFromResponse, toActionError } from '../lib/apiError';
 import { licenseEnd } from '../lib/licenseEnd';
+import { licenseReason } from '../lib/licenseReason';
 import { authFetch } from '../stores/auth-store';
 import type { LicenseStatus } from '../types/generated/license-status';
 import { logWarn } from '../utils/logger';
@@ -43,23 +44,50 @@ const TRIAL_DAYS = 14;
 
 type ActivationResult = { ok: true; message: string } | { ok: false; error: ApiError };
 
+function replyNotJSON(error: unknown): null {
+  logWarn('license-reply-not-json', {
+    component: 'LicenseSection',
+    additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
+  });
+  return null;
+}
+
 /**
  * Reads an activation/trial reply into success or a reason. A refusal is a
  * non-2xx with the daemon's failure body (`field: licenseKey` when the key
- * itself is at fault, with the typed licence reason's message and next step).
+ * itself is at fault), and `reason` when there is a known one, which is said in
+ * the page's language.
  */
-async function readActivation(response: Response): Promise<ActivationResult> {
+async function readActivation(
+  response: Response,
+  t: TFunction<['common', 'settings', 'errors']>,
+  locale: string,
+): Promise<ActivationResult> {
   if (!response.ok) {
-    return { ok: false, error: await failureFromResponse(response) };
+    const body = (await response.clone().json().catch(replyNotJSON)) as {
+      reason?: unknown;
+      expiresAt?: string;
+    } | null;
+    const error = await failureFromResponse(response);
+    const reason = licenseReason(body?.reason);
+    return {
+      ok: false,
+      error: reason
+        ? {
+            ...error,
+            message: t(`errors:license.reason.${reason}.message`, {
+              date: body?.expiresAt ? licenseEnd(body.expiresAt, locale) : '',
+            }),
+            hint: t(`errors:license.reason.${reason}.hint`),
+          }
+        : error,
+    };
   }
   let body: { message?: string } = {};
   try {
     body = (await response.json()) as typeof body;
   } catch (error) {
-    logWarn('license-reply-not-json', {
-      component: 'LicenseSection',
-      additionalData: { error: error instanceof Error ? error.message : 'parse failed' },
-    });
+    replyNotJSON(error);
   }
   return { ok: true, message: body.message ?? '' };
 }
@@ -154,23 +182,45 @@ function LicenseDetails({ licenseInfo }: LicenseStatusProps): ReactElement | nul
           </span>
         </div>
       )}
-      <div className="flex justify-between">
-        <span className="text-text-muted">{t('settings:license.deviceId')}</span>
-        <span className="font-mono text-xs">{licenseInfo.deviceHash.slice(0, 8)}...</span>
-      </div>
+      {licenseInfo.deviceHash ? (
+        <div className="flex justify-between">
+          <span className="text-text-muted">{t('settings:license.deviceId')}</span>
+          <span className="font-mono text-xs">{licenseInfo.deviceHash.slice(0, 8)}...</span>
+        </div>
+      ) : null}
     </dl>
+  );
+}
+
+/** A hint with its commands in the code font: the text font draws `--` as one dash. */
+function HintText({ text }: { text: string }): ReactElement {
+  const parts = text.split('`').map((part, index) => ({ part, command: index % 2 === 1 }));
+  return (
+    <p>
+      {parts.map(({ part, command }) =>
+        command ? (
+          <code key={part} className="break-words rounded bg-surface-sunken px-1 font-mono text-xs">
+            {part}
+          </code>
+        ) : (
+          part
+        ),
+      )}
+    </p>
   );
 }
 
 /** Why the saved license or trial is not in force; LicenseTerm says when one expired. */
 function LicenseProblem({ licenseInfo }: LicenseStatusProps): ReactElement | null {
+  const { t } = useTranslation(['common', 'settings', 'errors']);
   if (licenseInfo.activated || licenseInfo.term === 'expired' || !licenseInfo.hint) {
     return null;
   }
+  const reason = licenseReason(licenseInfo.reason);
   return (
     <div className="stack-xs text-sm" data-testid="license-problem">
-      <p>{licenseInfo.message}</p>
-      <p>{licenseInfo.hint}</p>
+      <p>{reason ? t(`errors:license.reason.${reason}.message`) : licenseInfo.message}</p>
+      <HintText text={reason ? t(`errors:license.reason.${reason}.hint`) : licenseInfo.hint} />
     </div>
   );
 }
@@ -279,6 +329,7 @@ function MessageDisplay({
 
 export function LicenseSection(): ReactElement {
   const { t } = useTranslation(['common', 'settings', 'errors']);
+  const locale = useLocale();
   const { refresh } = useLicense();
   const [licenseInfo, setLicenseInfo] = useState<LicenseInfo | null>(null);
   const [licenseKey, setLicenseKey] = useState('');
@@ -325,7 +376,7 @@ export function LicenseSection(): ReactElement {
     clear();
     setSuccess(null);
     try {
-      const result = await readActivation(await request());
+      const result = await readActivation(await request(), t, locale);
       if (result.ok) {
         setSuccess(result.message);
         afterSuccess();
