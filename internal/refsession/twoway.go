@@ -307,6 +307,8 @@ func (c *Client) StartTrial(ctx context.Context, t Trial) error {
 	if !answer.listening {
 		return &TrialError{Failure: answer.counts.Failure}
 	}
+	// It heard this end just now: no message is due before the trial's first frames can say so.
+	c.answered.heard()
 	// Beside the trial's frames the acknowledgement of that answer could be lost again and
 	// again, and the reflector's counts would have to wait for it.
 	select {

@@ -156,11 +156,16 @@ func TestTheFramesOfATwoWayTrialAreASignOfTheReflector(t *testing.T) {
 		p := &twoWayPath{untilStop: true, sending: make(chan struct{}), cancelled: make(chan struct{})}
 		exec := certify.NewExecutorWithDataplane(p)
 		ended := make(chan struct{})
+		p.arrived.Store(1000) // Of the trial before, until this one sets the counts back.
+		p.answering.Store(1000)
 		go func() {
 			_, _ = exec.Execute(certify.TestTwoWay, p.asked(100, 100))
 			close(ended)
 		}()
 		<-p.sending
+		time.Sleep(time.Second)
+		p.arrived.Store(0)
+		p.answering.Store(0)
 		time.Sleep(time.Second)
 		if signs := p.signs.Load(); signs != 0 {
 			t.Errorf("%d signs without a frame", signs)

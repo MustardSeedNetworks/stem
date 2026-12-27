@@ -100,20 +100,21 @@ func (e *Executor) runTwoWay(cfg *modtypes.TestConfig) (modtypes.Judged, error) 
 func (e *Executor) noteFrames(farEnd twoway.Reflector) func() {
 	const lookEvery = 50 * time.Millisecond
 	done := make(chan struct{})
+	before, answersBefore := e.dp.TwoWayFramesHeard() // Those of the trial before, until this one starts.
 	var watch sync.WaitGroup
 	watch.Go(func() {
 		look := time.NewTicker(lookEvery)
 		defer look.Stop()
-		var before, answersBefore uint64
 		for {
 			select {
 			case <-done:
 				return
 			case <-look.C:
-				if heard, answers := e.dp.TwoWayFramesHeard(); heard != before {
-					farEnd.Heard(answers != answersBefore)
-					before, answersBefore = heard, answers
+				heard, answers := e.dp.TwoWayFramesHeard()
+				if heard > before {
+					farEnd.Heard(answers > answersBefore)
 				}
+				before, answersBefore = heard, answers
 			}
 		}
 	})

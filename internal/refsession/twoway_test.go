@@ -577,6 +577,27 @@ func TestAReflectorThatWaitsForTheLastFramesSaysThatItIsThere(t *testing.T) {
 	}
 }
 
+// On a long way the reflector's first frames take a while. Its answer that it listens covers it.
+func TestATestMasterSaysNothingBesideTheFirstFramesOfATrial(t *testing.T) {
+	t.Parallel()
+	r := startFarEnd(t, counting)
+	var said atomic.Bool
+	code := r.code
+	code.Address = between(t, code.Address,
+		overheard{silence: new(atomic.Bool), said: &said},
+		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)})
+	client := open(t, code, twoWayRequest())
+	time.Sleep(400 * time.Millisecond) // The next message is due 0.35 s after the trial's start.
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+		t.Fatal(err)
+	}
+	said.Store(false)
+	time.Sleep(600 * time.Millisecond)
+	if said.Load() {
+		t.Error("the test master sent a message beside the first frames")
+	}
+}
+
 // A message beside a trial's frames may be lost again and again, and would hold up those after
 // the trial.
 func TestATestMasterSaysNothingWhileItHearsTheReflector(t *testing.T) {
