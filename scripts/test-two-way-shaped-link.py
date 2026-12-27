@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Measure links whose limit and loss are known with the two-way test.
+
+usage: sudo scripts/test-two-way-shaped-link.py STEM
+
+Two stem programs are joined by a switch whose ports limit the rate or lose frames, each
+direction by itself. The test has to find what was set, and the switch's own counters are
+the second source. Then each end is killed, and the pairing is taken away. Linux only.
+"""
+
+import json
+import math
+import signal
+import sys
+import time
+import urllib.error
+
+from two_way_ends import (
+    ADDRESS,
+    MASTER,
+    REFLECTOR,
+    STOPS_WITHIN,
+    SWITCH,
+    ends,
+    finished,
+    kept,
+    measured,
+    reflect,
+    run,
+)
+
+FRAME, SECONDS = 1514 + 4, 5  # Rates are of whole frames with their check sequence.
+GAP = 20  # The preamble and the gap between frames, which take the line's time too.
+LINK = {"up": 20.0, "down": 100.0}  # Mbps of the line
+# The switch's port towards the end that receives the direction.
+PORT = {"up": REFLECTOR, "down": MASTER}
+# The limiter lets BURST frames through at once and keeps QUEUE more waiting.
+BURST, QUEUE = 4, 8
+# As in internal/twoway/search.go: the search ends this close to the lowest rate that failed.
+RESOLUTION, FEWEST = 0.001, 10
+MIN_SENT = 0.99
+OFFLOADS = ("tcp-segmentation-offload", "generic-segmentation-offload", "generic-receive-offload")
+
+faults = []
+
+
+def expect(good, what):
+    print("  ok  " if good else "  FAIL", what, flush=True)
+    if not good:
+        faults.append(what)
+
+
+def whole_frames():
+    """No port may hand over several frames as one: the switch would limit and count them as one."""
+    ports = [(end, "eth0") for end in ADDRESS] + [(SWITCH, end) for end in ADDRESS]
+    for namespace, port in ports:
+        ethtool = ("ip", "netns", "exec", namespace, "ethtool")
+        run(*ethtool, "-K", port, "tso", "off", "gso", "off", "gro", "off")
+        features = run(*ethtool, "-k", port).splitlines()
+        on = [line for line in features if line.startswith(OFFLOADS) and ": off" not in line]
+        expect(not on, f"{namespace} {port} takes every frame by itself {on or ''}")
+
+
+def shape(way, *discipline):
+    """Makes the switch treat the frames of a direction so, and its counters begin at 0."""
+    port = ("dev", PORT[way], "root")
+    run("tc", "-n", SWITCH, "qdisc", "replace", *port, "handle", "1:", "pfifo", "limit", "1000")
+    if discipline:
+        run("tc", "-n", SWITCH, "qdisc", "replace", *port, "handle", "2:", *discipline)
+
+
+def limit(way, mbps):
+    # The kernel counts a frame without its check sequence; the overhead is that and the gap.
+    line_frame, kernel_frame = FRAME + GAP, FRAME - 4
+    shape(
+        way,
+        *("tbf", "rate", f"{mbps}mbit", "overhead", str(line_frame - kernel_frame), "linklayer", "ethernet"),
+        *("burst", str(BURST * line_frame), "limit", str(QUEUE * kernel_frame)),
+    )
+
+
+def counters(way):
+    return json.loads(run("tc", "-n", SWITCH, "-s", "-j", "qdisc", "show", "dev", PORT[way]))[0]
+
+
+def arrived(end):
+    """Frames that the switch had from end."""
+    link = json.loads(run("ip", "-n", SWITCH, "-s", "-j", "link", "show", "dev", end))
+    return link[0]["stats64"]["rx"]["packets"]
+
+
+def start(master, up, down, loss_up=0, loss_down=0):
+    two_way = {"upMbps": up, "downMbps": down, "maxLossUpPct": loss_up, "maxLossDownPct": loss_down}
+    two_way |= {"frameSize": FRAME, "duration": SECONDS}
+    tests = [{"testType": "two_way_throughput", "config": {"twoWay": two_way}}]
+    return {"interface": "eth0", "peer": ADDRESS[REFLECTOR], "tests": tests}
+
+
+def measure(master, *asked):
+    """The verdict of a test, and its figures."""
+    master.call("POST", "/test/start", start(master, *asked))
+    step = finished(master, 600)["steps"][0]
+    if "data" not in step:
+        sys.exit(f"no figures: {step}")
+    data = step["data"]
+    print(f"  {step.get('verdict')} after {data['trials']} trials", json.dumps(data), flush=True)
+    return step.get("verdict"), data
+
+
+def loaded(data):
+    """Both directions were sent at the rates asked, together, by what the switch counted too."""
+    for way in PORT:
+        asked, seen = data[way]["asked"], counters(way)
+        sent = asked["sentMbps"]
+        expect(sent >= MIN_SENT * asked["mbps"], f"{way}: {sent:.2f} of {asked['mbps']} Mbps were sent")
+        passed = seen["packets"]
+        expect(passed >= asked["received"], f"{way}: the switch passed {passed} on, {asked['received']} arrived")
+        lost, dropped = asked["lost"], seen["drops"]
+        expect(dropped >= lost, f"{way}: the switch dropped {dropped}, the test says {lost}")
+
+
+def finds_the_limits(master):
+    print(f"limits of {LINK['up']} Mbps up and {LINK['down']} down, asked for more", flush=True)
+    for way, mbps in LINK.items():
+        limit(way, mbps)
+    verdict, data = measure(master, 25, 110)
+    expect(verdict == "fail", f"the verdict is {verdict}")
+    expect(not data["sharedCapacity"], "the directions do not share anything")
+    loaded(data)
+    for way, line in LINK.items():
+        course = data[way]
+        expect(course["loss"]["state"] == "notMet", f"{way}: fails at the rate asked")
+        carries = line * FRAME / (FRAME + GAP)
+        # A trial has room for the limiter's burst and queue beside what the rate carries.
+        room = (BURST + QUEUE) * FRAME * 8 / SECONDS / 1e6
+        step = max(course["asked"]["mbps"] * RESOLUTION, FEWEST * FRAME * 8 / SECONDS / 1e6)
+        held = course.get("held")
+        if not held:
+            expect(False, f"{way}: no rate was found")
+            continue
+        least, most = carries - step, carries + room
+        expect(least <= held["mbps"], f"{way}: held at {held['mbps']:.3f}, at least {least:.3f} Mbps")
+        expect(held["deliveredMbps"] <= most, f"{way}: {held['deliveredMbps']:.3f} arrived, at most {most:.3f}")
+
+
+def passes_below_them(master):
+    print("the same limits, asked for less", flush=True)
+    for way, mbps in LINK.items():
+        limit(way, mbps)
+    verdict, data = measure(master, 18, 90)
+    expect(verdict == "pass", f"the verdict is {verdict}")
+    loaded(data)
+    for way in PORT:
+        expect(data[way]["asked"]["lost"] == 0, f"{way}: {data[way]['asked']['lost']} lost")
+
+
+def shows_the_loss(master, up, down, allowed):
+    """allowed is what may be lost each way. The test fails if one direction loses more."""
+    lost, allowed = {"up": up, "down": down}, {"up": allowed[0], "down": allowed[1]}
+    print(f"{up} % lost up and {down} % down, {allowed} allowed", flush=True)
+    for way, share in lost.items():
+        shape(way, *(("netem", "loss", f"{share}%", "limit", "10000") if share else ()))
+    verdict, data = measure(master, 10, 10, allowed["up"], allowed["down"])
+    good = {way: lost[way] <= allowed[way] for way in lost}
+    want = "pass" if all(good.values()) else "fail"
+    expect(verdict == want, f"the verdict is {verdict}, want {want}")
+    loaded(data)
+    for way, percent in lost.items():
+        course = data[way]
+        state = "met" if good[way] else "notMet"
+        expect(course["loss"]["state"] == state, f"{way}: the loss is {course['loss']['state']}, want {state}")
+        asked, share = course["asked"], percent / 100
+        # Five standard deviations of a loss by chance.
+        chance = 500 * math.sqrt(share * (1 - share) / asked["sent"])
+        near = abs(asked["lossPct"] - percent) <= chance
+        expect(near, f"{way}: {asked['lossPct']:.2f} % lost, want {percent} within {chance:.2f}")
+
+
+def killed(master, daemons, end):
+    """Kills the program of one end in the middle of a trial. The other has to stop by itself."""
+    print(f"{end} is killed", flush=True)
+    for way in PORT:
+        shape(way)
+    other = MASTER if end == REFLECTOR else REFLECTOR
+    runs = len(kept(master))
+    before = {each: arrived(each) for each in ADDRESS}
+    master.call("POST", "/test/start", start(master, 10, 10))
+    for _ in range(300):
+        if all(arrived(each) > before[each] + 2000 for each in ADDRESS):
+            break
+        time.sleep(0.05)
+    else:
+        sys.exit("no frames both ways")
+    daemons[end].stop(signal.SIGKILL)
+    time.sleep(STOPS_WITHIN)
+    silent = arrived(other)
+    time.sleep(1)
+    after = arrived(other) - silent
+    expect(after < 20, f"{after} frames came from the other end in the second after {STOPS_WITHIN} s")
+    if end == REFLECTOR:
+        step = finished(master)["steps"][0]
+        print("  ", step.get("status"), step.get("failure"), step.get("error"), flush=True)
+        expect(step["status"] == "failed" and not measured(step), "the test failed, without figures")
+    daemons[end].serve()
+    if end == REFLECTOR:
+        reflect(daemons[end])
+    late = kept(master)[: max(0, len(kept(master)) - runs)]
+    expect(not measured(late), f"the history has {len(late)} new run, without figures")
+
+
+def refuses_an_unpaired_peer(master, reflector):
+    """First the reflector no longer knows the master, then the master has no pairing."""
+    before = arrived(MASTER), arrived(REFLECTOR)
+    reflector.call("DELETE", "/reflector/pairing")
+    for which in ("the reflector ended the pairing", "the test master has no pairing"):
+        print(which, flush=True)
+        reason = None
+        try:
+            master.request("POST", "/api/v1/test/start", start(master, 10, 10))
+        except urllib.error.HTTPError as error:
+            reason = f"{error.code} {error.read().decode()}"
+        else:
+            step = finished(master)["steps"][0]
+            expect(step["status"] == "failed" and not measured(step), "the test failed, without figures")
+            reason = step.get("failure") or step.get("error")
+        expect(bool(reason), f"refused: {reason}")
+        for device in master.call("GET", "/devices")["devices"]:
+            master.call("DELETE", f"/devices/{device['id']}/pairing")
+    sent = arrived(MASTER) - before[0], arrived(REFLECTOR) - before[1]
+    expect(max(sent) < 300, f"{sent} frames went over the link, a trial has thousands")
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    with ends(sys.argv[1]) as (master, reflector):
+        whole_frames()
+        finds_the_limits(master)
+        passes_below_them(master)
+        shows_the_loss(master, 1, 0, (0.1, 0))
+        shows_the_loss(master, 0, 1, (0, 0.1))
+        shows_the_loss(master, 1, 3, (3, 6))
+        daemons = {MASTER: master, REFLECTOR: reflector}
+        for end in (REFLECTOR, MASTER):
+            killed(master, daemons, end)
+        refuses_an_unpaired_peer(master, reflector)
+        if faults:
+            sys.exit("\n".join(["FAILED:", *faults]))
+
+
+if __name__ == "__main__":
+    main()
