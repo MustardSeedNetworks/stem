@@ -238,10 +238,12 @@ the reflector sends on command, not in answer to a frame. It is held to this:
   every second, and ends the session when the link has become too slow.
 - **Watched.** The reflector counts the bytes it sends, and the daemon ends the session when
   they pass its agreed rate, as it does in a TCP test.
-- **Only while the test master is there.** The session ends after 3 seconds without a message
-  or a frame from it. It sends a message every second, and a full link can hold those up.
-  The test master keeps to the same limit: once it has heard nothing from the reflector for
-  3 seconds, it stops sending and closes the session.
+- **Only while the other end is there.** While it can send, an end stops 3 seconds after the
+  last message or frame from the other, and closes the session. The test master sends a
+  message once no frame of the reflector's has said for a second that it hears the test
+  master: a full link can hold messages up, and TCP then waits longer and longer to repeat
+  them. Between its half of a trial and the next trial an end sends no frames, and waits 9
+  seconds: a long queue on the path may take several to empty.
 - **Until the session ends.** Its end tells the sending to stop, and no other session starts
   before it has. A trial that has not stopped after 5 seconds loses its socket: the check runs
   beside it and does not wait for it. The error is logged and the reflector is stopped. Other
@@ -300,7 +302,7 @@ with reason `credentials`.
 | Someone at the reflector's own network sees the secret | it is sent only inside TLS |
 | Failed guesses are used to keep the test master out | there is no lockout; places are limited for each address, and the connection that has come the least far makes room |
 | The reflector is made to send to somebody else | the IP address is the session's own, after a marked frame came from there; no message names an address; the hardware address has to be one interface's |
-| The reflector sends too much, or goes on sending | one trial at a time, at agreed rates; the bytes sent and the link are watched; the session ends 3 seconds after the last sign of the test master; a trial that does not stop loses its socket |
+| The reflector sends too much, or goes on sending | one trial at a time, at agreed rates; the bytes sent and the link are watched; the sending ends 3 seconds after the last sign of the test master; a trial that does not stop loses its socket |
 | The parser is attacked before authentication | fixed-size messages, a short deadline, and fuzz tests; the parser is Go |
 
 An attacker on the same segment can still repeat a broadcast frame they saw. The

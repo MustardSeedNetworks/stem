@@ -423,22 +423,33 @@ func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
 	}
 }
 
-// overheard passes on what is written to it until silence is set, and sets said each time.
+// overheard passes on what is written to it, and sets said each time. While silence is set it holds
+// everything back, the end of the connection too, as a path does that carries nothing.
 type overheard struct {
 	to            io.Writer
 	silence, said *atomic.Bool
+	over          <-chan struct{}
 }
 
 func (o overheard) Write(b []byte) (int, error) {
 	o.said.Store(true)
-	if o.silence.Load() {
-		return len(b), nil
-	}
+	o.hold()
 	return o.to.Write(b)
 }
 
+// hold waits until silence is over or the test is.
+func (o overheard) hold() {
+	for o.silence.Load() {
+		select {
+		case <-o.over:
+			return
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
 // between is an address that leads to the one given. there overhears what goes there, and back
-// what comes from there; their writers are set here.
+// what comes from there; the rest of them is set here.
 func between(t *testing.T, address string, there, back overheard) string {
 	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -453,11 +464,14 @@ func between(t *testing.T, address string, there, back overheard) string {
 			return
 		}
 		there.to, back.to = far, near
+		there.over, back.over = t.Context().Done(), t.Context().Done()
 		go func() {
 			_, _ = io.Copy(there, near)
+			there.hold()
 			_ = far.Close()
 		}()
 		_, _ = io.Copy(back, far)
+		back.hold()
 	}
 	go func() {
 		for {
@@ -573,7 +587,7 @@ func endedQuietAfter(t *testing.T, why refsession.Reason, took, want time.Durati
 func TestATestMasterWaitsLongerForTheCounts(t *testing.T) {
 	t.Parallel()
 	const late = 5 * time.Second
-	_, client, _, _ := begun(t, func(
+	_, client, _, reflectorSilent := begun(t, func(
 		_ context.Context, s *refsession.Session, trial refsession.Trial, listening func(),
 	) refsession.TrialCounts {
 		listening()
@@ -582,7 +596,9 @@ func TestATestMasterWaitsLongerForTheCounts(t *testing.T) {
 		}
 		return countsOf(trial)
 	})
+	reflectorSilent.Store(true)
 	client.Heard(true) // The reflector's last frame.
+	time.AfterFunc(late+time.Second, func() { reflectorSilent.Store(false) })
 	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
 		t.Errorf("no counts: %v; the session ended for %q", err, client.Why())
 	}
