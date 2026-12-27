@@ -1,1 +1,0 @@
-internal/daemonconn/daemonconntest   # test helper: only _test.go files import it
