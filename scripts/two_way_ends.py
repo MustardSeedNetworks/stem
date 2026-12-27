@@ -20,6 +20,7 @@ ADDRESS = {MASTER: "192.0.2.1", REFLECTOR: "192.0.2.2"}
 SESSION_PORT, TWO_WAY_PORT, WEB_PORT = 3842, 3843, 8444
 # An end that hears nothing of the other for 3 s stops. The rest is for a slow runner.
 STOPS_WITHIN = 3.5
+SIGNED_IN_FOR = 600  # Stem ends a sign-in after 15 minutes, and the whole set takes longer.
 NO_CHECK = ssl._create_unverified_context()  # The certificates are made for this run.
 
 
@@ -75,6 +76,10 @@ class Daemon:
                 self.request("GET", "/health/ready")
                 break
             time.sleep(0.25)
+        self.sign_in()
+
+    def sign_in(self):
+        self.signs_in_again = time.monotonic() + SIGNED_IN_FOR
         who = {"username": "admin", "password": self.password}
         self.headers["Authorization"] = "Bearer " + self.call("POST", "/auth/login", who)["token"]
         self.headers["X-Csrf-Token"] = self.call("GET", "/auth/csrf-token")["token"]
@@ -92,6 +97,8 @@ class Daemon:
             return answer.read()
 
     def call(self, method, path, body=None):
+        if time.monotonic() > self.signs_in_again:
+            self.sign_in()
         try:
             return json.loads(self.request(method, "/api/v1" + path, body) or "null")
         except urllib.error.HTTPError as error:
