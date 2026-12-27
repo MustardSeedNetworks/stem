@@ -210,6 +210,19 @@ def overload(master):
     sys.exit("no frames both ways")
 
 
+def free(reflector):
+    """The reflector takes one session at a time. After its half of a trial it waits up to 9 s for a
+    test master that a cut link has silenced, and refuses the next test until then."""
+    began = time.monotonic()
+    while (pairing := reflector.call("GET", "/reflector/pairing")).get("session") or pairing.get("twoWay"):
+        if time.monotonic() - began > 12:
+            expect(False, "the reflector still has a session after 12 s")
+            return
+        time.sleep(0.1)
+    if (waited := time.monotonic() - began) > 0.1:
+        print(f"  the reflector's session lasted {waited:.1f} s longer", flush=True)
+
+
 def silent(end, why):
     before = arrived(end)
     time.sleep(1)
@@ -323,6 +336,7 @@ def main():
         def case(what, *args, **options):
             """A case that cannot go on doesn't keep the others from running."""
             try:
+                free(reflector)
                 what(master, *args, **options)
             except SystemExit as error:
                 expect(False, f"{what.__name__} {args}: {error}")
