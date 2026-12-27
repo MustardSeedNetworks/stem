@@ -93,7 +93,7 @@ class Daemon:
 
     def call(self, method, path, body=None):
         try:
-            return json.loads(self.request(method, "/api/v1" + path, body))
+            return json.loads(self.request(method, "/api/v1" + path, body) or "null")
         except urllib.error.HTTPError as error:
             sys.exit(f"{method} {path}: {error.code} {error.read().decode()}")
 

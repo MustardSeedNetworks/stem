@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Measure links whose limit and loss are known with the two-way test.
 
-usage: sudo scripts/test-two-way-shaped-link.py STEM
+usage: sudo scripts/test-two-way-shaped-link.py STEM [all]
+
+With "all", every search runs too, which takes 11 minutes instead of 3.
 
 Two stem programs are joined by a switch whose ports limit the rate or lose frames, each
 direction by itself. The test has to find what was set, and the switch's own counters are
@@ -290,18 +292,20 @@ def refuses_an_unpaired_peer(master, reflector):
 
 
 def main():
-    if len(sys.argv) != 2:
+    everything = sys.argv[2:] == ["all"]
+    if len(sys.argv) != 2 and not everything:
         sys.exit(__doc__)
     with ends(sys.argv[1]) as (master, reflector):
         whole_frames()
-        finds_the_limits(master, LINE, MORE)
         passes_below_them(master, LINE, LESS)
         # A direction that carries next to nothing of what is sent.
         finds_the_limits(master, {"up": 1, "down": 100}, {"up": 100, "down": 10})
-        finds_the_limits(master, {"up": 100, "down": 1}, {"up": 10, "down": 100})
-        shows_the_loss(master, 1, 0, (0.1, 0))
-        shows_the_loss(master, 0, 1, (0, 0.1))
         shows_the_loss(master, 1, 3, (3, 6))
+        if everything:
+            finds_the_limits(master, LINE, MORE)
+            finds_the_limits(master, {"up": 100, "down": 1}, {"up": 10, "down": 100})
+            shows_the_loss(master, 1, 0, (0.1, 0))
+            shows_the_loss(master, 0, 1, (0, 0.1))
         daemons = {MASTER: master, REFLECTOR: reflector}
         for up in (LESS["up"], MORE["up"]):
             blocked(master, up)
