@@ -10,7 +10,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -37,9 +36,9 @@ const (
 	maxStartAhead = 365 * 24 * time.Hour
 )
 
-var errTooManyScheduled = apierr.New(apierr.Conflict,
-	fmt.Sprintf("There are already %d campaigns waiting to start, the most Stem keeps.", campaign.MaxScheduled),
-	"Cancel one that is no longer needed, then plan this one again.")
+func errTooManyScheduled() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedCampaignsFull, apierr.Values{"limit": campaign.MaxScheduled})
+}
 
 // campaignStart is when a campaign asked for by startAt starts: then, or now
 // for the zero time.
@@ -49,13 +48,15 @@ func (s *Server) campaignStart(startAt time.Time, by requester) (time.Time, erro
 		return now, nil
 	}
 	if !startAt.After(now) || startAt.After(now.Add(maxStartAhead)) {
-		return time.Time{}, apierr.Invalid("startAt", "The start time must be in the future, within a year.",
-			"Choose a later time, or leave it out to start now.")
+		return time.Time{}, refuse(apierr.InvalidInput, i18n.RefusedCampaignStartTime, nil).WithField("startAt")
 	}
 	if by.token.ID != "" {
 		if left, err := s.apiTokens.Left(by.token.ID); err == nil && left > 0 && now.Add(left).Before(startAt) {
-			return time.Time{}, apierr.Invalid("startAt", "This API token expires before the start time.",
-				"Choose an earlier time, or a token that lasts longer: a campaign ends with its token.")
+			return time.Time{}, refuse(
+				apierr.InvalidInput,
+				i18n.RefusedCampaignOutlivesAccess,
+				nil,
+			).WithField("startAt")
 		}
 	}
 	return startAt.Local(), nil
@@ -72,7 +73,7 @@ func (s *Server) scheduleCampaign(c campaign.Campaign) (campaign.Campaign, error
 		}
 	}
 	if waiting >= campaign.MaxScheduled {
-		return campaign.Campaign{}, errTooManyScheduled
+		return campaign.Campaign{}, errTooManyScheduled()
 	}
 	c.Status = campaign.Scheduled
 	if err := s.campaigns.Put(c); err != nil {

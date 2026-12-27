@@ -1,5 +1,9 @@
 import i18n from '../i18n';
-import type { FailuresTranslations, ReasonsTranslations } from '../i18n/types';
+import type {
+  FailuresTranslations,
+  ReasonsTranslations,
+  RefusalsTranslations,
+} from '../i18n/types';
 import type { Failure, RunPlanStep, Why } from '../types/generated/test-result';
 
 /** What an operator is told about a failure. */
@@ -10,6 +14,27 @@ export interface FailureText {
 
 function isKnown(code: string): code is keyof FailuresTranslations {
   return i18n.exists(`failures:${code}.message`);
+}
+
+function isRefusal(code: string): code is keyof RefusalsTranslations {
+  return i18n.exists(`refusals:${code}.message`);
+}
+
+/** What a failure or a refusal says in `language`, undefined for one this page does not know. */
+export function codeText(
+  code: string,
+  values: Record<string, unknown> = {},
+  language: string = i18n.language,
+): { message: string; hint: string } | undefined {
+  if (isKnown(code)) {
+    const t = i18n.getFixedT(language, 'failures');
+    return { message: t(`${code}.message`, values), hint: t(`${code}.hint`, values) };
+  }
+  if (isRefusal(code)) {
+    const t = i18n.getFixedT(language, 'refusals');
+    return { message: t(`${code}.message`, values), hint: t(`${code}.hint`, values) };
+  }
+  return undefined;
 }
 
 function isReason(code: string): code is keyof ReasonsTranslations {
@@ -44,14 +69,9 @@ export function failureText(
   recorded: FailureText,
   why?: Why,
 ): FailureText {
-  const code = failure?.code;
-  if (!code || !isKnown(code)) {
-    const message = (why && reasonText(why)) ?? recorded.message;
-    return { message, hint: recorded.hint };
+  const known = failure && codeText(failure.code, failure.values);
+  if (known) {
+    return known;
   }
-  const values = failure.values ?? {};
-  return {
-    message: i18n.t(`failures:${code}.message`, values),
-    hint: i18n.t(`failures:${code}.hint`, values),
-  };
+  return { message: (why && reasonText(why)) ?? recorded.message, hint: recorded.hint };
 }

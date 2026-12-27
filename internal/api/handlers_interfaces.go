@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"runtime"
 	"slices"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/netif"
@@ -109,12 +111,10 @@ func (s *Server) requireApprovedInterface(name string) error {
 // interfaceNotApproved is the refusal the UI answers with the approval
 // prompt; its code tells it apart from every other refusal.
 func interfaceNotApproved(name string) *apierr.Error {
-	return apierr.New(
+	return refuse(
 		apierr.InterfaceNotApproved,
-		fmt.Sprintf("Interface %s needs administrator approval before Stem sends test traffic on it.", name),
-		fmt.Sprintf("An administrator approves it once in the web UI: choose Approve beside this error, or open "+
-			"Settings > Daemon > Interfaces, and confirm with the password. Without the web UI, run `%s` on this host.",
-			ifapproval.Command(name)),
+		i18n.RefusedInterfaceNotApproved,
+		apierr.Values{"interface": name, "command": ifapproval.Command(name)},
 	).WithField("interface")
 }
 
@@ -123,20 +123,31 @@ func interfaceNotApproved(name string) *apierr.Error {
 func (s *Server) approvalsUnreadable(err error) *apierr.Error {
 	path := s.interfaces.Path()
 	if errors.Is(err, ifpolicy.ErrUntrusted) {
-		return apierr.Wrap(err, apierr.ConfigInvalid,
-			fmt.Sprintf("The interface approvals file %s is not trusted, so no interface is approved.", path),
-			ifapproval.RepairHint())
+		if runtime.GOOS == "windows" {
+			return refuse(apierr.ConfigInvalid, i18n.RefusedApprovalsUntrustedWindows, apierr.Values{"path": path}).
+				WithCause(err)
+		}
+		return refuse(apierr.ConfigInvalid, i18n.RefusedApprovalsUntrusted,
+			apierr.Values{"path": path, "aside": ifapproval.FileName + ".untrusted"}).WithCause(err)
 	}
-	return apierr.Wrap(err, apierr.ConfigInvalid,
-		fmt.Sprintf("The interface approvals file %s cannot be read, so no interface is approved.", path),
-		"Fix or remove the line the service log (`stem logs`) names: the file holds one interface name per line.")
+	return refuse(apierr.ConfigInvalid, i18n.RefusedApprovalsUnreadable, apierr.Values{"path": path}).WithCause(err)
+}
+
+// approvalNeedsOperator refuses for a daemon that can record no approval of name: the
+// Linux package turns the root helper on, and any other install records it with the command.
+func approvalNeedsOperator(name string) *apierr.Error {
+	command := "stem interface approve " + name
+	if runtime.GOOS != "linux" {
+		return refuse(apierr.PermissionDenied, i18n.RefusedApprovalByCommand, apierr.Values{"command": command})
+	}
+	return refuse(apierr.PermissionDenied, i18n.RefusedApprovalHelperOff,
+		apierr.Values{"command": command, "unit": ifapproval.SocketUnit})
 }
 
 // approvalFailure turns a failed approval into the next step.
 func (s *Server) approvalFailure(name string, err error) error {
 	if errors.Is(err, ifpolicy.ErrNeedsOperator) {
-		return apierr.Wrap(err, apierr.PermissionDenied,
-			"This Stem service cannot record interface approvals itself.", ifapproval.HelperHint(name))
+		return approvalNeedsOperator(name).WithCause(err)
 	}
 	if refused, ok := errors.AsType[*ifpolicy.RefusedError](err); ok {
 		if refused.Reply.Verdict == ifpolicy.VerdictNotFound {
@@ -145,10 +156,7 @@ func (s *Server) approvalFailure(name string, err error) error {
 		if refused.Reply.Verdict == ifpolicy.VerdictUntrusted {
 			return s.approvalsUnreadable(fmt.Errorf("%w: %s", ifpolicy.ErrUntrusted, refused.Reply.Message))
 		}
-		return apierr.Wrap(err, apierr.Internal,
-			"The approval helper did not record the approval: "+refused.Reply.Message+".",
-			"Choose the interface again. If it is refused again, the reason is in the journal of "+
-				ifapproval.SocketUnit+"'s service.")
+		return refuse(apierr.Internal, i18n.RefusedApprovalNotRecorded, nil).WithCause(err)
 	}
 	if errors.Is(err, ifpolicy.ErrUntrusted) || errors.Is(err, ifpolicy.ErrMalformed) {
 		return s.approvalsUnreadable(err)

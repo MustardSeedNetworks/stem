@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
@@ -61,18 +60,6 @@ func TestCommandIsTheExactCommand(t *testing.T) {
 	}
 	if got := Command("eth1"); got != want {
 		t.Fatalf("Command = %q, want %q", got, want)
-	}
-}
-
-// Only the Linux package has the root helper to turn back on; everywhere the
-// command remains.
-func TestHelperHintNamesTheHelperOnLinuxOnly(t *testing.T) {
-	hint := HelperHint("eth1")
-	if (runtime.GOOS == "linux") != strings.Contains(hint, SocketUnit) {
-		t.Fatalf("HelperHint = %q on %s", hint, runtime.GOOS)
-	}
-	if !strings.Contains(hint, "`stem interface approve eth1`") {
-		t.Fatalf("HelperHint = %q does not name the command", hint)
 	}
 }
 

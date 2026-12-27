@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -204,6 +205,38 @@ func TestApprovalFailureNamesTheNextStep(t *testing.T) {
 				t.Fatalf("hint %q sends a web UI operator to sudo", e.Hint)
 			}
 		})
+	}
+}
+
+// The refusal sends people to the service log for the helper's reason, so it has to be there.
+func TestTheHelpersReasonIsInTheLog(t *testing.T) {
+	s := newTestServer(t)
+	records := captureLogs(t)
+	refused := &ifpolicy.RefusedError{Reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictRefused, Message: "said no"}}
+
+	w := httptest.NewRecorder()
+	writeError(w, httptest.NewRequest(http.MethodPost, "/", nil), s.approvalFailure("eth1", refused))
+
+	if strings.Contains(w.Body.String(), "said no") {
+		t.Errorf("the answer has the helper's own words: %s", w.Body)
+	}
+	for _, record := range records() {
+		if record["level"] == "ERROR" && strings.Contains(fmt.Sprint(record), "said no") {
+			return
+		}
+	}
+	t.Errorf("no error with the helper's reason in %v", records())
+}
+
+// Only the Linux package has the root helper to turn back on; everywhere the command
+// remains.
+func TestApprovalNeedsOperatorNamesTheHelperOnLinuxOnly(t *testing.T) {
+	hint := approvalNeedsOperator("eth1").Hint
+	if (runtime.GOOS == "linux") != strings.Contains(hint, ifapproval.SocketUnit) {
+		t.Errorf("hint = %q on %s", hint, runtime.GOOS)
+	}
+	if !strings.Contains(hint, "`stem interface approve eth1`") {
+		t.Errorf("hint = %q does not name the command", hint)
 	}
 }
 

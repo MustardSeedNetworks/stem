@@ -19,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/runreport"
@@ -159,7 +160,7 @@ func (s *Server) handleCampaign(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := s.campaigns.Get(r.PathValue("id"))
 	if err != nil {
-		writeError(w, r, errNoCampaign.WithCause(err))
+		writeError(w, r, errNoCampaign().WithCause(err))
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, c)
@@ -170,12 +171,12 @@ func (s *Server) deleteCampaign(w http.ResponseWriter, r *http.Request) {
 	s.campaignMu.Lock()
 	defer s.campaignMu.Unlock()
 	if active := s.activeCampaign.Load(); active != nil && active.id == id {
-		writeError(w, r, errCampaignInUse)
+		writeError(w, r, errCampaignInUse())
 		return
 	}
 	err := s.campaigns.Delete(id)
 	if errors.Is(err, campaign.ErrNotFound) {
-		writeError(w, r, errNoCampaign.WithCause(err))
+		writeError(w, r, errNoCampaign().WithCause(err))
 		return
 	}
 	if err != nil {
@@ -201,12 +202,12 @@ func (s *Server) handleCampaignReport(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	c, err := s.campaigns.Get(id)
 	if err != nil {
-		writeError(w, r, errNoCampaign.WithCause(err))
+		writeError(w, r, errNoCampaign().WithCause(err))
 		return
 	}
 	doc, err := runreport.BuildCampaign(c, s.runs.Get, options)
 	if errors.Is(err, runreport.ErrNotEnded) {
-		writeError(w, r, errCampaignNotEnded.WithCause(err))
+		writeError(w, r, errCampaignNotEnded().WithCause(err))
 		return
 	}
 	if err != nil {
@@ -232,24 +233,29 @@ func (s *Server) handleCampaignCancel(w http.ResponseWriter, r *http.Request) {
 	c, err := s.campaigns.Get(id)
 	switch {
 	case err != nil:
-		writeError(w, r, errNoCampaign.WithCause(err))
+		writeError(w, r, errNoCampaign().WithCause(err))
 	case !ended:
-		writeError(w, r, errCampaignOver)
+		writeError(w, r, errCampaignOver())
 	default:
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, c)
 	}
 }
 
-var (
-	errNoCampaign = apierr.New(apierr.NotFound, "Stem holds no campaign with that ID.",
-		"It may have been removed to make room for newer ones. List the campaigns to see those there are.")
-	errCampaignInUse = apierr.New(apierr.Conflict, "The campaign is running, so it cannot be deleted.",
-		"Cancel it first, then delete it.")
-	errCampaignNotEnded = apierr.New(apierr.Conflict, "The campaign has not ended, so there is nothing to report yet.",
-		"Make the report when it has ended.")
-	errCampaignOver = apierr.New(apierr.Conflict, "The campaign is not running, so there is nothing to cancel.",
-		"Read the campaign to see how it ended.")
-)
+func errNoCampaign() *apierr.Error {
+	return refuse(apierr.NotFound, i18n.RefusedCampaignMissing, nil)
+}
+
+func errCampaignInUse() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedCampaignInUse, nil)
+}
+
+func errCampaignNotEnded() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedCampaignNotEnded, nil)
+}
+
+func errCampaignOver() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedCampaignOver, nil)
+}
 
 // planCampaign checks req as a start of its tests would be checked, once, so
 // that a plan no device could run is refused before the first of them.
@@ -275,8 +281,7 @@ func (s *Server) planCampaign(req CampaignRequest, by requester) (campaign.Campa
 		return none, fmt.Errorf("encode the campaign's plan: %w", err)
 	}
 	if len(tests) > campaign.MaxPlanBytes {
-		return none, apierr.Invalid("tests", "The test plan is too large to keep with a campaign.",
-			"Choose fewer tests.")
+		return none, refuse(apierr.InvalidInput, i18n.RefusedCampaignPlanLarge, nil).WithField("tests")
 	}
 	startAt, err := s.campaignStart(req.StartAt, by)
 	if err != nil {
@@ -308,14 +313,11 @@ func checkCampaignSteps(steps []RunPlanStep, devices []campaign.DeviceResult) er
 	}
 	for _, step := range steps {
 		if step.Module == moduleReflector {
-			return apierr.Invalid("tests", "A campaign cannot run the reflector.",
-				"Choose tests that send to a reflector.")
+			return refuse(apierr.InvalidInput, i18n.RefusedCampaignReflector, nil).WithField("tests")
 		}
 		if len(unpaired) > 0 && certify.NeedsPairing(step.TestType) {
-			return apierr.Invalid("tests",
-				step.TestType+" needs a paired reflector, and these devices are not paired: "+
-					strings.Join(unpaired, ", ")+".",
-				"Pair them on the Devices page, or leave them or the test out.")
+			return refuse(apierr.InvalidInput, i18n.RefusedCampaignUnpaired,
+				apierr.Values{"test": step.TestType, "devices": strings.Join(unpaired, ", ")}).WithField("tests")
 		}
 	}
 	return nil
@@ -325,18 +327,18 @@ func checkCampaignSteps(steps []RunPlanStep, devices []campaign.DeviceResult) er
 // changing the list later does not change a campaign.
 func (s *Server) campaignDevices(ids []string) ([]campaign.DeviceResult, error) {
 	if len(ids) == 0 {
-		return nil, apierr.Invalid("deviceIds", "No device is chosen.", "Choose at least one saved device.")
+		return nil, refuse(apierr.InvalidInput, i18n.RefusedCampaignNoDevice, nil).WithField("deviceIds")
 	}
 	seen := make(map[string]bool, len(ids))
 	devices := make([]campaign.DeviceResult, 0, min(len(ids), device.MaxDevices))
 	for _, id := range ids {
 		if seen[id] {
-			return nil, apierr.Invalid("deviceIds", "A device is chosen twice.", "Choose each device once.")
+			return nil, refuse(apierr.InvalidInput, i18n.RefusedCampaignDeviceTwice, nil).WithField("deviceIds")
 		}
 		seen[id] = true
 		saved, err := s.devices.Get(id)
 		if errors.Is(err, device.ErrNotFound) {
-			return nil, errUnknownDevice.WithCause(err)
+			return nil, errUnknownDevice().WithCause(err)
 		}
 		if err != nil {
 			return nil, s.deviceError(err)
@@ -366,5 +368,6 @@ func (s *Server) campaignDevices(ids []string) ([]campaign.DeviceResult, error) 
 	return devices, nil
 }
 
-var errUnknownDevice = apierr.New(apierr.NotFound, "One of the chosen devices is not in the list.",
-	"It may have been removed. Refresh the list and choose again.").WithField("deviceIds")
+func errUnknownDevice() *apierr.Error {
+	return refuse(apierr.NotFound, i18n.RefusedCampaignDeviceMissing, nil).WithField("deviceIds")
+}

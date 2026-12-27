@@ -11,7 +11,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -23,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 
 	"github.com/MustardSeedNetworks/stem/internal/device"
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/license"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/pairing"
@@ -143,8 +143,15 @@ func (s *Server) makePairing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if (req.MaxMbps != 0 && req.MaxMbps < 1) || req.MaxMbps > maxSessionMbps {
-		writeError(w, r, apierr.Invalid("maxMbps", fmt.Sprintf("The rate limit is from 1 to %d Mbps.", maxSessionMbps),
-			"Leave it empty to let a test use the whole line."))
+		writeError(
+			w,
+			r,
+			refuse(
+				apierr.InvalidInput,
+				i18n.RefusedPairingRate,
+				apierr.Values{"limit": maxSessionMbps},
+			).WithField("maxMbps"),
+		)
 		return
 	}
 	event := "reflector.pairing.created"
@@ -156,14 +163,20 @@ func (s *Server) makePairing(w http.ResponseWriter, r *http.Request) {
 		if event == "reflector.pairing.replaced" && !s.refSessions.Status().Paired { // It ended all the same.
 			s.auditPairing(r, "reflector.pairing.removed")
 		}
-		writeError(w, r, apierr.Wrap(err, apierr.Internal, "Pairing could not be turned on.",
-			"Check that nothing else on this host uses TCP port "+strconv.Itoa(sessionPort)+
-				", then try again. `stem logs` has the cause."))
+		writeError(
+			w,
+			r,
+			refuse(
+				apierr.Internal,
+				i18n.RefusedPairingNotOn,
+				apierr.Values{"port": strconv.Itoa(sessionPort)},
+			).WithCause(err),
+		)
 		return
 	}
 	encoded, err := code.Encode()
 	if err != nil {
-		writeError(w, r, apierr.Wrap(err, apierr.Internal, "The pairing code could not be made.", "Try again."))
+		writeError(w, r, refuse(apierr.Internal, i18n.RefusedPairingCodeFailed, nil).WithCause(err))
 		return
 	}
 	s.auditPairing(r, event)
@@ -179,9 +192,7 @@ func (s *Server) makePairing(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) endPairing(w http.ResponseWriter, r *http.Request) {
 	if err := s.refSessions.Unpair(); err != nil {
-		writeError(w, r, apierr.Wrap(err, apierr.Internal,
-			"The port is closed, but the pairing could not be removed, so a restart will open it again.",
-			"Check that the service's data directory is writable, then turn pairing off again."))
+		writeError(w, r, refuse(apierr.Internal, i18n.RefusedPairingNotOff, nil).WithCause(err))
 		return
 	}
 	s.auditPairing(r, "reflector.pairing.removed")
@@ -228,16 +239,19 @@ func (s *Server) reflectorPairing() ReflectorPairing {
 // pairingHost is the host part of the address in a pairing code: an IP address
 // or a name, without a port.
 func pairingHost(host string) (string, *apierr.Error) {
-	const hint = "Enter an address of this reflector as the test master reaches it, such as 192.0.2.10, with no port."
 	host = strings.Trim(strings.TrimSpace(host), "[]")
 	if address, err := netip.ParseAddr(host); err == nil {
 		if address.IsUnspecified() || address.IsLoopback() || address.IsMulticast() {
-			return "", apierr.Invalid("host", "Another computer cannot reach "+host+".", hint)
+			return "", refuse(
+				apierr.InvalidInput,
+				i18n.RefusedPairingHostUnreachable,
+				apierr.Values{"address": host},
+			).WithField("host")
 		}
 		return host, nil
 	}
 	if host == "" || strings.ContainsAny(host, ":/ \t") {
-		return "", apierr.Invalid("host", "That is not a host name or an IP address.", hint)
+		return "", refuse(apierr.InvalidInput, i18n.RefusedPairingHost, nil).WithField("host")
 	}
 	return host, nil
 }
@@ -359,16 +373,11 @@ func (s *Server) pairingNotSaved(err error) error {
 	if !ok {
 		return storageError(err, "The pairing")
 	}
-	name := "another device"
+	why, values := i18n.RefusedPairingTakenUnnamed, apierr.Values(nil)
 	if other, getErr := s.devices.Get(taken.DeviceID); getErr == nil {
-		name = other.Name
+		why, values = i18n.RefusedPairingTaken, apierr.Values{"device": other.Name}
 	}
-	return apierr.Wrap(
-		err,
-		apierr.Conflict,
-		"This reflector is already paired as "+name+".",
-		"Use the code of this device's own reflector, or forget the pairing of the other device first.",
-	).WithField("code")
+	return refuse(apierr.Conflict, why, values).WithCause(err).WithField("code")
 }
 
 // devicePairing is what the device list says about a device's pairing, or nil. One
@@ -391,11 +400,9 @@ func (s *Server) devicePairing(id string) *DevicePairing {
 
 func invalidPairingCode(err error) *apierr.Error {
 	if errors.Is(err, pairing.ErrNotACode) {
-		return apierr.Invalid("code", "That is not a Stem pairing code.",
-			"Copy the whole code from the reflector's Pairing section. It starts with stem-pair-1.")
+		return refuse(apierr.InvalidInput, i18n.RefusedPairingCodeOther, nil).WithField("code")
 	}
-	return apierr.Invalid("code", "The pairing code is incomplete or has a mistake in it.",
-		"Copy the whole code again. If it is no longer shown, make a new one on the reflector.")
+	return refuse(apierr.InvalidInput, i18n.RefusedPairingCodeDamaged, nil).WithField("code")
 }
 
 // sessionLog records what the reflector's paired sessions did.

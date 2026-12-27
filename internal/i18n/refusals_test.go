@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/text/language"
+
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 )
 
@@ -50,11 +52,29 @@ func TestEveryRefusalHasItsTexts(t *testing.T) {
 }
 
 func TestARefusalNamesItsValues(t *testing.T) {
-	text, err := i18n.RefusedInterfaceMissing.Text(map[string]any{"interface": "{{interface}}<b>"})
-	if err != nil || text.Message != "Interface {{interface}}<b> does not exist on this host." {
-		t.Errorf("text = %q, %v", text.Message, err)
+	refusal := i18n.RefusedInterfaceMissing.With(map[string]any{"interface": "{{interface}}<b>"})
+	for tag, want := range map[language.Tag]string{
+		language.AmericanEnglish: "Interface {{interface}}<b> does not exist on this host.",
+		language.Spanish:         "La interfaz {{interface}}<b> no existe en este equipo.",
+	} {
+		if text, err := refusal.Text(tag); err != nil || text.Message != want {
+			t.Errorf("%s: text = %q, %v, want %q", tag, text.Message, err, want)
+		}
 	}
-	if _, err = i18n.Refusal("from_a_newer_stem").Text(nil); err == nil {
+	if _, err := i18n.Refusal("from_a_newer_stem").With(nil).Text(language.Spanish); err == nil {
 		t.Error("a code without a text gives no error")
+	}
+}
+
+// A page looks a code up in both lists.
+func TestNoRefusalHasTheCodeOfAFailure(t *testing.T) {
+	failures := append(declaredCodes(t, "failures.go", "Code"), declaredCodes(t, "failures.go", "Plain")...)
+	if len(failures) == 0 {
+		t.Fatal("no failure found")
+	}
+	for _, code := range declaredCodes(t, "refusals.go", "Refusal") {
+		if slices.Contains(failures, code) {
+			t.Errorf("%s is the code of a failure too", code)
+		}
 	}
 }
