@@ -86,6 +86,15 @@ export async function stubInterfaces(page: Page): Promise<void> {
  * status, so that is what this does; nothing the run controls send is faked.
  */
 export async function freezeStatusRunning(page: Page, currentTest?: string): Promise<void> {
+  await stubStatus(page, () => 'running', currentTest);
+}
+
+/** Report the status that `status` gives at each poll, and leave the rest as it is. */
+export async function stubStatus(
+  page: Page,
+  status: () => string,
+  currentTest?: string,
+): Promise<void> {
   await page.route('**/api/v1/stats', async (route) => {
     // Read through the context's own client, not route.fetch(): the app cancels
     // a stats poll it no longer needs, and a route.fetch() response is disposed
@@ -96,7 +105,7 @@ export async function freezeStatusRunning(page: Page, currentTest?: string): Pro
       response,
       json: {
         ...body,
-        testStatus: 'running',
+        testStatus: status(),
         ...(currentTest ? { currentTest } : {}),
       },
     });

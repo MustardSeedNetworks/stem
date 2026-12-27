@@ -294,7 +294,7 @@ func offeredLoad(testType string, cfg *modtypes.TestConfig) (modtypes.Load, bool
 	switch {
 	case IsServiceActivationTest(testType):
 		return servicetest.Load(testType, cfg), true
-	case testType == certify.TestTCPThroughput || isPathCheckTest(testType):
+	case testType == certify.TestTCPThroughput || testType == certify.TestTwoWay || isPathCheckTest(testType):
 		return certify.Load(testType, cfg)
 	case isProbeTest(testType):
 		return measure.Load(cfg), true

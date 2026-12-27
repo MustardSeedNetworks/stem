@@ -15,6 +15,7 @@ export type TestGroup =
   | 'rfc2889'
   | 'pathCheck'
   | 'rfc6349'
+  | 'twoWay'
   | 'tsn';
 
 const belongsTo: Record<TestGroup, (id: string) => boolean> = {
@@ -25,6 +26,7 @@ const belongsTo: Record<TestGroup, (id: string) => boolean> = {
   rfc2889: (id) => id.startsWith('rfc2889'),
   pathCheck: (id) => id.startsWith('pathcheck_'),
   rfc6349: (id) => id.startsWith('rfc6349_'),
+  twoWay: (id) => id === 'two_way_throughput',
   tsn: (id) => id.startsWith('tsn_'),
 };
 

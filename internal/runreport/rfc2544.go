@@ -15,6 +15,9 @@ const (
 	delayDecimals = 2
 )
 
+// unitPercent is the unit of a share, in the catalog.
+const unitPercent = "percent"
+
 const nsPerUs = 1000
 
 // frame is a row's name: its size in the step, or the one measured.
@@ -61,7 +64,7 @@ func showThroughput(p *page, rows []row) error {
 	if len(rows) > 1 {
 		p.section.figure = p.say("figure.sizes", "count", p.count(uint64(len(rows))))
 	}
-	p.field("field.acceptableLoss", p.unit(p.figure(p.criteria["maxLossPct"], lossDecimals, nearest), "percent"))
+	p.field("field.acceptableLoss", p.unit(p.figure(p.criteria["maxLossPct"], lossDecimals, nearest), unitPercent))
 	p.table("", table, "frame", "linePct", "frameMbps", "fps", "result")
 	return nil
 }
@@ -114,7 +117,7 @@ func showLatency(p *page, rows []row) error {
 
 func (p *page) percentileNote(high float64) {
 	if high > 0 {
-		p.note(p.say("note.percentile", "value", p.unit(p.figure(high, rateDecimals, up), "percent")))
+		p.note(p.say("note.percentile", "value", p.unit(p.figure(high, rateDecimals, up), unitPercent)))
 	}
 }
 

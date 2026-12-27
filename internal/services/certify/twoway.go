@@ -5,6 +5,7 @@ package certify
 import (
 	"cmp"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
@@ -84,6 +85,7 @@ func (e *Executor) runTwoWay(cfg *modtypes.TestConfig) (modtypes.Judged, error) 
 	const bitsPerMegabit = 1e6
 	test := BuildTwoWayTest(cfg)
 	master := func(trial *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error) {
+		defer e.noteFrames(farEnd)()
 		return e.dp.RunTwoWayTrial(key, trial)
 	}
 	out, err := twoway.Run(ctx, test, twoway.Ends(farEnd, master, test, float64(cfg.LinkBps)/bitsPerMegabit))
@@ -91,4 +93,32 @@ func (e *Executor) runTwoWay(cfg *modtypes.TestConfig) (modtypes.Judged, error) 
 		return nil, err
 	}
 	return out.Result(test), nil
+}
+
+// noteFrames tells the session of the frames that arrive, until the function it returns is
+// called: a full link can hold up the reflector's messages.
+func (e *Executor) noteFrames(farEnd twoway.Reflector) func() {
+	const lookEvery = 50 * time.Millisecond
+	done := make(chan struct{})
+	var watch sync.WaitGroup
+	watch.Go(func() {
+		look := time.NewTicker(lookEvery)
+		defer look.Stop()
+		var before uint64
+		for {
+			select {
+			case <-done:
+				return
+			case <-look.C:
+				if heard := e.dp.TwoWayFramesHeard(); heard != before {
+					before = heard
+					farEnd.Heard()
+				}
+			}
+		}
+	})
+	return func() {
+		close(done)
+		watch.Wait() // No look at a trial that is over
+	}
 }

@@ -37,7 +37,7 @@ gated on its route instead, with the same answer.
 | Feature | Tier | Capability | Test types it gates | Gate |
 | --- | --- | --- | --- | --- |
 | `reflector` | Free | Serving as a test endpoint | `reflect` | None, by design — see §3 |
-| `rfc2544` | Pro | RFC 2544 benchmarking | the six `rfc2544_*` types | `handleTestStart` |
+| `rfc2544` | Pro | RFC 2544 benchmarking | the six `rfc2544_*` types, `two_way_throughput` | `handleTestStart` |
 | `y1564` | Pro | Y.1564 service activation | `y1564`, `y1564_config`, `y1564_perf` | `handleTestStart` |
 | `mef` | Pro | MEF service tests | `mef`, `mef_config`, `mef_perf` | `handleTestStart` |
 | `y1731` | Pro | UDP probe: round-trip delay and loss | `udp_probe` | `handleTestStart` |

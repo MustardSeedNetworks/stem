@@ -181,11 +181,12 @@ func pathCheckCategory() Category {
 		Name:     StandardPathUDP,
 		FullName: "Path Checks with UDP Frames",
 		Summary:  "Checks of a path's rate, delay and loss against your limits.",
-		Description: `These tests send UDP frames the size of a TCP segment and compare the rate that
+		Description: `The path checks send UDP frames the size of a TCP segment and compare the rate that
 comes back, the round-trip time and the receive window with your limits. They use
 formulas from RFC 6349 but open no TCP connection, so they do not measure what a
-TCP transfer achieves.`,
-		Tests:     []string{"pathcheck_throughput", "pathcheck_rtt"},
+TCP transfer achieves. The two-way test loads both directions at once, each at its own
+rate, and needs a paired reflector.`,
+		Tests:     []string{"pathcheck_throughput", "pathcheck_rtt", "two_way_throughput"},
 		WhenToUse: "Checking that a WAN path carries its rate, and that TCP windows suit it",
 		Standard:  "Your limits",
 		SeeAlso:   []string{CatRFC2544},

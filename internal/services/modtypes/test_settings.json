@@ -116,6 +116,18 @@
     "minEfficiencyPct",
     "maxBufferDelayPct"
   ],
+  "two_way_throughput": [
+    "upMbps",
+    "downMbps",
+    "maxLossUpPct",
+    "maxLossDownPct",
+    "frameSize",
+    "duration",
+    "vlanId",
+    "vlanPriority",
+    "vlanSource",
+    "dscp"
+  ],
   "y1564_config": [
     "cir",
     "frameSizes",

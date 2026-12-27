@@ -14,6 +14,7 @@ import { defaultRFC2889Config, type RFC2889Config } from '../RFC2889ConfigForm';
 import { defaultRFC6349Config, type RFC6349Config } from '../RFC6349ConfigForm';
 import { defaultTrafficGenConfig, type TrafficGenConfig } from '../TrafficGenConfigForm';
 import { defaultTSNConfig, type TSNConfig } from '../TSNConfigForm';
+import { defaultTwoWayConfig, type TwoWayConfig } from '../TwoWayConfigForm';
 import { defaultY1564Config, type Y1564Config } from '../Y1564ConfigForm';
 import { MEFSection } from './MEFSection';
 import { PathCheckSection } from './PathCheckSection';
@@ -23,6 +24,7 @@ import { RFC2889Section } from './RFC2889Section';
 import { RFC6349Section } from './RFC6349Section';
 import { TrafficGenSection } from './TrafficGenSection';
 import { TSNSection } from './TSNSection';
+import { TwoWaySection } from './TwoWaySection';
 import type { TestSectionProps } from './types';
 import { Y1564Section } from './Y1564Section';
 
@@ -117,6 +119,13 @@ const cases = [
     picker: 'tsn',
     form: 'tsn-config-form',
     ids: ['tsn_latency'],
+  },
+  {
+    name: 'Two-way',
+    Harness: harness<TwoWayConfig>(TwoWaySection, defaultTwoWayConfig),
+    picker: 'two-way',
+    form: 'two-way-config-form',
+    ids: ['two_way_throughput'],
   },
 ] as const;
 

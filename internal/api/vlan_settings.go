@@ -39,6 +39,8 @@ func (c *TestConfig) markSettings(testType string) *MarkSettings {
 		return &c.RFC2544.MarkSettings
 	case isRFC2889Test(testType) && c.RFC2889 != nil:
 		return &c.RFC2889.MarkSettings
+	case testType == certify.TestTwoWay && c.TwoWay != nil:
+		return &c.TwoWay.MarkSettings
 	case isPathCheckTest(testType) && c.PathCheck != nil:
 		return &c.PathCheck.MarkSettings
 	case IsServiceActivationTest(testType) && c.Y1564 != nil:
@@ -61,6 +63,8 @@ func (c *TestConfig) WithMarks(testType string, marks MarkSettings) (*TestConfig
 		switch {
 		case isRFC2889Test(testType):
 			c.RFC2889 = &RFC2889TestConfig{}
+		case testType == certify.TestTwoWay:
+			c.TwoWay = &TwoWayTestConfig{}
 		case isPathCheckTest(testType):
 			c.PathCheck = &PathCheckTestConfig{}
 		case isProbeTest(testType):

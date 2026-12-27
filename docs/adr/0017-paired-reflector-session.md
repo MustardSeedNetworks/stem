@@ -240,6 +240,8 @@ the reflector sends on command, not in answer to a frame. It is held to this:
   they pass its agreed rate, as it does in a TCP test.
 - **Only while the test master is there.** The session ends after 3 seconds without a message
   or a frame from it. It sends a message every second, and a full link can hold those up.
+  The test master keeps to the same limit: once it has heard nothing from the reflector for
+  3 seconds, it stops sending and closes the session.
 - **Until the session ends.** Its end tells the sending to stop, and no other session starts
   before it has. A trial that has not stopped after 5 seconds loses its socket: the check runs
   beside it and does not wait for it. The error is logged and the reflector is stopped. Other

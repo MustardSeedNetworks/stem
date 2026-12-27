@@ -16,20 +16,28 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// inNamespace runs do in the named network namespace, on a thread that ends with it. The main
-// thread never ends, and /proc/net shows the whole process that thread's namespace, so on it
-// every later address lookup would read the wrong table (stem#2813).
-func inNamespace(t *testing.T, name string, do func()) <-chan struct{} {
-	t.Helper()
+// onEndingThread runs do on a thread that ends with it, so that do may change the thread. The
+// main thread never ends, and /proc/net shows the whole process that thread's namespace, so
+// after a change there every later address lookup would read the wrong table (stem#2813).
+func onEndingThread(do func()) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		runtime.LockOSThread() // Stays locked in the namespace, so that no other goroutine gets this thread.
+		runtime.LockOSThread() // Stays locked after do, so that no other goroutine gets this thread.
 		if unix.Gettid() == unix.Getpid() {
-			<-inNamespace(t, name, do) // The main thread is held here, so this is another one.
+			<-onEndingThread(do) // The main thread is held here, so this is another one.
 			runtime.UnlockOSThread()
 			return
 		}
+		do()
+	}()
+	return done
+}
+
+// inNamespace runs do in the named network namespace.
+func inNamespace(t *testing.T, name string, do func()) <-chan struct{} {
+	t.Helper()
+	return onEndingThread(func() {
 		file, err := os.Open("/run/netns/" + name)
 		if err != nil {
 			t.Error(err)
@@ -41,8 +49,7 @@ func inNamespace(t *testing.T, name string, do func()) <-chan struct{} {
 			return
 		}
 		do()
-	}()
-	return done
+	})
 }
 
 // closedPort is a computer whose firewall lets nothing new in on its port. An empty namespace

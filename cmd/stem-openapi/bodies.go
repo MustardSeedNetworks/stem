@@ -23,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
 	"github.com/MustardSeedNetworks/stem/internal/tcptest"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 const (
@@ -84,7 +85,7 @@ func describe(source []byte, routes []route.Policy, bodies map[string]api.Operat
 // sizes, a row for each.
 func describeMeasurements(schemas map[string]any) error {
 	var measured []any
-	for _, result := range append(dataplane.Results(), &tcptest.Result{}) {
+	for _, result := range append(dataplane.Results(), &tcptest.Result{}, &twoway.RatePair{}) {
 		schema, err := schemaOf(result, false, schemas)
 		if err != nil {
 			return err

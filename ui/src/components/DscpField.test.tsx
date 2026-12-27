@@ -16,6 +16,7 @@ import { defaultRFC2889Config } from './RFC2889ConfigForm';
 import { defaultRFC6349Config } from './RFC6349ConfigForm';
 import { defaultTrafficGenConfig } from './TrafficGenConfigForm';
 import { defaultTSNConfig } from './TSNConfigForm';
+import { defaultTwoWayConfig } from './TwoWayConfigForm';
 import { defaultY1564Config } from './Y1564ConfigForm';
 
 const configs = {
@@ -27,6 +28,7 @@ const configs = {
   probe: defaultProbeConfig,
   tsn: defaultTSNConfig,
   trafficGen: defaultTrafficGenConfig,
+  twoWay: defaultTwoWayConfig,
 };
 
 beforeEach(async () => {

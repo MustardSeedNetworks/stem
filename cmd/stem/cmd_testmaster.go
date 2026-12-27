@@ -27,6 +27,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/services"
+	"github.com/MustardSeedNetworks/stem/internal/services/certify"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
@@ -53,6 +54,7 @@ type testCmdFlags struct {
 	fdThreshold   float64
 	fdvThreshold  float64
 	flrThreshold  float64
+	twoWay        api.TwoWayTestConfig
 	marks         api.MarkSettings
 	jsonOutput    bool
 	csvOutput     bool
@@ -143,6 +145,7 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		"Frame Loss Rate threshold (%)",
 	)
 
+	twoWay := twoWayFlags(fs)
 	var marks api.MarkSettings
 	markFlags(fs, &marks)
 
@@ -158,12 +161,6 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		return nil, fmt.Errorf("failed to parse test flags: %w", parseErr)
 	}
 
-	frameSizesSet := false
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "frame-sizes" {
-			frameSizesSet = true
-		}
-	})
 	if err := checkFlagLimits(fs); err != nil {
 		return nil, err
 	}
@@ -180,7 +177,7 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		testTypes:     *testTypes,
 		duration:      *duration,
 		frameSizes:    *frameSizes,
-		frameSizesSet: frameSizesSet,
+		frameSizesSet: wasGiven(fs, "frame-sizes"),
 		frameMix:      frameMix,
 		resolution:    *resolution,
 		maxLoss:       *maxLoss,
@@ -192,12 +189,19 @@ func parseTestFlags(args []string) (*testCmdFlags, error) {
 		fdThreshold:   *fdThreshold,
 		fdvThreshold:  *fdvThreshold,
 		flrThreshold:  *flrThreshold,
+		twoWay:        *twoWay,
 		marks:         marks,
 		jsonOutput:    *jsonOutput,
 		csvOutput:     *csvOutput,
 	}
 	parsed.makeRoomForTag(*imix)
 	return parsed, nil
+}
+
+func wasGiven(fs *flag.FlagSet, name string) bool {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == name })
+	return given
 }
 
 // --imix values: no mixed-size stream, and Simple IMIX.
@@ -263,6 +267,9 @@ func buildStartRequest(
 ) (api.TestStartRequest, error) {
 	steps := make([]api.TestStepRequest, 0, len(tests))
 	for _, testType := range tests {
+		if testType == certify.TestTwoWay && flags.frameSizesSet && len(frameSizes) != 1 {
+			return api.TestStartRequest{}, errOneFrameSize
+		}
 		config := stepConfig(flags, testType, frameSizes, seconds)
 		if flags.marks != (api.MarkSettings{}) {
 			var marked bool
@@ -307,6 +314,14 @@ func checkFlagLimit(f *flag.Flag) error {
 		block, setting = "y1564", "fdvThreshold"
 	case "flr-threshold":
 		block, setting = "y1564", "flrThreshold"
+	case "rate-up":
+		block, setting = twoWayBlock, "upMbps"
+	case "rate-down":
+		block, setting = twoWayBlock, "downMbps"
+	case "max-loss-up":
+		block, setting = twoWayBlock, "maxLossUpPct"
+	case "max-loss-down":
+		block, setting = twoWayBlock, "maxLossDownPct"
 	default:
 		return nil
 	}
@@ -382,6 +397,13 @@ func stepConfig(flags *testCmdFlags, testType string, frameSizes []uint32, secon
 			ConfigStepDuration: stepSeconds,
 			PerfTestDuration:   seconds,
 		}}
+	case testType == certify.TestTwoWay:
+		twoWay := flags.twoWay
+		twoWay.Duration = seconds
+		if flags.frameSizesSet {
+			twoWay.FrameSize = frameSizes[0] // buildStartRequest lets no more through.
+		}
+		return &api.TestConfig{TwoWay: &twoWay}
 	default:
 		return nil
 	}
@@ -514,6 +536,7 @@ func testCmd(args []string) error {
 		info, flags.iface, flags.testTypes, flags.frameSizes,
 		flags.duration, flags.resolution, flags.maxLoss, flags.warmup,
 	)
+	sayHowLongATwoWayTestTakes(info, tests)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

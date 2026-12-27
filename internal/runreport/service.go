@@ -25,7 +25,7 @@ type service struct {
 
 func y1564Limits(p *page) [3]*limit {
 	return [3]*limit{
-		{name: "flr", unit: "percent", decimals: lossDecimals, allowed: p.criteria["maxFlrPct"]},
+		{name: "flr", unit: unitPercent, decimals: lossDecimals, allowed: p.criteria["maxFlrPct"]},
 		{name: "fd", unit: "ms", decimals: delayDecimals, allowed: p.criteria["maxFdMs"]},
 		{name: "fdv", unit: "ms", decimals: delayDecimals, allowed: p.criteria["maxFdvMs"]},
 	}
@@ -33,7 +33,7 @@ func y1564Limits(p *page) [3]*limit {
 
 func mefLimits(p *page) [3]*limit {
 	return [3]*limit{
-		{name: "flr", unit: "percent", decimals: lossDecimals, allowed: p.criteria["maxFlrPct"]},
+		{name: "flr", unit: unitPercent, decimals: lossDecimals, allowed: p.criteria["maxFlrPct"]},
 		{name: "mfd", unit: "ms", decimals: delayDecimals, allowed: p.criteria["maxMfdMs"]},
 		{name: "fdr", unit: "ms", decimals: delayDecimals, allowed: p.criteria["maxFdrMs"]},
 	}
@@ -57,7 +57,7 @@ func (p *page) streams(limits [3]*limit, columns [2]string, streams []service) {
 			p.count(s.sent), p.count(s.back), p.figure(s.lossPct, lossDecimals, up), delay, variation))
 	}
 	p.limits(limits[:]...)
-	p.section.figure = p.say("figure.loss", "value", p.unit(p.figure(limits[0].worst, lossDecimals, up), "percent"))
+	p.section.figure = p.say("figure.loss", "value", p.unit(p.figure(limits[0].worst, lossDecimals, up), unitPercent))
 	p.table(p.say("table.streams"), rows, "stream", "targetMbps", "sentMbps", "backMbps",
 		"sent", "back", "lossPct", columns[0], columns[1], "result")
 	p.note(p.say("note.informationRate"))

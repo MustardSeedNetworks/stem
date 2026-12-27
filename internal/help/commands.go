@@ -137,7 +137,12 @@ func TestCommand() CommandHelp {
 }
 
 func testCommandFlags() []FlagHelp {
-	return slices.Concat(testCommandBasicFlags(), testCommandMarkFlags(), testCommandAdvancedFlags())
+	return slices.Concat(
+		testCommandBasicFlags(),
+		testCommandMarkFlags(),
+		testCommandAdvancedFlags(),
+		testCommandTwoWayFlags(),
+	)
 }
 
 func testCommandBasicFlags() []FlagHelp {
@@ -242,14 +247,14 @@ func testCommandAdvancedFlags() []FlagHelp {
 	return []FlagHelp{
 		{
 			Long:       "--resolution",
-			Type:       "float",
+			Type:       TypeFloat,
 			Default:    "0.1",
 			TechDesc:   "Binary-search resolution percentage",
 			LaymanDesc: "How precisely throughput is narrowed",
 		},
 		{
 			Long:       "--max-loss",
-			Type:       "float",
+			Type:       TypeFloat,
 			Default:    "0",
 			TechDesc:   "Maximum acceptable loss percentage",
 			LaymanDesc: "Packet loss allowed before a step fails",
@@ -270,14 +275,14 @@ func testCommandAdvancedFlags() []FlagHelp {
 		},
 		{
 			Long:       "--cir",
-			Type:       "float",
+			Type:       TypeFloat,
 			Default:    "0",
 			TechDesc:   "Committed Information Rate in Mbps",
 			LaymanDesc: "Guaranteed service rate for Y.1564",
 		},
 		{
 			Long:       "--eir",
-			Type:       "float",
+			Type:       TypeFloat,
 			Default:    "0",
 			TechDesc:   "Excess Information Rate in Mbps, for y1564_config and y1564",
 			LaymanDesc: "Extra rate the service may carry above its guaranteed one",
@@ -289,24 +294,23 @@ func testCommandAdvancedFlags() []FlagHelp {
 			TechDesc:   "Offer more than CIR + EIR and check that a policer caps it, for y1564_config and y1564",
 			LaymanDesc: "Checks that the service does not carry more than it should",
 		},
-
 		{
 			Long:       "--fd-threshold",
-			Type:       "float",
+			Type:       TypeFloat,
 			Default:    "10",
 			TechDesc:   "Frame Delay threshold in milliseconds",
 			LaymanDesc: "Maximum allowed frame delay",
 		},
 		{
 			Long:       "--fdv-threshold",
-			Type:       "float",
+			Type:       TypeFloat,
 			Default:    "5",
 			TechDesc:   "Frame Delay Variation threshold in milliseconds",
 			LaymanDesc: "How much the delay may spread, ignoring the slowest 0.1% of frames",
 		},
 		{
 			Long:       "--flr-threshold",
-			Type:       "float",
+			Type:       TypeFloat,
 			Default:    "0.01",
 			TechDesc:   "Frame Loss Rate threshold percentage",
 			LaymanDesc: "Maximum allowed packet loss",

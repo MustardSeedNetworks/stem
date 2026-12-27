@@ -49,6 +49,7 @@ export interface TestConfig {
   rfc2889?: RFC2889TestConfig;
   pathCheck?: PathCheckTestConfig;
   rfc6349?: RFC6349TestConfig;
+  twoWay?: TwoWayTestConfig;
   y1564?: Y1564TestConfig;
   probe?: ProbeTestConfig;
   tsn?: TSNTestConfig;
@@ -103,6 +104,18 @@ export interface RFC6349TestConfig {
   maxTransferTimeRatio: number;
   minEfficiencyPct: number;
   maxBufferDelayPct: number;
+}
+export interface TwoWayTestConfig {
+  vlanId?: number;
+  vlanPriority?: number;
+  vlanSource?: string;
+  dscp?: number;
+  upMbps?: number;
+  downMbps?: number;
+  maxLossUpPct: number;
+  maxLossDownPct: number;
+  frameSize: number;
+  duration?: number;
 }
 export interface Y1564TestConfig {
   vlanId?: number;

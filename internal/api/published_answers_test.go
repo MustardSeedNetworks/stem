@@ -85,7 +85,9 @@ func TestEveryResultFitsThePublishedDescription(t *testing.T) {
 // returns the stored run's ID.
 func runTo(t *testing.T, s *api.Server, admin, iface, testType, config string, measurement any) string {
 	t.Helper()
-	d := &scriptedDataplane{measurement: measurement}
+	farEnd := new(scriptedFarEnd)
+	s.FarEndForTest(farEnd)
+	d := &scriptedDataplane{measurement: measurement, farEnd: farEnd}
 	if err, refused := measurement.(error); refused {
 		d = &scriptedDataplane{err: err}
 	}

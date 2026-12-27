@@ -7,8 +7,8 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
 )
 
-// Result is a two-way test as it is kept and shown.
-type Result struct {
+// RatePair is a two-way test as it is kept and shown.
+type RatePair struct {
 	FrameSize int `json:"frameSize"`
 	// Seconds is how long each trial was measured.
 	Seconds int    `json:"seconds"`
@@ -55,7 +55,7 @@ type Rate struct {
 }
 
 // Result is o as test's result.
-func (o *Outcome) Result(test Test) *Result {
+func (o *Outcome) Result(test Test) *RatePair {
 	course := func(way Direction) Course {
 		c := Course{
 			MaxLossPct: test.Asked[way].LossPct, Nothing: o.Nothing[way],
@@ -66,7 +66,7 @@ func (o *Outcome) Result(test Test) *Result {
 		}
 		return c
 	}
-	r := &Result{
+	r := &RatePair{
 		FrameSize: test.FrameSize, Seconds: test.Seconds, Up: course(Up), Down: course(Down),
 		SharedCapacity: o.Shared, Trials: o.Trials,
 	}
@@ -85,7 +85,7 @@ func (w *Way) rate(frameSize int) *Rate {
 }
 
 // LimitMarks are the marks of the two losses.
-func (r *Result) LimitMarks() []*modtypes.Mark { return []*modtypes.Mark{&r.Up.Loss, &r.Down.Loss} }
+func (r *RatePair) LimitMarks() []*modtypes.Mark { return []*modtypes.Mark{&r.Up.Loss, &r.Down.Loss} }
 
 func (w *Way) mark(verdict modtypes.Verdict) modtypes.Mark {
 	switch {
@@ -113,7 +113,7 @@ func (r *Rate) at() float64 {
 // Judge answers whether the path carries the rates entered. It passes only when one trial held
 // both directions to their limits there. A direction that clearly lost too much there fails it,
 // whatever kept the search after it from finding a lower rate. The rest has no verdict.
-func (r *Result) Judge() modtypes.Judgement {
+func (r *RatePair) Judge() modtypes.Judgement {
 	courses := [2]*Course{Up: &r.Up, Down: &r.Down}
 	for d, c := range courses {
 		if c.Loss.State == modtypes.NotMet && c.Nothing {

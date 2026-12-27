@@ -37,6 +37,8 @@ func (e *ends) master(trial *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, e
 	return &e.here, e.sendErr
 }
 
+func (*ends) Heard() {}
+
 func (e *ends) TrialCounts(_ context.Context, number uint32) (refsession.TrialCounts, error) {
 	e.did = append(e.did, "count")
 	return refsession.TrialCounts{Number: number, Sent: 200, Seconds: 10, Received: 90}, e.count

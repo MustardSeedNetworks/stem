@@ -42,6 +42,8 @@ func testTypes() []string {
 		TestRFC2889Broadcast,
 		// RFC 6349 TCP
 		TestTCPThroughput,
+		// Stem's own
+		TestTwoWay,
 		// UDP path checks
 		TestPathCheckThroughput,
 		TestPathCheckRTT,
@@ -57,6 +59,8 @@ func testDescriptions() map[string]string {
 		TestRFC2889Broadcast:  "RFC 2889 broadcast forwarding and latency, with a paired reflector",
 		// RFC 6349
 		TestTCPThroughput: "RFC 6349 TCP throughput, with a paired reflector",
+		// Stem's own
+		TestTwoWay: "Two-way throughput, a rate for each direction, with a paired reflector",
 		// UDP path checks
 		TestPathCheckThroughput: "Path throughput check, UDP (rate, window, RTT, delivery)",
 		TestPathCheckRTT:        "Path RTT check, UDP",

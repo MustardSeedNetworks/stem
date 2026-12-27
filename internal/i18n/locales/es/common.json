@@ -92,6 +92,23 @@
       "stopped": "Detenida por el operador. No se capturó ningún resultado antes de terminar.",
       "error": "Se produjo un error durante la prueba."
     },
+    "twoWay": {
+      "toReflector": "Hacia el reflector",
+      "fromReflector": "Desde el reflector",
+      "asked": "Con las tasas indicadas, en los dos sentidos a la vez",
+      "held": "Las tasas más altas halladas que la ruta admite a la vez",
+      "target": "Tasa objetivo",
+      "sentRate": "Tasa enviada",
+      "arrivedRate": "Tasa que llegó",
+      "sent": "Tramas enviadas",
+      "notSent": "Tramas previstas que no se enviaron porque el emisor era demasiado lento",
+      "arrived": "Tramas que llegaron",
+      "loss": "Pérdida",
+      "receiverDropped": "Tramas que descartó el propio equipo receptor, en todo el ensayo",
+      "notKnown": "No se sabe",
+      "noLowerRates": "No se pudo determinar qué tasas menores admite la ruta. {{why}}",
+      "sharedCapacity": "Un sentido admitió más en cuanto se redujo el otro: los dos comparten algo en la ruta o en uno de los dos equipos. Por eso, las tasas halladas son solo una de las combinaciones que admite la ruta."
+    },
     "hostDelay": "Este equipo pudo añadir por sí mismo hasta {{mean}} ms a un retardo medio y hasta {{max}} ms a un máximo.",
     "hostLimited": "El equipo de prueba se detuvo hasta {{ms}} ms, suficiente por sí solo para superar los límites de retardo. Repita la prueba en un equipo sin carga para medir la ruta.",
     "packetPath": "Ruta de paquetes en el equipo de prueba: {{path}}",

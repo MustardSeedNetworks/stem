@@ -764,6 +764,9 @@
         "rfc6349": {
           "$ref": "#/$defs/RFC6349TestConfig"
         },
+        "twoWay": {
+          "$ref": "#/$defs/TwoWayTestConfig"
+        },
         "y1564": {
           "$ref": "#/$defs/Y1564TestConfig"
         },
@@ -922,6 +925,60 @@
         "frameSize",
         "warmup",
         "streamId"
+      ]
+    },
+    "TwoWayTestConfig": {
+      "properties": {
+        "vlanId": {
+          "type": "integer"
+        },
+        "vlanPriority": {
+          "type": "integer"
+        },
+        "vlanSource": {
+          "type": "string"
+        },
+        "dscp": {
+          "type": "integer"
+        },
+        "upMbps": {
+          "type": "number",
+          "maximum": 400000,
+          "minimum": 0.001
+        },
+        "downMbps": {
+          "type": "number",
+          "maximum": 400000,
+          "minimum": 0.001
+        },
+        "maxLossUpPct": {
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0,
+          "default": 0
+        },
+        "maxLossDownPct": {
+          "type": "number",
+          "maximum": 100,
+          "minimum": 0,
+          "default": 0
+        },
+        "frameSize": {
+          "type": "integer"
+        },
+        "duration": {
+          "type": "integer",
+          "maximum": 300,
+          "minimum": 1,
+          "default": 60
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "maxLossUpPct",
+        "maxLossDownPct",
+        "frameSize"
       ]
     },
     "Why": {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services"
 	"github.com/MustardSeedNetworks/stem/internal/services/benchmark"
 	"github.com/MustardSeedNetworks/stem/internal/services/certify"
@@ -32,6 +33,8 @@ type scriptedDataplane struct {
 	// given is everything the executor handed the dataplane, in order.
 	given []any
 	marks modtypes.MarksSeen
+	// farEnd is the other end of a two-way test.
+	farEnd *scriptedFarEnd
 
 	// started and cancelled make a runner wait to be stopped, when set.
 	started, cancelled  chan struct{}
@@ -178,8 +181,50 @@ func (d *scriptedDataplane) RunTSNLatencyTest(cfg *dp.TSNConfig) (*dp.TSNLatency
 	return scripted[*dp.TSNLatencyResult](d, *cfg)
 }
 
-func (d *scriptedDataplane) RunTwoWayTrial([16]byte, *dp.TwoWayTrial) (*dp.TwoWayOutcome, error) {
-	return scripted[*dp.TwoWayOutcome](d)
+// twoWayPath is what happens to the frames of a two-way test, the same in both directions.
+type twoWayPath struct {
+	sent    float64 // share of the frames due
+	arrived float64 // share of those sent
+}
+
+func (p twoWayPath) counts(sentMbps, heardMbps float64, frameSize, seconds int) refsession.TrialCounts {
+	due := func(mbps float64) uint64 { return uint64(mbps * 1e6 / 8 / float64(frameSize) * float64(seconds)) }
+	sent := uint64(float64(due(sentMbps)) * p.sent)
+	return refsession.TrialCounts{
+		Sent: sent, NotSent: due(sentMbps) - sent, Seconds: float64(seconds), Dropped: new(uint64), Overlapped: true,
+		Received: uint64(float64(due(heardMbps)) * p.sent * p.arrived),
+	}
+}
+
+// scriptedFarEnd is the reflector's end of a two-way test over a scripted dataplane.
+type scriptedFarEnd struct {
+	trial  refsession.Trial
+	counts refsession.TrialCounts
+}
+
+func (f *scriptedFarEnd) StartTrial(_ context.Context, trial refsession.Trial) error {
+	f.trial = trial
+	return nil
+}
+
+func (f *scriptedFarEnd) Heard() {}
+
+func (f *scriptedFarEnd) TrialCounts(context.Context, uint32) (refsession.TrialCounts, error) {
+	return f.counts, nil
+}
+
+func (d *scriptedDataplane) TwoWayFramesHeard() uint64 { return 0 }
+
+func (d *scriptedDataplane) RunTwoWayTrial(_ [16]byte, trial *dp.TwoWayTrial) (*dp.TwoWayOutcome, error) {
+	asked := d.farEnd.trial
+	path, err := scripted[twoWayPath](d, *trial, asked)
+	size, seconds := int(trial.FrameSize), int(trial.Measured.Seconds())
+	d.farEnd.counts = path.counts(asked.DownMbps, asked.UpMbps, size, seconds)
+	here := path.counts(asked.UpMbps, asked.DownMbps, size, seconds)
+	return &dp.TwoWayOutcome{
+		Sent: here.Sent, NotSent: here.NotSent, Seconds: here.Seconds, Received: here.Received, Dropped: here.Dropped,
+		Overlapped: true, Heard: here.Received > 0,
+	}, err
 }
 
 func (d *scriptedDataplane) RunCustomStreamTest(cfg *dp.TrafficGenConfig) (*dp.TrafficGenResult, error) {
@@ -454,6 +499,13 @@ func verdictCases() map[string]verdictCase {
 			ungraded: tcpResult(94, tcptest.Limits{}),
 			unsure:   shortTCP,
 		},
+		"two_way_throughput": {
+			passed:  twoWayPath{sent: 1, arrived: 1},
+			missed:  twoWayPath{sent: 1, arrived: 0.5},
+			silent:  twoWayPath{},
+			unheard: twoWayPath{sent: 1},
+			unsure:  twoWayPath{sent: 0.5, arrived: 1},
+		},
 		"rfc2889_broadcast": {
 			passed:  broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 10, ThroughputFps: 10}),
 			missed:  broadcastResult(dp.RFC2889ForwardingResult{FramesTx: 10, FramesRx: 5}),
@@ -595,6 +647,8 @@ func checkStoredRuns(t *testing.T, testType string, c verdictCase) {
 		return dataplane.executor(module)
 	})
 	api.PairPeerForTest(t, s, "192.0.2.1")
+	farEnd := new(scriptedFarEnd)
+	s.FarEndForTest(farEnd)
 	plan := `{"testType":"` + testType + `"}`
 
 	for _, want := range []storedOutcome{
@@ -610,7 +664,7 @@ func checkStoredRuns(t *testing.T, testType string, c verdictCase) {
 			continue
 		}
 		t.Run(want.name, func(t *testing.T) {
-			dataplane = &scriptedDataplane{measurement: want.measurement}
+			dataplane = &scriptedDataplane{measurement: want.measurement, farEnd: farEnd}
 			if err, isErr := want.measurement.(error); isErr {
 				dataplane = &scriptedDataplane{err: err}
 			}
@@ -623,7 +677,8 @@ func checkStoredRuns(t *testing.T, testType string, c verdictCase) {
 	t.Run("aborted", func(t *testing.T) {
 		// The dataplane hands back its best measurement on the way out.
 		dataplane = &scriptedDataplane{
-			measurement: c.passed, started: make(chan struct{}), cancelled: make(chan struct{}),
+			measurement: c.passed, farEnd: farEnd,
+			started: make(chan struct{}), cancelled: make(chan struct{}),
 		}
 		if c.passed == nil {
 			dataplane.measurement = c.ungraded

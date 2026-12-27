@@ -382,7 +382,7 @@ operations:
       tried once more at the end. The verdict is a pass only if every device passed. While it runs,
       nothing else can start a test or the reflector, and an update waits.
       Refused while a test or the reflector is running, and while an update waits
-      to be installed. rfc2889_broadcast and rfc6349_throughput are refused unless
+      to be installed. rfc2889_broadcast, rfc6349_throughput and two_way_throughput are refused unless
       every device is paired. A device that was removed, moved or paired differently
       after the plan is not_run, with the reason, and so is a paired one whose reflector
       allows less than the plan sends. Needs a Pro license.

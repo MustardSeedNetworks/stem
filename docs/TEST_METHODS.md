@@ -9,13 +9,14 @@ test type has no section, or when a section's verdict does not match the code
 ## What every test has in common
 
 - **Setup.** One Stem test master and one Stem reflector, on one port each. The
-  reflector returns each frame to its sender.
+  reflector returns each frame to its sender. In `two_way_throughput` it sends frames of its own instead.
 - **Traffic.** UDP over IPv4, except `rfc6349_throughput`, which is TCP. No test
   sends Ethernet OAM.
 - **Round trips.** Every delay is a round trip, and every loss may be on the way
   out or on the way back. `rfc6349_throughput` measures each way by itself, but its
-  delays are round trips too.
-- **Pairing.** `rfc2889_broadcast` and `rfc6349_throughput` need the device
+  delays are round trips too. `two_way_throughput` counts the loss of each way by itself
+  and gives no delay.
+- **Pairing.** `rfc2889_broadcast`, `rfc6349_throughput` and `two_way_throughput` need the device
   at the peer's address saved and paired with its reflector. The others do not, but
   when that device is paired, its reflector has to prove itself with its certificate
   before each of them too. The proof leaves by the test interface, as the test does. It
@@ -312,6 +313,36 @@ judged by the second. A step that missed a limit is never repeated.
 - **Standard:** the metrics of MEF 48.1 section 10.1.3.
 
 ## Path and other checks
+
+### `two_way_throughput`
+
+- **Sends:** UDP frames in both directions at the same time, each at its own rate: this
+  computer to a paired reflector, and the reflector a stream of its own back. Neither
+  returns the other's frames.
+- **Measures:** for each direction the frames sent and received, the frames that were due
+  but not sent, and those that the receiving computer dropped itself.
+- **Search:** the first trial has both rates as entered. If a direction loses more than
+  you allow, its rate is lowered while the other keeps its load, the direction to the
+  reflector first. The rates found count only from one trial in which both directions
+  held together, and lie within 0.1 % of the rate entered below what the path carries,
+  or within 10 frames a trial at low rates. When one direction carries at least 1 % more
+  once the other is lowered, the two share something on the path or in a computer. The
+  result then says that its rates are one of several pairs.
+- **Formula:** loss = (frames sent - frames received) ÷ frames sent, each direction by
+  itself. Both ends send for 2 s before the measured part and after it, so the measured
+  part has the other direction's load throughout.
+- **Verdict:** passes when both directions keep within the loss you allow at the rates
+  you entered, together in one trial. Fails when a direction clearly loses more there.
+  Loss that one of the two computers may have caused itself is not held against the path:
+  the test is then inconclusive, as it is when a computer cannot tell what it dropped or
+  sent less than 99 % of a rate without a clear loss. Such a trial is repeated up to
+  three times.
+- **Time:** a search has as many trials as fit into the hour that a session with the
+  reflector may last, at most 60. If they are not enough, the result says so.
+- **Not:** the delay, or a rate above the one you enter. It does not say where on the
+  path frames are lost.
+- **Standard:** Stem's own method. RFC 2544 section 14 describes tests in both directions
+  with equal rates, and no search with a rate for each.
 
 ### `rfc6349_throughput`
 

@@ -31,6 +31,7 @@ func GetAllTests() map[string]TestHelp {
 
 		// Path checks
 		"rfc6349_throughput":   tcpThroughput(),
+		"two_way_throughput":   twoWayThroughput(),
 		"pathcheck_throughput": pathCheckThroughput(),
 		"pathcheck_rtt":        pathCheckRTT(),
 

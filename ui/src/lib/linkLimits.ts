@@ -51,6 +51,11 @@ interface ServiceRates {
   emix?: readonly FrameMixEntry[];
 }
 
+/** The highest rate that fits in frames of one size, their preamble and gap not counted. */
+export function highestFrameMbps(link: TestLink, frameSize: number): number {
+  return (carriedMbps(link, frameSize) * frameSize) / (frameSize + WIRE_OVERHEAD);
+}
+
 /** The highest information rate that fits at every selected size: the smallest decides. */
 export function highestServiceMbps(
   link: TestLink,
@@ -60,9 +65,7 @@ export function highestServiceMbps(
   const sizes = [...frameSizes];
   if (emix && emix.length > 0 && tests.some(supportsFrameMix)) sizes.push(frameMixMean(emix));
   const smallest = Math.min(...sizes);
-  return sizes.length === 0
-    ? link.mbps
-    : (carriedMbps(link, smallest) * smallest) / (smallest + WIRE_OVERHEAD);
+  return sizes.length === 0 ? link.mbps : highestFrameMbps(link, smallest);
 }
 
 /** The most the selected service tests send: Y.1564 clause 8 has steps above the CIR. */
@@ -99,6 +102,7 @@ interface RateConfigs {
   y1564: ServiceRates;
   pathCheck: { targetRateMbps: number; mss: number };
   rfc6349: { bottleneckMbps: number };
+  twoWay: { upMbps: number; downMbps: number; frameSize: number };
   trafficGen: { ratePct: number };
   probe: { frameSize: number; intervalMs: number };
 }
@@ -111,7 +115,7 @@ export function asksTooMuch(
   tagged = false,
 ): boolean {
   const service = tests.filter((test) => test.startsWith('y1564') || test.startsWith('mef'));
-  const { pathCheck, probe } = configs;
+  const { pathCheck, probe, twoWay } = configs;
   return (
     (service.length > 0 &&
       isAbove(
@@ -122,6 +126,11 @@ export function asksTooMuch(
       isAbove(pathCheck.targetRateMbps, highestSegmentMbps(link, pathCheck.mss, tagged))) ||
     (tests.includes('rfc6349_throughput') &&
       isAbove(configs.rfc6349.bottleneckMbps, carriedMbps(link, TCP_FRAME_SIZE))) ||
+    (tests.includes('two_way_throughput') &&
+      isAbove(
+        Math.max(twoWay.upMbps, twoWay.downMbps),
+        highestFrameMbps(link, twoWay.frameSize),
+      )) ||
     (tests.includes('custom_stream') && configs.trafficGen.ratePct > 100) ||
     (tests.includes('udp_probe') &&
       isAbove(probeMbps(probe.frameSize, probe.intervalMs), carriedMbps(link, probe.frameSize)))

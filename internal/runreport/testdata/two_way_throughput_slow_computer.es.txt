@@ -1,0 +1,76 @@
+# Informe de prueba de red
+[inconclusive] SIN VEREDICTO | Throughput bidireccional: Hacia el reflector, este equipo envió 50 de los 100 Mbps, por lo que la tasa no se probó; elija una tasa menor, tramas más grandes o un equipo más rápido.
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Throughput bidireccional | Ningún par de tasas se mantiene | SIN VEREDICTO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Velocidad del enlace: 1000 Mbps, según el controlador
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
+Reflector: 192.0.2.20, puerto 3842 (el reflector emparejado: demostró serlo con su certificado justo antes de cada prueba, lo que no indica quién respondió durante la prueba)
+Certificado del reflector: 0A:1B:2C:3D
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Throughput bidireccional
+[inconclusive] SIN VEREDICTO | Hacia el reflector, este equipo envió 50 de los 100 Mbps, por lo que la tasa no se probó; elija una tasa menor, tramas más grandes o un equipo más rápido.
+Método: Tramas UDP en los dos sentidos a la vez, cada uno con su propia tasa: este equipo hacia un reflector emparejado, y el reflector un flujo propio de vuelta. Ninguno devuelve las tramas del otro.
+Aprobado o fallido: Se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido pierde claramente más con ellas. La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara. Un ensayo así se repite hasta tres veces.
+Norma: Método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.
+Tasa hacia el reflector: 100 Mbit/s
+Tasa desde el reflector: 20 Mbit/s
+Tamaño de trama: 1518 bytes
+Tiempo por ensayo: 60 s
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Pérdida de tramas hacia el reflector, con las tasas indicadas | 0,1000 % | 0 % | Sin veredicto
+Pérdida de tramas desde el reflector, con las tasas indicadas | 0 % | 0 % | Cumple
+
+### Con las tasas indicadas, en los dos sentidos a la vez
+Dato | Hacia el reflector | Desde el reflector
+Tasa objetivo | 100,00 Mbit/s | 20,00 Mbit/s
+Tasa enviada | 50,00 Mbit/s | 20,00 Mbit/s
+Tasa que llegó | 50,00 Mbit/s | 20,00 Mbit/s
+Tramas enviadas | 247.036 | 98.814
+Tramas previstas que no se enviaron porque el emisor era demasiado lento | 247.035 | 0
+Tramas que llegaron | 247.036 | 98.814
+Pérdida | 0 % | 0 %
+Tramas que descartó el propio equipo receptor, en todo el ensayo | 0 | 0
+
+Las tasas son tasas de información: bits de trama, sin preámbulo ni separación.
+
+La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.
+
+## Lo que estas pruebas no demuestran
+Throughput bidireccional: No es el retardo, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas.
+
+UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta. Throughput bidireccional cuenta la pérdida de cada sentido por separado y no da ningún retardo.
+
+## Firma
+Firmado por: El equipo que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): c2fd927c90d1e26e2d70bee07857d8f1ec324843fd1883c50c37d6f38eb9a7e3
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el equipo que guarda el registro de la ejecución | Página 1 de 2

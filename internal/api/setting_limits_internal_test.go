@@ -25,7 +25,9 @@ func ruledElsewhere(name string) bool {
 }
 
 // linkDecides is for the defaults that the link has a say in too.
-func linkDecides(name string) bool { return name == "cir" || name == "targetRateMbps" }
+func linkDecides(name string) bool {
+	return slices.Contains([]string{"cir", "targetRateMbps", "upMbps", "downMbps"}, name)
+}
 
 func jsonName(field reflect.StructField) string {
 	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")

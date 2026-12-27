@@ -162,8 +162,10 @@ func (d runner) runInto(
 	s, token := d.server, d.token
 	before := len(storedRuns(t, s, token, "").Runs)
 	module := services.GetModuleForTest(testType).Name()
+	farEnd := new(scriptedFarEnd)
+	s.FarEndForTest(farEnd)
 	executor := func(module string, measurement any) api.TestExecutor {
-		e, err := (&scriptedDataplane{measurement: measurement}).executor(module)
+		e, err := (&scriptedDataplane{measurement: measurement, farEnd: farEnd}).executor(module)
 		if err != nil {
 			t.Fatal(err)
 		}

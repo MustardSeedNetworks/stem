@@ -2,7 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { ModuleGate } from '../components/ModuleGate';
 import { PeerPairingCard } from '../components/PeerPairingCard';
 import { RoleGuard } from '../components/RoleGuard';
-import { PathCheckSection, RFC2889Section, RFC6349Section, TSNSection } from '../components/tests';
+import {
+  PathCheckSection,
+  RFC2889Section,
+  RFC6349Section,
+  TSNSection,
+  TwoWaySection,
+} from '../components/tests';
 import { useAppContext } from '../contexts/AppContext';
 import { needsPairing } from '../lib/pairing';
 
@@ -16,6 +22,8 @@ export function CertifyPage() {
     pathCheckConfig,
     rfc6349Config,
     setRFC6349Config,
+    twoWayConfig,
+    setTwoWayConfig,
     setPathCheckConfig,
     tsnConfig,
     setTSNConfig,
@@ -38,6 +46,12 @@ export function CertifyPage() {
             onToggleTest={toggleTest}
             config={rfc6349Config}
             onConfigChange={setRFC6349Config}
+          />
+          <TwoWaySection
+            selectedTests={selectedTests}
+            onToggleTest={toggleTest}
+            config={twoWayConfig}
+            onConfigChange={setTwoWayConfig}
           />
           {needsPairing(selectedTests) ? <PeerPairingCard /> : null}
           <PathCheckSection
