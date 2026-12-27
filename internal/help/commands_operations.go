@@ -57,6 +57,9 @@ Exit status:
   2  the check could not be made (a certificate this host does not trust, a
      descriptor this account may not read, a bad flag)
 
+If the daemon on this host is not running, the command also says why its service
+stopped (Windows) or how to see that in the log (Linux, macOS).
+
 --json prints one object whatever happened, with a "state" of running,
 not_ready, not_running or error.`,
 		Usage: "stem status [--json] [--api URL] [--cacert FILE]",

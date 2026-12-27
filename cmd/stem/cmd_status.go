@@ -113,6 +113,10 @@ Flags:`)
 		err = writeStatusJSON(stdout, report)
 	} else {
 		writeStatusText(stdout, stderr, report)
+		if !report.Running && *apiURL == "" {
+			// What stops the service can also keep the daemon from being looked for.
+			_, err = io.WriteString(stdout, whyNotRunning(report.State == stateNotRunning))
+		}
 	}
 	if err != nil {
 		return err
