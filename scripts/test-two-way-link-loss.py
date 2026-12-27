@@ -175,7 +175,7 @@ def begin(master, wire):
             time.sleep(4)  # Past the warm-up of 2 s
             return
         time.sleep(0.05)
-    sys.exit(f"no frames both ways: {master.call('GET', '/test/result')}")
+    sys.exit(f"no frames both ways on port {TWO_WAY_PORT}: {finished(master)['steps'][0].get('error')}")
 
 
 def finished(master):
