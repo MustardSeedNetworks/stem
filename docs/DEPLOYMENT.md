@@ -1074,7 +1074,7 @@ off, also over upgrades, run `sudo systemctl mask --now stem-interface-approve.s
 
 | Command | What it does |
 | ------- | ------------ |
-| `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready` |
+| `stem status [--json]` | Reports whether the daemon is running and ready, from `/__version` and `/health/ready`. For the daemon on this host it also names the reflector's packet path (XDP or AF_PACKET) and why XDP is not used |
 | `stem logs [-f] [-n N]` | Shows the end of the service log: the systemd journal on Linux, `<data directory>/logs/stem.log` on macOS; `--file` names any other log |
 | `stem support-bundle [-o FILE]` | Writes a redacted diagnostics archive for support; read it before sending |
 | `stem backup [-o FILE]` | Archives the daemon's state: administrator credential store (sealed account and its key), reflector and update settings, saved devices, link speeds entered, TLS pair, report signing key, license, published descriptor, run history, campaigns. Do not copy the data directory with hard links (`cp -al`) instead: Stem does not start while such a copy exists, and names the file |
@@ -1093,6 +1093,11 @@ rebuild a lost install; `stem backup` can.
 (`STEM_DATA_DIR`, else the installed service's; on Windows that is the one its
 own settings name) and trusts the certificate that
 descriptor names. For a daemon on another host, use `--api URL --cacert FILE`.
+
+In a container that has a network of its own, do not mount the host's `/sys`
+(`-v /sys:/sys`). Stem then does not find its interfaces there, so it reflects
+with the slower AF_PACKET instead of XDP, and its log says that the interface
+cannot be read in `/sys`.
 
 Exit status: `0` success, `1` failure. `stem status` reads them as niac does:
 `0` running and ready, `1` not running (nothing listening, or up but not

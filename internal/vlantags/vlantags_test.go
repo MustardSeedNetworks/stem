@@ -3,11 +3,14 @@
 package vlantags_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -31,6 +34,7 @@ type fakeCard struct {
 	address string
 	link    vlantags.Link
 
+	unseen                        error // Virtual fails
 	unasked                       error // Strips fails
 	unknown                       error // StripsServiceTags fails
 	refuses                       error
@@ -41,7 +45,24 @@ type fakeCard struct {
 	onChange                      func()
 }
 
-func (c *fakeCard) Virtual(string) (bool, error) { return c.virtual, nil }
+// The caller gives XDP up over it, so somebody must be able to read why.
+func TestAnInterfaceThatCannotBeLookedUpIsInTheLog(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(before) })
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+
+	card := &fakeCard{unseen: fs.ErrNotExist}
+	_, err := vlantags.NewWith(t.TempDir(), securedir.Options{}, card).Keep(t.Context(), port)
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Keep = %v, want ErrNotExist", err)
+	}
+	if text := log.String(); !strings.Contains(text, "level=WARN") || !strings.Contains(text, "interface="+port) {
+		t.Errorf("the log says %q", text)
+	}
+}
+
+func (c *fakeCard) Virtual(string) (bool, error) { return c.virtual, c.unseen }
 
 func (c *fakeCard) Strips(string) (bool, error) {
 	c.mu.Lock()

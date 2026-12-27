@@ -23,6 +23,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/packetpath"
+	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/report"
 	"github.com/MustardSeedNetworks/stem/internal/runstore"
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -320,7 +321,21 @@ func (t *texts) peer(stored runstore.Run, steps []step) string {
 	if proven(stored, steps) {
 		text = "run.peerPaired"
 	}
-	return t.say(text, "peer", t.stored(stored.Peer), "port", strconv.Itoa(int(stored.PeerPort)))
+	return t.say(text, "peer", t.stored(stored.Peer), "port", t.peerPorts(stored, steps))
+}
+
+// peerPorts is where the frames went: the two-way test has a port of its own.
+func (t *texts) peerPorts(stored runstore.Run, steps []step) string {
+	port, twoWay := strconv.Itoa(int(stored.PeerPort)), strconv.Itoa(refsession.TwoWayPort)
+	isTwoWay := func(s step) bool { return s.TestType == twoWayTest }
+	switch {
+	case !slices.ContainsFunc(steps, isTwoWay):
+		return port
+	case !slices.ContainsFunc(steps, func(s step) bool { return !isTwoWay(s) }):
+		return twoWay
+	default:
+		return t.say("run.peerPorts", "port", port, "twoWay", twoWay)
+	}
 }
 
 func (t *texts) certificate(stored runstore.Run) report.Field {

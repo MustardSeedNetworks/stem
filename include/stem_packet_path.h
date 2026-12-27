@@ -69,11 +69,29 @@ static inline const char *stem_xdp_stage_name(stem_xdp_stage_t stage)
     return "none";
 }
 
+/* Whether XDP was tried and refused. The other stages rule it out beforehand: the build, the
+ * kernel's version, the rights, the MTU or a library that is missing. */
+static inline bool stem_xdp_was_tried(stem_xdp_stage_t stage)
+{
+    return stage == STEM_XDP_STAGE_UMEM || stage == STEM_XDP_STAGE_LOAD ||
+           stage == STEM_XDP_STAGE_ATTACH || stage == STEM_XDP_STAGE_BIND;
+}
+
 /* The XDP step that failed and its errno (positive). */
 typedef struct {
     stem_xdp_stage_t stage;
     int              err;
 } stem_xdp_failure_t;
+
+/* Why XDP is not used after both tries, the in-kernel program and AF_XDP: the second one's
+ * failure, unless that is only the libxdp that the refused first one does not need. */
+static inline stem_xdp_failure_t stem_xdp_cause(stem_xdp_failure_t in_kernel,
+                                                stem_xdp_failure_t af_xdp)
+{
+    bool first = af_xdp.stage == STEM_XDP_STAGE_NONE ||
+                 (af_xdp.stage == STEM_XDP_STAGE_LIBRARY && stem_xdp_was_tried(in_kernel.stage));
+    return first ? in_kernel : af_xdp;
+}
 
 typedef struct {
     stem_path_t       path;

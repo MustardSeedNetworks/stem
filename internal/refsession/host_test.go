@@ -97,12 +97,18 @@ func TestReplacingTheCodeEndsTheSessionAndTheOldCode(t *testing.T) {
 
 func TestAPairingSurvivesARestart(t *testing.T) {
 	address, store := freePort(t), newStore(t)
-	before, _ := newHost(t, store, address)
+	before, journal := newHost(t, store, address)
 	code, err := before.Pair(t.Context(), address, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	client := open(t, code, tcpRequest())
 	before.Close()
+	<-client.Done()
+	// Told that the pairing was revoked, the user would make a new code for nothing.
+	if why := <-journal.ended; why != refsession.ReasonIdle || client.Why() != why {
+		t.Errorf("the session ended for %q and the test master was told %q, want idle", why, client.Why())
+	}
 	if listening(t, address) {
 		t.Fatal("a stopped daemon still listens")
 	}

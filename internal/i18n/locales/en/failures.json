@@ -149,7 +149,7 @@
   },
   "session_stopped": {
     "message": "The paired reflector was stopped during the test.",
-    "hint": "Start it on its Reflector page, then run the test again."
+    "hint": "Make sure Stem is running there and start the reflector on its Reflector page, then run the test again."
   },
   "session_link": {
     "message": "During the test the reflector's link became too slow for it, or its speed was no longer known.",

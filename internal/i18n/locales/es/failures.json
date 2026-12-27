@@ -149,7 +149,7 @@
   },
   "session_stopped": {
     "message": "El reflector emparejado se detuvo durante la prueba.",
-    "hint": "Inícielo en su página Reflector y repita la prueba."
+    "hint": "Compruebe que Stem esté en marcha allí, inicie el reflector en su página Reflector y repita la prueba."
   },
   "session_link": {
     "message": "Durante la prueba, el enlace del reflector pasó a ser demasiado lento para ella o dejó de conocerse su velocidad.",

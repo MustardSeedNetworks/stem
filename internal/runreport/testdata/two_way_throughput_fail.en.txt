@@ -22,7 +22,7 @@ Signed-in account: admin
 Interface: enp3s0
 Link speed: 1000 Mbps, reported by the driver
 Packet path in the test computer: XDP (native, zero-copy)
-Reflector: 192.0.2.20, port 3842 (the paired reflector: it proved itself with its certificate just before each test, which does not show who answered during the test)
+Reflector: 192.0.2.20, port 3843 (the paired reflector: it proved itself with its certificate just before each test, which does not show who answered during the test)
 Reflector certificate: 0A:1B:2C:3D
 Stem version: 0.55.0, commit 0000000
 Run ID: run-1

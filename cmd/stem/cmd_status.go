@@ -12,12 +12,14 @@ import (
 	"maps"
 	"runtime"
 	"slices"
+	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/api"
 	"github.com/MustardSeedNetworks/stem/internal/daemonclient"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
+	"github.com/MustardSeedNetworks/stem/internal/packetpath"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 )
 
@@ -53,6 +55,45 @@ type statusReport struct {
 	Ready          string         `json:"ready,omitempty"`
 	Failing        []failingCheck `json:"failing,omitempty"`
 	Error          string         `json:"error,omitempty"`
+	// Reflector is absent for a daemon named with --api: without its credential the
+	// daemon does not say.
+	Reflector *reflectorState `json:"reflector,omitempty"`
+}
+
+// reflectorState is the packet path of the running reflector and, when that is not XDP, why.
+type reflectorState struct {
+	Running    bool                   `json:"running"`
+	PacketPath *packetpath.PacketPath `json:"packetPath,omitempty"`
+	Error      string                 `json:"error,omitempty"`
+}
+
+func (r reflectorState) String() string {
+	switch {
+	case r.Error != "":
+		return "unknown: " + r.Error
+	case r.PacketPath == nil:
+		return "not running"
+	case r.PacketPath.Path == packetpath.PathXDP:
+		return "running, " + r.PacketPath.Detail // which begins with XDP
+	case r.PacketPath.Path == packetpath.PathAFPacket:
+		return strings.TrimSpace("running, AF_PACKET. " + r.PacketPath.Detail)
+	default:
+		return r.PacketPath.Detail
+	}
+}
+
+// localReflector asks the daemon on this host, with the credential it published.
+func localReflector(ctx context.Context) *reflectorState {
+	client, err := daemonclient.Discover()
+	if err != nil {
+		return &reflectorState{Error: err.Error()}
+	}
+	stats, err := client.Status(ctx)
+	if err != nil {
+		return &reflectorState{Error: err.Error()}
+	}
+	path := stats.ReflectorPacketPath
+	return &reflectorState{Running: path != nil && path.Path != packetpath.PathNone, PacketPath: path}
 }
 
 // failingCheck is a readiness check that did not pass, and why.
@@ -62,7 +103,8 @@ type failingCheck struct {
 }
 
 // statusCmd reports whether the daemon is up and healthy, from what the daemon
-// itself says at /__version and /health/ready. Neither needs a credential.
+// itself says at /__version and /health/ready. Neither needs a credential. Only the
+// reflector's packet path does, which the daemon on this host published.
 //
 // Exit status: 0 healthy, 1 not running (nothing listening, or up but not
 // ready), 2 the check could not be made.
@@ -169,6 +211,9 @@ func checkStatus(ctx context.Context, apiURL, caCert string) (statusReport, int)
 	report.UIBuild = health.Build["uiBuildHash"]
 	report.TLSFingerprint = health.Build["tlsFingerprint"]
 	report.Ready = health.Ready.Status
+	if apiURL == "" {
+		report.Reflector = localReflector(ctx)
+	}
 	if !health.Healthy() {
 		report.State = stateNotReady
 		report.Failing = failingChecks(health.Ready.Checks)
@@ -265,6 +310,9 @@ func writeStatusText(stdout, stderr io.Writer, report statusReport) {
 		)
 		_, _ = fmt.Fprintf(stdout, "Web UI:      %s\n", report.UIBuild)
 		_, _ = fmt.Fprintf(stdout, "Certificate: %s\n", report.TLSFingerprint)
+		if report.Reflector != nil {
+			_, _ = fmt.Fprintf(stdout, "Reflector:   %s\n", report.Reflector)
+		}
 		for _, failing := range report.Failing {
 			_, _ = fmt.Fprintf(stdout, "Failing:     %s: %s\n", failing.Check, failing.Error)
 		}
