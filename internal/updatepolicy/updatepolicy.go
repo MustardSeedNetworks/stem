@@ -7,8 +7,6 @@
 package updatepolicy
 
 import (
-	"context"
-
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/stem/internal/apitoken"
@@ -16,19 +14,11 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
 	"github.com/MustardSeedNetworks/stem/internal/license"
-	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
 // WindowsUpdateTask is the scheduled task the MSI registers to run
 // `stem update --scheduled` as SYSTEM (update-task-name in release.yml).
 const WindowsUpdateTask = "Stem Update"
-
-// StartTrigger starts the update a request asks for. Only Windows needs it:
-// stem-update.path (systemd) and com.stem.update's WatchPaths (launchd) start
-// it when the request file changes.
-func StartTrigger(ctx context.Context) error {
-	return update.NewStarter(Product(), logging.Get()).Start(ctx)
-}
 
 // Product is stem's update policy.
 func Product() update.Product {

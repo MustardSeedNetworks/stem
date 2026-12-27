@@ -222,7 +222,7 @@ type Server struct {
 	updates           *update.Checker                     // Looks for a newer release while checking is on (ADR-0012)
 	pauser            reflectorPauser                     // Pauses an idle reflector for a pending install; its worker's alone
 	reflectorHooks    reflectorHooks                      // Test stand-ins for the dataplane reflector; zero in production
-	startUpdate       func(context.Context) error         // Starts the updater on a saved request, where nothing watches the file
+	requests          *update.Requests                    // Leaves requests for the updater
 	linkSpeeds        *linkspeed.Store                    // the speeds the operator entered
 	vlanTags          *vlantags.Keeper                    // turns the cards' VLAN tag stripping off while XDP answers frames
 	stateTrust        securedir.Options                   // Who may own dataDir, for the files the daemon keeps there privately

@@ -51,6 +51,10 @@ func TestUpdateReplacesTheInstalledPackage(t *testing.T) {
 		NewerVersion: newerVersion,
 	}.Run(t)
 	assertOneVersion(t, exe, "going back by hand", olderVersion)
+	// Settings asks this before it saves a request.
+	if down := checkUpdater(t); down != nil {
+		t.Errorf("the updater of the installed package: %v, want it ready", down)
+	}
 
 	detect := func(running string) update.Method {
 		t.Helper()

@@ -18,6 +18,7 @@ export interface UpdateState {
   pendingAction: ('install' | 'rollback') | null;
   runActive: boolean;
   waitingFor: 'reflector_in_use' | null;
+  updater: UpdaterDown | null;
 }
 export interface UpdateSettings {
   mode: ('off' | 'check' | 'automatic') | null;
@@ -53,4 +54,11 @@ export interface UndoneUpdate {
   held: boolean;
   until?: string;
   room?: number;
+}
+export interface UpdaterDown {
+  state: 'missing' | 'off' | 'failed';
+  name: string;
+  fix?: string;
+  log?: string;
+  shell?: 'posix' | 'powershell-admin';
 }
