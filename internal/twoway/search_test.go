@@ -212,7 +212,7 @@ func TestAQueueHidesNoRateThatIsTooHigh(t *testing.T) {
 		most         int
 	}{
 		"half as much again":       {150, 10, false, 7}, // The queue is full before the longer trial ends.
-		"2 % too much":             {102, 10, true, 5},
+		"2 % too much":             {102, 10, true, 6},
 		"full before the measured": {102, 0.02, false, 8},
 		"full in the middle":       {110, 0.5, false, 18},
 	} {
@@ -251,9 +251,8 @@ func failsBecause(t *testing.T, result *twoway.RatePair, d twoway.Direction, slo
 
 // Something else on the path may fill a queue for a moment, so the trial after decides.
 func TestADelayThatGrowsOnceIsMeasuredAgain(t *testing.T) {
-	for _, grows := range []uint32{1, 2} {
-		const decides = 2 // It is long enough for a result.
-		passes := grows == 1
+	for grows, decides := range map[uint32]uint32{1: 2, 2: 3, 3: 3} { // The second is a long one already.
+		passes := grows < 3
 		p := path{up: 100, down: 100, alter: func(trial *twoway.Trial) {
 			if trial.Number <= grows {
 				trial.Ways[down].Delay.GrowthMs = 100
@@ -425,7 +424,9 @@ func TestASearchKeepsToTheTimeOfItsSession(t *testing.T) {
 		"fewer long ones":     {120, time.Hour, 27},
 		"none, not even one":  {3600, time.Hour, 0},
 		"no repeats at 60 s":  {10, 4 * time.Minute, 0},
-		"just enough repeats": {60, 5 * time.Minute, 4},
+		"none if one slows":   {60, 5 * time.Minute, 0},
+		"just enough repeats": {60, 5 * 74 * time.Second, 5},
+		"and a short one":     {59, 5*74*time.Second + 72*time.Second, 6},
 	} {
 		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: tc.seconds}
 		needs := test.Within(tc.longest)
@@ -545,8 +546,8 @@ func TestADelayThatWandersDoesNotSlowAPath(t *testing.T) {
 	const short, tests = 5, 1000
 	for _, tc := range []struct {
 		deviation, correlated float64 // ms and s
-		most                  int     // Tests that fail. With two trials of 5 s it is 15 to 100.
-	}{{30, 1, 0}, {30, 10, 3}, {60, 1, 0}, {60, 10, 30}} {
+		most                  int     // Tests that fail. With two trials of 5 s it is 15 to 100, and with one of 60 s after that up to 20.
+	}{{30, 1, 0}, {30, 10, 0}, {60, 1, 0}, {60, 10, 8}} {
 		random := rand.New(rand.NewPCG(uint64(tc.deviation), uint64(tc.correlated)))
 		repeated, failed := 0, 0
 		for range tests {
@@ -595,22 +596,23 @@ func TestTheRateAboveALimitIsOneThatATrialNotices(t *testing.T) {
 		p := path{up: 100, down: 100, queue: [2]float64{up: 100}}
 		test := twoway.Test{Asked: rates(110, 100), FrameSize: frameSize, Seconds: long}
 		out, err := twoway.Run(t.Context(), test, p.run)
-		if err != nil || out.Held == nil || len(p.trials) != 5 {
-			t.Fatalf("%d s: %+v, %v; want a result after five trials", long, out, err)
+		last := len(p.trials) - 1
+		if err != nil || out.Held == nil || last < 4 {
+			t.Fatalf("%d s: %+v, %v; want a result after five trials or more", long, out, err)
 		}
-		// Twice the rates entered, just below the limit, and twice above it.
-		notices, above := out.Result(test).NoticedPct, 100*(p.trials[4].UpMbps/100-1)
-		if p.trials[3].UpMbps != p.trials[4].UpMbps || above < 1.4*notices || above > 1.6*notices {
+		// The rates entered, again, just below the limit, and twice above it.
+		notices, above := out.Result(test).NoticedPct, 100*(p.trials[last].UpMbps/100-1)
+		if p.trials[last-1].UpMbps != p.trials[last].UpMbps || above < 1.4*notices || above > 1.6*notices {
 			t.Errorf("%d s: %.3f %% above the limit, want 1.5 times %.3f %%", long, above, notices)
 		}
 	}
 }
 
-// slowerThan is a path that carries 100 Mbps up, and whose first two trials put the limit
+// slowerThan is a path that carries 100 Mbps up, and whose first three trials put the limit
 // offPct below that.
 func slowerThan(offPct float64) *path {
 	return &path{up: 100, down: 100, queue: [2]float64{up: 100}, alter: func(trial *twoway.Trial) {
-		if w := &trial.Ways[up]; trial.Number <= 2 {
+		if w := &trial.Ways[up]; trial.Number <= 3 {
 			w.Delay = &refsession.DelayGrowth{GrowthMs: 1000 * w.Seconds * (w.Mbps/100*(1+offPct/100) - 1)}
 		}
 	}}
@@ -640,14 +642,55 @@ func TestALimitThatIsALittleTooLowCostsNothing(t *testing.T) {
 	}
 }
 
+// One trial in which the frames only came later and later fails nothing when none after it could
+// decide, whatever kept them from it.
+func TestADirectionThatSlowedOnceIsLeftOpen(t *testing.T) {
+	const short, long = 23 * time.Second, 74 * time.Second
+	for name, tc := range map[string]struct {
+		seconds int
+		longest time.Duration
+		// slows and spoiled are the first trials in which up slows, and down cannot tell its drops.
+		slows, spoiled uint32
+		trials         int
+		doubt          twoway.Doubt
+	}{
+		"the first, no time":                {60, long, 1, 99, 1, twoway.NotEnoughTime},
+		"the first long one, no time":       {10, short + long, 1, 99, 2, twoway.NotEnoughTime},
+		"the first, no clear one after it":  {60, 0, 1, 2, 5, twoway.DropsUnknown},
+		"no clear one at all":               {60, 0, 1, 1, 4, twoway.DropsUnknown},
+		"confirming, no time":               {10, short + long, 2, 99, 2, twoway.NotEnoughTime},
+		"confirming, no clear one after it": {10, 0, 2, 3, 6, twoway.DropsUnknown},
+	} {
+		p := path{up: 100, down: 100, alter: func(trial *twoway.Trial) {
+			if trial.Number >= tc.slows {
+				trial.Ways[up].Delay.GrowthMs = 1000
+			}
+			if trial.Number >= tc.spoiled {
+				trial.Ways[down].Dropped = nil
+			}
+		}}
+		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: tc.seconds, Longest: tc.longest}
+		out, err := twoway.Run(t.Context(), test, p.run)
+		if err != nil || out.Doubt != tc.doubt || out.Trials != tc.trials {
+			t.Errorf("%s: %+v, %v; want %q after %d trials", name, out, err, tc.doubt, tc.trials)
+			continue
+		}
+		result := out.Result(test)
+		if got := result.Judge(); got.Verdict != modtypes.VerdictInconclusive || result.Up.Slowed ||
+			result.Up.Loss.State != modtypes.Met {
+			t.Errorf("%s: %+v of %+v, want no verdict", name, got, result)
+		}
+	}
+}
+
 // The rate above the limit holds, and then the time is over: nobody knows how much more the path
 // carries, so no rate is the result. The one that held is named as what it is.
 func TestNoRateStandsWhenTheTimeEndsAboveALimit(t *testing.T) {
 	const short, long = 23 * time.Second, 73 * time.Second
 	p := slowerThan(1)
-	test := twoway.Test{Asked: rates(110, 100), FrameSize: frameSize, Seconds: seconds, Longest: short + 3*long}
+	test := twoway.Test{Asked: rates(110, 100), FrameSize: frameSize, Seconds: seconds, Longest: short + 4*long}
 	out, err := twoway.Run(t.Context(), test, p.run)
-	if err != nil || len(p.trials) != 4 || p.trials[3].UpMbps <= p.trials[2].UpMbps {
+	if err != nil || len(p.trials) != 5 || p.trials[4].UpMbps <= p.trials[3].UpMbps {
 		t.Fatalf("%+v, %v after %+v; want the rate above the limit last", out, err, p.trials)
 	}
 	result := out.Result(test)
@@ -655,7 +698,7 @@ func TestNoRateStandsWhenTheTimeEndsAboveALimit(t *testing.T) {
 		t.Errorf("%+v, want no result, and that the time was over", result)
 	}
 	if got := result.Up.Unconfirmed; got == nil || got.Seconds != twoway.ConfirmSeconds ||
-		got.Mbps != p.trials[3].UpMbps {
+		got.Mbps != p.trials[4].UpMbps {
 		t.Errorf("%+v, want the rate that held last", got)
 	}
 }

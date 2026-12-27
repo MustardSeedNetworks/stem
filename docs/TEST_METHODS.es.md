@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 401db56afcf9542fae2da68e062698c5a00e1ca42781f114631f625a84aae5dd -->
+     English SHA-256: f7b4d92acc3ab9ad23dca2a28ead86c8aa5b568206ecdfeffe2c90e18cb018b3 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -382,8 +382,10 @@ no cumplió un límite nunca se repite.
   sentido pierde claramente más con ellas, o cuando su retardo crece más que la suma de 20
   ms, el 0,1 % del tiempo medido y tres veces el error estándar de ese crecimiento: la
   ruta entrega entonces más despacio de lo que se envían las tramas, y una cola retiene el
-  resto. Cuando solo creció el retardo, el ensayo se repite una vez,
-  durante 60 s o más, y decide el segundo. Los ensayos siguientes duran lo mismo.
+  resto. Cuando solo creció el retardo, el ensayo se repite durante
+  60 s o más, y una tasa solo falla por ese motivo si dos ensayos largos seguidos terminan
+  así. Los ensayos siguientes duran lo mismo. En simulación, hasta un 1,2 % de las pruebas
+  falló aun así en una ruta que admite las tasas pero cuyo retardo fluctúa 60 ms.
   La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba
   queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o
   envió menos del 99 % de una tasa sin una pérdida clara, o cuando llegaron tramas de
@@ -397,8 +399,8 @@ no cumplió un límite nunca se repite.
   la ruta llena una cola demasiado despacio para que se note. El resultado dice cuánto
   tenía que superarla para que esta prueba lo notara. Si la ruta deja pasar primero una
   ráfaga, puede ser más. Un retardo que salta 50 ms una vez, como cuando cambia el camino
-  de las tramas, puede parecer una cola en un ensayo de pocos segundos, pero no en el de
-  60 s, que es el que decide. La
+  de las tramas, puede parecer una cola en un ensayo de pocos segundos, pero no en uno de
+  60 s. La
   tasa más baja es de 0,2 Mbps.
 - **Standard:** método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos
   sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.

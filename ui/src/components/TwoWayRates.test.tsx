@@ -147,6 +147,12 @@ describe('the result of a two-way test', () => {
     expect(note !== null).toBe(said);
   });
 
+  it('shows a delay that shrank by less than half a millisecond as 0', () => {
+    const steady = { asked: rate(100, { delayGrowthMs: -0.3 }) };
+    show({ up: steady, down: steady, sharedCapacity: false, repeated: 0 }, 'pass');
+    expect(rows('asked').at(-1)?.slice(1)).toEqual(['0 ms', '0 ms']);
+  });
+
   it.each([
     [5, /only in trials of 5 s: not confirmed, so not a result/],
     [60, /Held together for 60 s, but no higher rate could be checked: not a result/],

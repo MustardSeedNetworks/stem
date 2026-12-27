@@ -132,7 +132,7 @@ function Direction({ title, rate }: { title: string; rate: Rate }) {
       'delayGrowth',
       rate.delayGrowthMs === null
         ? t('results.twoWay.notKnown')
-        : figure(rate.delayGrowthMs, 'ms', 0),
+        : figure(Math.round(rate.delayGrowthMs) || 0, 'ms', 0), // Not "-0".
     ],
   ];
   return (

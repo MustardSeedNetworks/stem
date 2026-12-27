@@ -231,7 +231,7 @@ func TestTheSessionLastsForTheWholeSearch(t *testing.T) {
 		cfg := p.asked(100, 20)
 		cfg.Duration = seconds
 		asks, test := certify.TwoWayRequest(cfg), certify.BuildTwoWayTest(cfg)
-		if needs := (1 + twoway.Repeats) * asks.TwoWay.TrialTakes(); asks.Duration != test.Longest ||
+		if needs := (1 + twoway.Repeats + 1) * asks.TwoWay.TrialTakes(); asks.Duration != test.Longest ||
 			asks.Duration < needs || asks.Duration > time.Hour {
 			t.Errorf("%d s: a session of %v for %v of trials, at least %v", seconds, asks.Duration, test.Longest, needs)
 		}

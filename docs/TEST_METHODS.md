@@ -346,8 +346,10 @@ judged by the second. A step that missed a limit is never repeated.
   its delay grows by more than 20 ms, 0.1 % of the measured time and three times the
   standard error of that growth together: the path then delivers more slowly than the
   frames are sent, and a queue holds the rest. When only the delay grew, the trial is run
-  once more, for 60 s or longer, and the second one decides. The trials after it are as
-  long. Loss that one of the two computers may have
+  again for 60 s or longer, and a rate fails for that reason only when two such long trials
+  in a row end that way. The trials after them are as long. In simulation, up to 1.2 % of
+  the tests still failed on a path that carries the rates but whose delay wanders by 60 ms.
+  Loss that one of the two computers may have
   caused itself is not held against the path: the test is then inconclusive, as it is when
   a computer cannot tell what it dropped or sent less than 99 % of a rate without a clear
   loss, or when frames arrived from fewer than 5 of the 20 parts. Such a trial is repeated
@@ -360,7 +362,7 @@ judged by the second. A step that missed a limit is never repeated.
   queue too slowly to be noticed. The result says how far above it had to be for this run to
   notice. On a path that lets a burst through first, that can be more. A delay that jumps by
   50 ms once, as when the route changes, can look like a queue in a trial of a few seconds,
-  but not in the one of 60 s that decides. The lowest rate is 0.2 Mbps.
+  but not in one of 60 s. The lowest rate is 0.2 Mbps.
 - **Standard:** Stem's own method. RFC 2544 section 14 describes tests in both directions
   with equal rates, and no search with a rate for each.
 

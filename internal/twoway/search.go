@@ -63,10 +63,15 @@ func takes(seconds int) time.Duration {
 }
 
 // Within gives t the time of a session of at most longest, and returns how long a session it
-// needs. That is 0 when there is no time for a trial and its repeats.
+// needs. That is 0 when there is no time for a trial and its repeats: those that showed nothing,
+// one for a direction that only slowed, and a shorter one before all of them.
 func (t *Test) Within(longest time.Duration) time.Duration {
 	one := takes(t.LongestTrial())
-	if longest < (1+Repeats)*one {
+	needs := (1 + Repeats + 1) * one
+	if t.Seconds < ConfirmSeconds {
+		needs += takes(t.Seconds)
+	}
+	if longest < needs {
 		return 0
 	}
 	t.Longest = min(longest, MaxTrials*one)
@@ -81,7 +86,7 @@ type Outcome struct {
 	// inconclusive when nobody can say whether the network carried it.
 	AtAsked [2]modtypes.Verdict
 	// SlowedAtAsked is the directions whose loss that trial showed within its limit and whose
-	// frames came later and later.
+	// frames came later and later. It fails them only when AtAsked says so.
 	SlowedAtAsked [2]bool
 	// Held is the trial of at least ConfirmSeconds in which both directions kept to their limits
 	// together, or nil.
@@ -229,8 +234,8 @@ func (s *search) confirm(ctx context.Context) error {
 
 // try runs a trial at the rates of now, and again while it shows nothing about the network. The
 // outcome has a Doubt after the last of them. A direction that only came later and later may have
-// met something else on the path for a moment, so that trial is run once more, for ConfirmSeconds
-// or longer, and the second one decides. The trials after it are as long.
+// met something else on the path for a moment, so that trial is run again, for ConfirmSeconds or
+// longer, and only the second in a row that is as long decides. The trials after it are as long.
 func (s *search) try(ctx context.Context) error {
 	left, again := 1+Repeats, true
 	var first *judged
@@ -238,7 +243,7 @@ func (s *search) try(ctx context.Context) error {
 		s.spent += takes(s.seconds)
 		if s.out.Trials == MaxTrials || s.test.Longest > 0 && s.spent > s.test.Longest {
 			s.out.Doubt, s.out.About = NotEnoughTime, [2]bool{true, true}
-			return nil
+			break
 		}
 		s.number++
 		trial, err := s.run(ctx, refsession.Trial{
@@ -254,14 +259,25 @@ func (s *search) try(ctx context.Context) error {
 		case s.out.Doubt != "":
 			left--
 		case again && (s.last.slowed[Up] || s.last.slowed[Down]):
-			again, first = false, new(s.last)
+			again, first = s.seconds < ConfirmSeconds, new(s.last)
 			s.seconds = max(s.seconds, ConfirmSeconds)
 			s.out.Repeated++
 		default:
 			return nil
 		}
 	}
+	s.last.leaveSlowedOpen()
 	return nil
+}
+
+// leaveSlowedOpen takes back the verdict on a direction that only slowed, when no trial after
+// this one could decide.
+func (j *judged) leaveSlowedOpen() {
+	for way, slowed := range j.slowed {
+		if slowed {
+			j.verdict[way] = modtypes.VerdictInconclusive
+		}
+	}
 }
 
 // judge takes trial as the latest. The outcome's Doubt is this trial's, or none.

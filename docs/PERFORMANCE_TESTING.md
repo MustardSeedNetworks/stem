@@ -249,7 +249,8 @@ the other direction keeps its load. The result says for each direction what was
 sent, what that computer could not send, and what arrived. `-d` is the time of one
 trial. A search takes several, up to 60 trials or an hour. If a trial is shorter than
 60 seconds, one more of 60 seconds confirms the rates found. A shorter trial whose
-frames only came later and later is run again for 60 seconds, and that one decides.
+frames only came later and later is run again for 60 seconds. Only two such trials of
+60 seconds or more in a row fail a rate for that.
 A computer that sends less than asked is never a pass. If the
 connection is lost during a test, the reflector can refuse the next one for a few
 seconds, because it is still ending the last one. Run the test again then.

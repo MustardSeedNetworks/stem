@@ -3,6 +3,7 @@
 package runreport
 
 import (
+	"math"
 	"strconv"
 
 	"github.com/MustardSeedNetworks/stem/internal/report"
@@ -105,7 +106,7 @@ func (p *page) twoWayRates(title string, toReflector, fromReflector *twoway.Rate
 			if r.DelayGrowthMs == nil {
 				return p.say("notKnown")
 			}
-			return p.unit(p.figure(*r.DelayGrowthMs, 0, nearest), "ms")
+			return p.unit(p.figure(math.Round(*r.DelayGrowthMs), 0, nearest), "ms") // Less says nothing.
 		}),
 	}, "what", "toReflector", "fromReflector")
 }

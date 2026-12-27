@@ -45,7 +45,7 @@ type Course struct {
 	Unconfirmed *Rate `json:"unconfirmed,omitempty"`
 	// Loss is how the loss at the rate entered stands to MaxLossPct.
 	Loss modtypes.Mark `json:"loss"`
-	// Slowed is that at the rate entered the frames came later and later: the path delivers more
+	// Slowed is that at the rate entered the frames came later and later, and did so again: the path delivers more
 	// slowly than they were sent, and a queue on it hid that from the loss.
 	Slowed bool `json:"slowed,omitempty"`
 	// Nothing is that the path carries no rate.
@@ -79,9 +79,10 @@ func (o *Outcome) Result(test Test) *RatePair {
 	course := func(way Direction) Course {
 		c := Course{
 			MaxLossPct: test.Asked[way].LossPct, Nothing: o.Nothing[way],
-			Asked: *o.Asked.Ways[way].rate(test.FrameSize), Slowed: o.SlowedAtAsked[way],
+			Asked:  *o.Asked.Ways[way].rate(test.FrameSize),
+			Slowed: o.SlowedAtAsked[way] && o.AtAsked[way] == modtypes.VerdictFail,
 		}
-		c.Loss = o.Asked.Ways[way].mark(o.AtAsked[way], c.Slowed)
+		c.Loss = o.Asked.Ways[way].mark(o.AtAsked[way], o.SlowedAtAsked[way])
 		if o.Held != nil {
 			c.Held = o.Held.Ways[way].rate(test.FrameSize)
 		}
