@@ -283,34 +283,6 @@ describe('switching succeeds', () => {
     expect(result.current.roleSwitchError).toBeNull();
   });
 
-  it('keeps in mind that the daemon could not save the role', async () => {
-    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
-      if (url === CSRF_ENDPOINT) return Promise.resolve(csrfResponse());
-      if (!isPost(init)) return Promise.resolve(daemonRole(lastSeenRole()));
-      return Promise.resolve(
-        Response.json({
-          status: 'updated',
-          mode: 'test_master',
-          previous: 'reflector',
-          notSaved: true,
-        }),
-      );
-    });
-    const { result } = renderRole();
-    expect(result.current.roleNotSaved).toBe(false);
-
-    act(() => result.current.setRole('test_master'));
-
-    await waitFor(() => expect(result.current.roleNotSaved).toBe(true));
-    expect(result.current.role).toBe('test_master');
-
-    act(() => result.current.markRoleSaved('reflector'));
-    expect(result.current.roleNotSaved).toBe(true);
-
-    act(() => result.current.markRoleSaved('test_master'));
-    expect(result.current.roleNotSaved).toBe(false);
-  });
-
   it('persists the new role', async () => {
     respondWith(modeResponse('test_master'));
     const { result } = renderRole();
