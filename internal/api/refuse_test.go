@@ -43,7 +43,7 @@ func notWordedYet() map[string]int {
 		"handlers_modules.go":    2,
 		"handlers_pairing.go":    9,
 		"handlers_reflector.go":  6,
-		"handlers_report.go":     7,
+		"handlers_report.go":     6,
 		"handlers_runs.go":       3,
 		"handlers_testing.go":    5,
 		"link_speed.go":          8,
