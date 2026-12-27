@@ -41,6 +41,7 @@ BURST, QUEUE = 4, 8
 # As in internal/twoway/search.go: the search ends this close to the lowest rate that failed.
 RESOLUTION, FEWEST = 0.001, 10
 MIN_SENT = 0.99
+TRIAL_PORT = 3843  # The reflector's, for the frames of a two-way test
 OFFLOADS = ("tcp-segmentation-offload", "generic-segmentation-offload", "generic-receive-offload")
 
 faults = []
@@ -102,11 +103,12 @@ def measure(master, *asked):
     """The verdict of a test, and its figures."""
     master.call("POST", "/test/start", start(master, *asked))
     step = finished(master, 600)["steps"][0]
-    if "data" not in step:
+    result = step.get("result", {})
+    if "data" not in result:
         sys.exit(f"no figures: {step}")
-    data = step["data"]
-    print(f"  {step.get('verdict')} after {data['trials']} trials", json.dumps(data), flush=True)
-    return step.get("verdict"), data
+    verdict, data = result.get("verdict"), result["data"]
+    print(f"  {verdict} after {data['trials']} trials", json.dumps(data), flush=True)
+    return verdict, data
 
 
 def loaded(data):
@@ -199,10 +201,38 @@ def silent(end, why):
     expect(frames < 20, f"{frames} frames came from {end} in the second after {why}")
 
 
-def failed(master):
+def failed(master, code=None):
     step = finished(master)["steps"][0]
     print("  ", step.get("status"), step.get("failure"), step.get("error"), flush=True)
     expect(step["status"] == "failed" and not measured(step), "the test failed, without figures")
+    if code:
+        found = step.get("failure", {}).get("code")
+        expect(found == code, f"the reason is {found}, want {code}")
+
+
+def blocked(master, up):
+    """The reflector's frames are thrown away, and nothing else. up is what the master sends, in Mbps."""
+    print(f"no frames come back, and {up} Mbps are sent on {LINE['up']}", flush=True)
+    for way, mbps in LINE.items():
+        limit(way, mbps)
+    port = ("dev", PORT["up"])
+    run("tc", "-n", SWITCH, "qdisc", "add", *port, "ingress")
+    match = ("protocol", "ip", "flower", "ip_proto", "udp", "src_port", str(TRIAL_PORT))
+    run("tc", "-n", SWITCH, "filter", "add", *port, "ingress", *match, "action", "drop")
+    try:
+        before = arrived(MASTER)
+        master.call("POST", "/test/start", start(master, up, MORE["down"]))
+        for _ in range(300):
+            if arrived(MASTER) > before + 1000:
+                break
+            time.sleep(0.05)
+        else:
+            sys.exit("the test master sent no frames")
+        time.sleep(STOPS_WITHIN)
+        silent(MASTER, f"{STOPS_WITHIN} s without an answer")
+        failed(master, "two_way_none_back")
+    finally:
+        run("tc", "-n", SWITCH, "qdisc", "del", *port, "ingress")
 
 
 def deaf(master, way):
@@ -273,6 +303,8 @@ def main():
         shows_the_loss(master, 0, 1, (0, 0.1))
         shows_the_loss(master, 1, 3, (3, 6))
         daemons = {MASTER: master, REFLECTOR: reflector}
+        for up in (LESS["up"], MORE["up"]):
+            blocked(master, up)
         for way in PORT:
             deaf(master, way)
         for end in (REFLECTOR, MASTER):

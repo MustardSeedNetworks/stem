@@ -328,7 +328,8 @@ static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, tw
         uint64_t       now   = began;
         uint64_t       sent  = 0;
         while (now - began < lasts_ns[phase] && !ctx->cancel_requested) {
-            const uint32_t count = send_due(ctx, trial, tx, id);
+            const bool     may = phase == PHASE_WARMUP || trial->sends == TWOWAY_DOWN || out->heard;
+            const uint32_t count = may ? send_due(ctx, trial, tx, id) : 0;
             id.seq += count;
             sent += count;
             do {

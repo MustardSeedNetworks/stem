@@ -75,6 +75,21 @@ func TestATrialRunsAtBothEnds(t *testing.T) {
 	}
 }
 
+// This computer holds its frames back until it hears the reflector's, so one that comes too late
+// may leave it with none sent. That is a trial to repeat, not a path that carries nothing.
+func TestAReflectorThatComesTooLateSpoilsTheTrial(t *testing.T) {
+	none := uint64(0)
+	e := ends{here: dataplane.TwoWayOutcome{Seconds: 10, Heard: true, Dropped: &none}}
+	test := twoway.Test{Asked: rates(100, 50), FrameSize: 1000, Seconds: 10}
+	found, err := twoway.Run(t.Context(), test, twoway.Ends(&e, e.master, test, 1000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found.Doubt == "" || found.Trials != 1+twoway.Repeats || found.Passed() {
+		t.Errorf("doubt %q after %d trials, want one after %d", found.Doubt, found.Trials, 1+twoway.Repeats)
+	}
+}
+
 func TestATrialThatOneEndCannotRunHasNoCounts(t *testing.T) {
 	broken := errors.New("broken")
 	heard := dataplane.TwoWayOutcome{Sent: 100, Seconds: 10, Received: 199, Heard: true}
@@ -85,9 +100,9 @@ func TestATrialThatOneEndCannotRunHasNoCounts(t *testing.T) {
 	}{
 		"the reflector does not start": {ends{startErr: broken, here: heard}, broken, 1},
 		"this computer cannot send":    {ends{sendErr: broken, here: heard}, broken, 2},
-		"this computer sends nothing":  {ends{here: dataplane.TwoWayOutcome{Heard: true}}, dataplane.ErrNoTrialsRun, 2},
+		"this computer sends nothing":  {ends{here: dataplane.TwoWayOutcome{Heard: true, Overlapped: true}}, dataplane.ErrNoTrialsRun, 2},
 		"no counts come":               {ends{count: broken, here: heard}, broken, 3},
-		"nothing comes back":           {ends{here: dataplane.TwoWayOutcome{Sent: 100}}, twoway.ErrNothingCameBack, 3},
+		"nothing comes back":           {ends{here: dataplane.TwoWayOutcome{Seconds: 10}}, twoway.ErrNothingCameBack, 3},
 	} {
 		if trial, err := tc.ends.run(
 			t.Context(),

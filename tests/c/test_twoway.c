@@ -65,6 +65,8 @@ static const case_t cases[] = {
      true},
     {"too late", TWOWAY_UP, 100000, 1500000000, 0, 0, TRIAL, key, peer_ip, false, 0, 0, true,
      false},
+    {"a far end that hears nobody", TWOWAY_DOWN, 100000, 0, 0, 0, TRIAL, wrong_key, peer_ip, false,
+     0, 0, false, false},
     {"card refuses", TWOWAY_UP, 100000, 0, 0, 0, TRIAL, key, peer_ip, false, 4, 0, true, true},
     {"socket drops", TWOWAY_UP, 100000, 0, 0, 0, TRIAL, key, peer_ip, false, 0, 25, true, true},
     {"socket drops not known", TWOWAY_UP, 100000, 0, 0, 0, TRIAL, key, peer_ip, false, 0,
@@ -281,6 +283,8 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
     twoway_outcome_t out;
     expect("result", (uint64_t)-twoway_run_trial(ctx, &trial, &out), 0);
 
+    /* A test master that hears nobody holds its frames back after the warm-up. */
+    const bool silent = c->own == TWOWAY_UP && !c->want_heard;
     /* 2 % of 1 Gbit/s: 20 Mbit/s of frames that take 532 bytes of the line each */
     const uint64_t due = 4699;
     /* The time the measured part was open, however late its last frame went out: a paired test
@@ -290,12 +294,14 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
     expect("own frames sent", out.frames_sent, own_measured);
     /* The other end needs this load before and after, however late it began. */
     expect("own load before", own_before + 5 >= own_measured, 1);
-    expect("own load after", own_after + 5 >= own_measured, 1);
+    expect("own load after", own_after + 5 >= own_measured && (own_after > 0) == !silent, 1);
     expect("own frames due",
-           out.frames_sent + out.frames_not_sent + 5 >= due &&
-               out.frames_sent + out.frames_not_sent <= due + 5,
+           silent ? out.frames_sent == 0
+                  : out.frames_sent + out.frames_not_sent + 5 >= due &&
+                        out.frames_sent + out.frames_not_sent <= due + 5,
            1);
-    expect("own frames not sent", out.frames_not_sent > due / 8, c->refuse_one_in > 0);
+    expect("own frames not sent", out.frames_not_sent > due / 8,
+           c->refuse_one_in > 0 || (c->want_heard && !c->want_overlapped));
     expect("heard", out.heard, c->want_heard);
     expect("overlapped", out.overlapped, c->want_overlapped);
     expect("the other end sent", peer_sent, SECOND_NS / c->peer_every_ns);
@@ -382,14 +388,14 @@ static void check_way_back(rfc2544_ctx_t *ctx)
 static void check_low_rate(rfc2544_ctx_t *ctx)
 {
     static const case_t low = {.name     = "less than a frame a second",
-                               .own      = TWOWAY_UP,
+                               .own      = TWOWAY_DOWN,
                                .peer_key = key,
                                .from_ip  = peer_ip};
     now_running             = &low;
     peer_next_ns            = UINT64_MAX;
     own_measured = own_before = own_after = 0;
     const twoway_trial_t trial            = {
-                   .sends        = TWOWAY_UP,
+                   .sends        = TWOWAY_DOWN,
                    .number       = TRIAL,
                    .frame_size   = FRAME_SIZE,
                    .rate_pct     = 50.0 * (FRAME_SIZE + 20) * 8 / LINE_RATE,

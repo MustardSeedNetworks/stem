@@ -172,8 +172,8 @@
     "hint": "Compruebe que todos los cortafuegos de la ruta dejan pasar el puerto UDP {{port}} hacia el reflector. No es una pérdida del 100 %: no se midió nada."
   },
   "two_way_none_back": {
-    "message": "El reflector envió su flujo y ninguna de sus tramas llegó a este equipo.",
-    "hint": "Compruebe que todos los cortafuegos de la ruta dejan pasar UDP desde el puerto {{port}} del reflector hacia este equipo. No es una pérdida del 100 %: no se midió nada."
+    "message": "No volvió ninguna trama de prueba del reflector.",
+    "hint": "Compruebe que las tramas del puerto UDP {{port}} del reflector pueden llegar a este equipo. No es una pérdida del 100 %: no se midió nada."
   },
   "two_way_two_tags": {
     "message": "Las tramas de la prueba llegan al reflector con dos etiquetas VLAN y Stem no envía más de una.",

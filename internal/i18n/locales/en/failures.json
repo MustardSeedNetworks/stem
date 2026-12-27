@@ -172,8 +172,8 @@
     "hint": "Check that every firewall on the path lets UDP port {{port}} through to the reflector. This is not a loss of 100%: nothing was measured."
   },
   "two_way_none_back": {
-    "message": "The reflector sent its stream, and none of its frames reached this computer.",
-    "hint": "Check that every firewall on the path lets UDP from the reflector's port {{port}} through to this computer. This is not a loss of 100%: nothing was measured."
+    "message": "No test frames came back from the reflector.",
+    "hint": "Check that frames from the reflector's UDP port {{port}} can reach this computer. This is not a loss of 100%: nothing was measured."
   },
   "two_way_two_tags": {
     "message": "The test's frames reach the reflector with two VLAN tags, and Stem sends no more than one.",

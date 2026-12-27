@@ -45,7 +45,10 @@ typedef struct {
     uint64_t duplicates;
     uint64_t foreign;       /* With this test's signature, and not made by the other end */
     uint64_t receive_drops; /* Lost in this end's own socket in the whole trial, or not known */
-    bool     heard;         /* Any frame of the trial; without one, the path may be blocked */
+    /* Any frame of the trial; without one, the path may be blocked. After its warm-up a test
+     * master sends only once it has heard one: until then its own frames would only be in the way
+     * of the session's messages. */
+    bool heard;
     /* The other end's frames were here before this end began to measure. If both ends say so,
      * neither began later than the warm-up lasts, and each measured with the other's load on
      * the path to its end. */
