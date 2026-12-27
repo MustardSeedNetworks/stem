@@ -34,6 +34,9 @@ type twoWayPath struct {
 
 	// arrived is the frames of the running trial, and signs how often the session heard of them.
 	arrived, signs atomic.Uint64
+	// answering is those that say that the reflector hears this computer, and answers how often
+	// the session heard of these.
+	answering, answers atomic.Uint64
 }
 
 const twoWayFrame = 1000
@@ -46,8 +49,16 @@ func (p *twoWayPath) Configure(cfg *dataplane.Config) error { p.config = *cfg; r
 func (p *twoWayPath) MarksSeen() modtypes.MarksSeen         { return modtypes.MarksSeen{} }
 func (p *twoWayPath) Cancel()                               { close(p.cancelled) }
 
-func (p *twoWayPath) TwoWayFramesHeard() uint64 { return p.arrived.Load() }
-func (p *twoWayPath) Heard()                    { p.signs.Add(1) }
+func (p *twoWayPath) TwoWayFramesHeard() (uint64, uint64) {
+	return p.arrived.Load(), p.answering.Load()
+}
+
+func (p *twoWayPath) Heard(answers bool) {
+	p.signs.Add(1)
+	if answers {
+		p.answers.Add(1)
+	}
+}
 
 func (p *twoWayPath) StartTrial(ctx context.Context, trial refsession.Trial) error {
 	p.trial, p.trials = trial, p.trials+1
@@ -154,12 +165,15 @@ func TestTheFramesOfATwoWayTrialAreASignOfTheReflector(t *testing.T) {
 		if signs := p.signs.Load(); signs != 0 {
 			t.Errorf("%d signs without a frame", signs)
 		}
-		for range 5 {
+		for i := range 5 {
+			if i < 2 { // Then the reflector no longer hears this computer.
+				p.answering.Add(100)
+			}
 			p.arrived.Add(100)
 			time.Sleep(time.Second)
 		}
-		if signs := p.signs.Load(); signs != 5 {
-			t.Errorf("%d signs, want one each time that frames arrived", signs)
+		if signs, answers := p.signs.Load(), p.answers.Load(); signs != 5 || answers != 2 {
+			t.Errorf("%d signs and %d answers, want 5 and 2: one each time that such frames arrived", signs, answers)
 		}
 		exec.Cancel()
 		<-ended

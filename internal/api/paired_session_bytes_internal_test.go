@@ -65,7 +65,9 @@ func TestAReflectorThatSendsTooMuchEndsTheSession(t *testing.T) {
 			client := opened(t, refsession.Request{
 				Test: refsession.TestTwoWay, TwoWay: &refsession.TwoWay{UpMbps: 8, FrameSize: 1518, Seconds: 5},
 			})
-			if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 8, DownMbps: 8}); err != nil {
+			trial := refsession.Trial{Number: 1, UpMbps: 8, DownMbps: 8}
+			// The session may end before StartTrial returns.
+			if err := client.StartTrial(t.Context(), trial); err != nil && client.Why() == "" {
 				t.Fatal(err)
 			}
 			endsFor(t, client)

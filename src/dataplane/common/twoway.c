@@ -14,8 +14,14 @@
 #define NS_PER_SEC 1000000000ULL
 #define NS_PER_MS  1000000ULL
 
-/* How long an end listens after its last frame, for those still on their way */
+/* How long an end listens after its last frame for those still on their way, as RFC 2544,
+ * section 23, does. A frame that comes later is lost. */
 #define TWOWAY_LATE_NS (2 * NS_PER_SEC)
+/* If frames still arrive then, a long queue is emptying, and the session's messages and the next
+ * trial would have to wait behind it. So the trial lasts until none has come for TWOWAY_EMPTY_NS,
+ * but no longer than TWOWAY_LATE_MOST_NS (twoWayLate in internal/refsession/twoway.go). */
+#define TWOWAY_EMPTY_NS     (NS_PER_SEC / 2)
+#define TWOWAY_LATE_MOST_NS (6 * NS_PER_SEC)
 
 #define RX_BATCH 64
 
@@ -55,7 +61,9 @@ typedef enum {
     PHASE_WARMUP,
     PHASE_MEASURED,
     PHASE_AFTER,
-    PHASE_DONE /* Of this end only; no frame carries it */
+    /* Of this end only; no frame carries them */
+    PHASE_DONE,
+    PHASE_EMPTYING, /* What comes now is too late to count */
 } phase_t;
 
 /* What the mark of a frame vouches for */
@@ -63,7 +71,12 @@ typedef struct {
     uint32_t seq;
     uint32_t trial;
     phase_t  phase;
+    bool     hears; /* The far end has had a frame of the test master's within HEARS_WITHIN_NS */
 } frame_id_t;
+
+/* Well below the second after which a test master that is not heard says so in a message. */
+#define HEARS_WITHIN_NS (NS_PER_SEC / 2)
+#define HEARS_BIT       0x80U /* Beside the phase */
 
 typedef struct {
     uint32_t      packet_size;
@@ -71,6 +84,7 @@ typedef struct {
     uint8_t      *slots;
     size_t        payload_offset;
     pacing_ctx_t *pacer;
+    uint64_t      heard_ns; /* When the other end's latest frame was read, or the trial began */
     packet_t      pkts[TX_BURST_MAX];
 } twoway_tx_t;
 
@@ -95,7 +109,8 @@ static void put_id(const rfc2544_ctx_t *ctx, twoway_direction_t direction, const
                    uint8_t *payload)
 {
     custom_stamp_packet((custom_payload_t *)payload, id->seq,
-                        (uint64_t)id->trial << 8 | (uint64_t)id->phase);
+                        (uint64_t)id->trial << 8 | (uint64_t)id->phase |
+                            (id->hears ? HEARS_BIT : 0));
     stem_put_tag(payload + BROADCAST_TAG_OFFSET, mark_of(ctx, direction, payload));
 }
 
@@ -125,7 +140,8 @@ static bool read_id(const rfc2544_ctx_t *ctx, twoway_direction_t direction, cons
     *id                 = (frame_id_t){
                         .seq   = custom_get_seq_num(frame, len, TWOWAY_SIGNATURE),
                         .trial = (uint32_t)(rest >> 8),
-                        .phase = (phase_t)(rest & 0xff),
+                        .phase = (phase_t)(rest & (HEARS_BIT - 1)),
+                        .hears = (rest & HEARS_BIT) != 0,
     };
     return true;
 }
@@ -248,6 +264,7 @@ static uint32_t send_due(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway
     worker_ctx_t  *wctx = &ctx->workers[0];
     uint64_t       tx_ns;
     const uint32_t burst = claim_burst(ctx, wctx, tx->pacer, &tx_ns);
+    id.hears             = trial->sends == TWOWAY_DOWN && now_ns() - tx->heard_ns < HEARS_WITHIN_NS;
     for (uint32_t i = 0; i < burst; i++, id.seq++) {
         uint8_t *slot = tx->slots + (size_t)i * tx->packet_size;
         memcpy(slot, tx->frame, tx->packet_size);
@@ -265,13 +282,15 @@ static uint32_t send_due(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway
 }
 
 /* Reads what has arrived; `phase` is the one this end is in. */
-static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t phase,
+static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t phase, twoway_tx_t *tx,
                     frames_seen_t *seen, twoway_outcome_t *out)
 {
     const twoway_direction_t other = trial->sends == TWOWAY_UP ? TWOWAY_DOWN : TWOWAY_UP;
     worker_ctx_t            *wctx  = &ctx->workers[0];
     packet_t                 pkts[RX_BATCH];
     const int                count = receive_frames(ctx, wctx, pkts, RX_BATCH);
+    uint32_t                 heard = 0;
+    uint32_t                 hears = 0;
     for (int i = 0; i < count; i++) {
         uint32_t       len;
         vlan_tags_t    tags;
@@ -287,12 +306,14 @@ static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t pha
         if (id.trial != trial->number) {
             continue;
         }
-        atomic_fetch_add_explicit(&ctx->twoway_frames_heard, 1, memory_order_relaxed);
+        heard++;
+        /* Once this end has stopped, a frame that was long on its way says nothing of now. */
+        hears += id.hears && phase < PHASE_DONE;
         if (!out->heard) {
             out->heard      = true;
             out->overlapped = phase == PHASE_WARMUP;
         }
-        if (id.phase != PHASE_MEASURED) {
+        if (id.phase != PHASE_MEASURED || phase == PHASE_EMPTYING) {
             continue;
         }
         if (!frames_seen_first(seen, id.seq)) {
@@ -303,6 +324,11 @@ static void receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, phase_t pha
         note_marks(&ctx->way, frame, tags);
     }
     release_frames(ctx, wctx, pkts, count);
+    if (heard > 0) {
+        tx->heard_ns = now_ns();
+        atomic_fetch_add_explicit(&ctx->twoway_frames_heard, heard, memory_order_relaxed);
+        atomic_fetch_add_explicit(&ctx->twoway_frames_answering, hears, memory_order_relaxed);
+    }
 }
 
 static void note_measured_part(const twoway_tx_t *tx, uint64_t took_ns, twoway_outcome_t *out)
@@ -333,7 +359,7 @@ static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, tw
             id.seq += count;
             sent += count;
             do {
-                receive(ctx, trial, phase, seen, out);
+                receive(ctx, trial, phase, tx, seen, out);
                 now = now_ns();
             } while (now - began < lasts_ns[phase] && !pacing_due(tx->pacer) &&
                      !ctx->cancel_requested);
@@ -343,9 +369,14 @@ static void send_and_receive(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, tw
             note_measured_part(tx, now - began, out);
         }
     }
-    const uint64_t deadline = now_ns() + TWOWAY_LATE_NS;
-    while (now_ns() < deadline && !ctx->cancel_requested) {
-        receive(ctx, trial, PHASE_DONE, seen, out);
+    const uint64_t ended = now_ns();
+    uint64_t       now   = ended;
+    while (!ctx->cancel_requested &&
+           (now - ended < TWOWAY_LATE_NS ||
+            (now - ended < TWOWAY_LATE_MOST_NS && now - tx->heard_ns < TWOWAY_EMPTY_NS))) {
+        receive(ctx, trial, now - ended < TWOWAY_LATE_NS ? PHASE_DONE : PHASE_EMPTYING, tx, seen,
+                out);
+        now = now_ns();
     }
 }
 
@@ -373,6 +404,8 @@ int twoway_run_trial(rfc2544_ctx_t *ctx, const twoway_trial_t *trial, twoway_out
     }
     atomic_store(&ctx->twoway_bytes_sent, 0);
     atomic_store(&ctx->twoway_frames_heard, 0);
+    atomic_store(&ctx->twoway_frames_answering, 0);
+    tx.heard_ns        = now_ns();
     worker_ctx_t *wctx = &ctx->workers[0];
     take_kernel_drops(ctx, wctx);
     send_and_receive(ctx, trial, &tx, seen, out);
@@ -388,6 +421,8 @@ void twoway_progress(const rfc2544_ctx_t *ctx, twoway_progress_t *progress)
 {
     progress->bytes_sent   = atomic_load_explicit(&ctx->twoway_bytes_sent, memory_order_relaxed);
     progress->frames_heard = atomic_load_explicit(&ctx->twoway_frames_heard, memory_order_relaxed);
+    progress->frames_answering =
+        atomic_load_explicit(&ctx->twoway_frames_answering, memory_order_relaxed);
 }
 
 int twoway_cut_off(const rfc2544_ctx_t *ctx, int instead)

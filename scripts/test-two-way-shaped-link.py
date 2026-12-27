@@ -74,14 +74,18 @@ def shape(way, *discipline):
         run("tc", "-n", SWITCH, "qdisc", "replace", *port, "handle", "2:", *discipline)
 
 
-def limit(way, mbps):
+def limit(way, mbps, queue=QUEUE):
     # The kernel counts a frame without its check sequence; the overhead is that and the gap.
     line_frame, kernel_frame = FRAME + GAP, FRAME - 4
     shape(
         way,
         *("tbf", "rate", f"{mbps}mbit", "overhead", str(line_frame - kernel_frame), "linklayer", "ethernet"),
-        *("burst", str(BURST * line_frame), "limit", str(QUEUE * kernel_frame)),
+        *("burst", str(BURST * line_frame), "limit", str(queue * kernel_frame)),
     )
+    if queue != QUEUE:
+        # Without it the sender's port would stop taking frames while this queue is full.
+        port = ("dev", PORT[way], "parent", "2:1", "handle", "3:")
+        run("tc", "-n", SWITCH, "qdisc", "replace", *port, "netem", "delay", "1us", "limit", str(queue))
 
 
 def counters(way):
@@ -125,11 +129,11 @@ def loaded(data):
         expect(dropped >= lost, f"{way}: the switch dropped {dropped}, the test says {lost}")
 
 
-def finds_the_limits(master, line, asked):
+def finds_the_limits(master, line, asked, queue=QUEUE):
     """line and asked are Mbps each way. More is asked for than the line carries, in one way at least."""
-    print(f"limits {line}, asked for {asked}", flush=True)
+    print(f"limits {line}, asked for {asked}, {queue} frames may wait", flush=True)
     for way, mbps in line.items():
-        limit(way, mbps)
+        limit(way, mbps, queue)
     verdict, data = measure(master, asked["up"], asked["down"])
     expect(verdict == "fail", f"the verdict is {verdict}")
     expect(not data["sharedCapacity"], "the directions do not share anything")
@@ -139,7 +143,7 @@ def finds_the_limits(master, line, asked):
         fits = asked[way] <= carries
         expect(course["loss"]["state"] == ("met" if fits else "notMet"), f"{way}: {course['loss']} at the rate asked")
         # A trial has room for the limiter's burst and queue beside what the rate carries.
-        room = (BURST + QUEUE) * FRAME * 8 / SECONDS / 1e6
+        room = (BURST + queue) * FRAME * 8 / SECONDS / 1e6
         step = max(asked[way] * RESOLUTION, FEWEST * FRAME * 8 / SECONDS / 1e6)
         held = course.get("held")
         if not held:
@@ -159,6 +163,15 @@ def passes_below_them(master, line, asked):
     loaded(data)
     for way in PORT:
         expect(data[way]["asked"]["lost"] == 0, f"{way}: {data[way]['asked']['lost']} lost")
+
+
+def passes_a_long_way(master):
+    """Frames and messages take 0.3 s each way, as over a satellite."""
+    print("a long way", flush=True)
+    for way in PORT:
+        shape(way, "netem", "delay", "300ms", "limit", "10000")
+    verdict, data = measure(master, 10, 10)
+    expect(verdict == "pass" and data["trials"] == 1, f"the verdict is {verdict} after {data['trials']} trials")
 
 
 def shows_the_loss(master, up, down, allowed):
@@ -212,27 +225,35 @@ def failed(master, code=None):
         expect(found == code, f"the reason is {found}, want {code}")
 
 
-def blocked(master, up):
-    """The reflector's frames are thrown away, and nothing else. up is what the master sends, in Mbps."""
-    print(f"no frames come back, and {up} Mbps are sent on {LINE['up']}", flush=True)
-    for way, mbps in LINE.items():
-        limit(way, mbps)
-    port = ("dev", PORT["up"])
+def blocked(master, way, up, begun=False):
+    """The trial's frames of one direction reach a port where nobody waits, and nothing else changes: they
+    still take their share of the line. up is what the master sends, in Mbps. begun is in the middle of a trial."""
+    when = "from the middle of a trial on" if begun else "from the start"
+    print(f"no frames get through {way} {when}, and {up} Mbps are sent on {LINE['up']}", flush=True)
+    for each, mbps in LINE.items():
+        limit(each, mbps)
+    sender, side = (MASTER, "dst_port") if way == "up" else (REFLECTOR, "src_port")
+    port = ("dev", sender)
+    match = ("protocol", "ip", "flower", "ip_proto", "udp", side, str(TRIAL_PORT))
+    elsewhere = ("action", "pedit", "ex", "munge", "udp", "dport", "set", "9")
     run("tc", "-n", SWITCH, "qdisc", "add", *port, "ingress")
-    match = ("protocol", "ip", "flower", "ip_proto", "udp", "src_port", str(TRIAL_PORT))
-    run("tc", "-n", SWITCH, "filter", "add", *port, "ingress", *match, "action", "drop")
     try:
+        if not begun:
+            run("tc", "-n", SWITCH, "filter", "add", *port, "ingress", *match, *elsewhere)
         before = arrived(MASTER)
-        master.call("POST", "/test/start", start(master, up, MORE["down"]))
+        master.call("POST", "/test/start", start(master, up, LESS["down"]))
         for _ in range(300):
             if arrived(MASTER) > before + 1000:
                 break
             time.sleep(0.05)
         else:
             sys.exit("the test master sent no frames")
-        time.sleep(STOPS_WITHIN)
-        silent(MASTER, f"{STOPS_WITHIN} s without an answer")
-        failed(master, "two_way_none_back")
+        if begun:
+            run("tc", "-n", SWITCH, "filter", "add", *port, "ingress", *match, *elsewhere)
+        else:
+            time.sleep(STOPS_WITHIN)
+            silent(MASTER, f"{STOPS_WITHIN} s without an answer")
+        failed(master, "two_way_not_reached" if way == "up" else "two_way_none_back")
     finally:
         run("tc", "-n", SWITCH, "qdisc", "del", *port, "ingress")
 
@@ -304,11 +325,17 @@ def main():
         if everything:
             finds_the_limits(master, LINE, MORE)
             finds_the_limits(master, {"up": 100, "down": 1}, {"up": 10, "down": 100})
+            # At 1 Mbps this queue takes 5 seconds to empty.
+            finds_the_limits(master, {"up": 1, "down": 100}, {"up": 100, "down": 10}, 400)
+            finds_the_limits(master, {"up": 100, "down": 1}, {"up": 10, "down": 100}, 400)
             shows_the_loss(master, 1, 0, (0.1, 0))
             shows_the_loss(master, 0, 1, (0, 0.1))
+            passes_a_long_way(master)
         daemons = {MASTER: master, REFLECTOR: reflector}
-        for up in (LESS["up"], MORE["up"]):
-            blocked(master, up)
+        for way in PORT:
+            for up in (LESS["up"], MORE["up"]):
+                blocked(master, way, up)
+        blocked(master, "up", LESS["up"], begun=True)
         for way in PORT:
             deaf(master, way)
         for end in (REFLECTOR, MASTER):

@@ -794,7 +794,7 @@ func (c *Context) RunTwoWayTrial([16]byte, *TwoWayTrial) (*TwoWayOutcome, error)
 }
 
 // TwoWayFramesHeard is of no trial (stub).
-func (c *Context) TwoWayFramesHeard() uint64 { return 0 }
+func (c *Context) TwoWayFramesHeard() (uint64, uint64) { return 0, 0 }
 
 // OpenFarEnd opens nothing in this build (stub).
 func OpenFarEnd(*FarEndConfig) (*FarEnd, error) { return nil, ErrNotSupported }

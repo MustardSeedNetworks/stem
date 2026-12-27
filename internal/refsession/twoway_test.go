@@ -501,7 +501,7 @@ func TestATestMasterEndsItsTwoWaySessionSoonWithoutASignOfLife(t *testing.T) {
 			silence.Store(true)
 			began := time.Now()
 			for tc.frames && time.Since(began) < tc.lasts-3*time.Second {
-				client.Heard()
+				client.Heard(true)
 				r.Current().Heard() // The frames of the test master go on too.
 				time.Sleep(10 * time.Millisecond)
 			}
@@ -532,6 +532,51 @@ func TestATestMasterKeepsItsTwoWaySessionOpen(t *testing.T) {
 	}
 }
 
+// Its frames may not reach the reflector, or seldom, while the reflector's arrive.
+func TestATestMasterSaysThatItIsThereWhenItsFramesDoNotArrive(t *testing.T) {
+	t.Parallel()
+	r := startFarEnd(t, counting)
+	client := open(t, r.code, twoWayRequest())
+	for began := time.Now(); time.Since(began) < 5*time.Second; time.Sleep(10 * time.Millisecond) {
+		client.Heard(false)
+	}
+	if why := client.Why(); why != "" {
+		t.Errorf("the session ended for %q", why)
+	}
+}
+
+// The last frames of the test master can keep the way to the reflector busy after both have stopped
+// sending: its messages wait behind them, and no answer comes.
+func TestAReflectorThatWaitsForTheLastFramesSaysThatItIsThere(t *testing.T) {
+	t.Parallel()
+	var silence atomic.Bool
+	r := startFarEnd(
+		t,
+		func(ctx context.Context, s *refsession.Session, trial refsession.Trial, listening func()) refsession.TrialCounts {
+			listening()
+			silence.Store(true)
+			for range 5 {
+				time.Sleep(time.Second)
+				s.Heard()
+				s.StillHere()
+			}
+			silence.Store(false)
+			return counting(ctx, s, trial, func() {})
+		},
+	)
+	code := r.code
+	code.Address = between(t, code.Address,
+		overheard{silence: &silence, said: new(atomic.Bool)},
+		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)})
+	client := open(t, code, twoWayRequest())
+	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
+		t.Errorf("no counts: %v; the session ended for %q", err, client.Why())
+	}
+}
+
 // A message beside a trial's frames may be lost again and again, and would hold up those after
 // the trial.
 func TestATestMasterSaysNothingWhileItHearsTheReflector(t *testing.T) {
@@ -548,7 +593,7 @@ func TestATestMasterSaysNothingWhileItHearsTheReflector(t *testing.T) {
 		said.Store(false)
 		for began := time.Now(); time.Since(began) < lasts; time.Sleep(10 * time.Millisecond) {
 			if frames {
-				client.Heard()
+				client.Heard(true)
 				r.Current().Heard()
 			}
 		}

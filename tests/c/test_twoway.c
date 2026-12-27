@@ -28,6 +28,7 @@ static const uint8_t peer_mac[6]    = {2, 0, 0, 0, 0, 9};
 static const uint8_t signature[7]   = {'T', 'W', 'O', 'W', 'A', 'Y', ' '};
 static const uint8_t key[16]        = "the session key";
 static const uint8_t wrong_key[16]  = "another key";
+#define HEARS 0x80U /* Beside the phase: the far end hears the test master */
 
 /* What the other end and the path do in a case */
 typedef struct {
@@ -84,6 +85,9 @@ static uint64_t      own_before;
 static uint64_t      own_after;
 static uint64_t      own_returned;
 static uint64_t      own_badly_built;
+static uint64_t      own_hears;  /* Own frames that say that they are answered */
+static uint64_t      peer_hears; /* The other end's */
+static bool          peer_never_ends;
 static uint32_t      bursts;
 static bool          drops_told;
 static int           failures;
@@ -162,15 +166,19 @@ static void peer_sends(void)
     while (peer_next_ns <= clock_ns && fake_echoed_count + 2 <= FAKE_ECHO_DEPTH) {
         static uint32_t number;
         const uint64_t  since = peer_next_ns - peer_began_ns;
-        const uint8_t   phase = (uint8_t)(since / SECOND_NS);
+        uint8_t         phase = (uint8_t)(since / SECOND_NS);
         if (phase > 2) {
-            return;
+            if (!peer_never_ends) {
+                return;
+            }
+            phase = 2;
         }
         number = since % SECOND_NS == 0 ? 0 : number + 1;
         peer_next_ns += c->peer_every_ns;
-        uint8_t frame[PACKET_LEN];
+        uint8_t    frame[PACKET_LEN];
+        const bool hears = c->own == TWOWAY_UP && number % 2 == 1;
         build(frame, c->from_ip, c->own == TWOWAY_UP ? TWOWAY_DOWN : TWOWAY_UP, number,
-              c->peer_trial, phase, c->peer_key);
+              c->peer_trial, phase | (hears ? HEARS : 0), c->peer_key);
         const bool measured = phase == 1;
         peer_sent += measured;
         if (measured && one_in(c->lose_one_in, number)) {
@@ -178,8 +186,10 @@ static void peer_sends(void)
             continue;
         }
         arrive(frame, sizeof(frame), 0);
+        peer_hears += hears;
         if (measured && one_in(c->repeat_one_in, number + 1)) {
             path_repeated++;
+            peer_hears += hears;
             arrive(frame, sizeof(frame), 0);
         }
     }
@@ -204,7 +214,7 @@ static void check_own(const uint8_t *f, uint32_t len)
     memcpy(marked, f, sizeof(marked));
     put_mark(marked + PAYLOAD, now_running->own, key);
     const uint64_t rest  = big_endian(f + PAYLOAD + 11, 8);
-    const uint8_t  phase = (uint8_t)rest;
+    const uint8_t  phase = (uint8_t)rest & (HEARS - 1);
     if (len != PACKET_LEN || memcmp(f, peer_mac, 6) != 0 || memcmp(f + 26, own_ip, 4) != 0 ||
         memcmp(f + 30, peer_ip, 4) != 0 || big_endian(f + 34, 2) != OWN_PORT ||
         big_endian(f + 36, 2) != PEER_PORT ||
@@ -213,6 +223,7 @@ static void check_own(const uint8_t *f, uint32_t len)
         (phase == 1 && big_endian(f + PAYLOAD + 7, 4) != own_measured)) {
         own_badly_built++;
     }
+    own_hears += (rest & HEARS) != 0;
     own_before += phase == 0;
     own_measured += phase == 1;
     own_after += phase == 2;
@@ -268,9 +279,9 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
     peer_began_ns = clock_ns + c->peer_late_ns;
     peer_next_ns  = peer_began_ns;
     peer_sent = path_lost = path_repeated = own_measured = own_before = own_after = own_returned =
-        own_badly_built                                                           = 0;
-    bursts                                                                        = 0;
-    drops_told                                                                    = false;
+        own_badly_built = own_hears = peer_hears = 0;
+    bursts                                       = 0;
+    drops_told                                   = false;
 
     const twoway_trial_t trial = {
         .sends        = c->own,
@@ -316,6 +327,11 @@ static void run(rfc2544_ctx_t *ctx, const case_t *c)
     expect("bytes told", progress.bytes_sent, (own_before + own_measured + own_after) * FRAME_SIZE);
     expect("frames heard told", progress.frames_heard >= out.frames_received + out.duplicates, 1);
     expect("none heard", progress.frames_heard > 0, c->want_heard);
+    expect("frames that say they hear", progress.frames_answering, c->want_heard ? peer_hears : 0);
+    /* A far end says so for half a second after the last frame, and a test master never does. */
+    const uint64_t own  = own_before + own_measured + own_after;
+    const uint64_t want = c->own == TWOWAY_UP ? 0 : c->want_heard ? own : own_before / 2;
+    expect("own frames that say it", own_hears + 5 >= want && own_hears <= want + 5, 1);
 }
 
 /* Marked as the master's, but altered on the way: where they lead, nobody or everybody is. */
@@ -385,17 +401,19 @@ static void check_way_back(rfc2544_ctx_t *ctx)
 }
 
 /* A frame every two seconds: no phase waits for one that is due after its end. */
-static void check_low_rate(rfc2544_ctx_t *ctx)
+static void check_low_rate(rfc2544_ctx_t *ctx, twoway_direction_t own)
 {
-    static const case_t low = {.name     = "less than a frame a second",
-                               .own      = TWOWAY_DOWN,
-                               .peer_key = key,
-                               .from_ip  = peer_ip};
-    now_running             = &low;
-    peer_next_ns            = UINT64_MAX;
+    const case_t low = {.name          = "less than a frame a second",
+                        .own           = own,
+                        .peer_every_ns = 100000,
+                        .peer_trial    = TRIAL,
+                        .peer_key      = key,
+                        .from_ip       = peer_ip};
+    now_running      = &low;
+    peer_began_ns = peer_next_ns = clock_ns;
     own_measured = own_before = own_after = 0;
     const twoway_trial_t trial            = {
-                   .sends        = TWOWAY_DOWN,
+                   .sends        = own,
                    .number       = TRIAL,
                    .frame_size   = FRAME_SIZE,
                    .rate_pct     = 50.0 * (FRAME_SIZE + 20) * 8 / LINE_RATE,
@@ -410,6 +428,37 @@ static void check_low_rate(rfc2544_ctx_t *ctx)
     expect("frames before", own_before, 1);
     expect("frames measured", own_measured, 1);
     expect("frames after", own_after, 1);
+    now_running = &cases[0];
+}
+
+/* The other end's frames were in a queue for so long that all of them come after this end's own.
+ * Those of the first two seconds count, and this end waits for the last ones, within a bound. */
+static void check_long_queue(rfc2544_ctx_t *ctx, bool never_ends, uint64_t want_tenths)
+{
+    static const case_t late = {.name          = "a long queue",
+                                .own           = TWOWAY_UP,
+                                .peer_every_ns = 100000,
+                                .peer_trial    = TRIAL,
+                                .peer_key      = key,
+                                .from_ip       = peer_ip};
+    now_running              = &late;
+    peer_never_ends          = never_ends;
+    peer_began_ns = peer_next_ns = clock_ns + 7 * SECOND_NS / 2;
+    peer_sent                    = 0;
+    const twoway_trial_t trial   = {TWOWAY_UP, TRIAL, FRAME_SIZE, 2.0, 1, 1};
+    twoway_outcome_t     out;
+    twoway_progress_t    progress;
+    const uint64_t       began = clock_ns;
+    expect("result", (uint64_t)-twoway_run_trial(ctx, &trial, &out), 0);
+    expect("tenths of a second", (clock_ns - began) / (SECOND_NS / 10), want_tenths);
+    expect("received", (out.frames_received + 50) / 100, 50);
+    expect("of", peer_sent, 10000);
+    expect("overlapped", out.overlapped, false);
+    /* What they say of this end is long past. */
+    twoway_progress(ctx, &progress);
+    expect("frames that say they hear", progress.frames_answering, 0);
+    peer_never_ends = false;
+    now_running     = &cases[0];
 }
 
 /* The descriptor of a socket that may still feed a card from memory stops nothing. */
@@ -472,7 +521,10 @@ int main(void)
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         run(ctx, &cases[i]);
     }
-    check_low_rate(ctx);
+    check_low_rate(ctx, TWOWAY_UP);
+    check_low_rate(ctx, TWOWAY_DOWN);
+    check_long_queue(ctx, false, 70);
+    check_long_queue(ctx, true, 90);
     check_far_end_refusals(ctx);
     check_refusals(ctx);
     rfc2544_cleanup(ctx);

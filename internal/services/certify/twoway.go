@@ -104,15 +104,15 @@ func (e *Executor) noteFrames(farEnd twoway.Reflector) func() {
 	watch.Go(func() {
 		look := time.NewTicker(lookEvery)
 		defer look.Stop()
-		var before uint64
+		var before, answersBefore uint64
 		for {
 			select {
 			case <-done:
 				return
 			case <-look.C:
-				if heard := e.dp.TwoWayFramesHeard(); heard != before {
-					before = heard
-					farEnd.Heard()
+				if heard, answers := e.dp.TwoWayFramesHeard(); heard != before {
+					farEnd.Heard(answers != answersBefore)
+					before, answersBefore = heard, answers
 				}
 			}
 		}

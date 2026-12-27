@@ -173,7 +173,7 @@
   },
   "two_way_none_back": {
     "message": "No volvió ninguna trama de prueba del reflector.",
-    "hint": "Compruebe que las tramas del puerto UDP {{port}} del reflector pueden llegar a este equipo. No es una pérdida del 100 %: no se midió nada."
+    "hint": "Compruebe que las tramas del puerto UDP {{port}} del reflector puedan llegar a este equipo. No es una pérdida del 100 %: no se midió nada."
   },
   "two_way_two_tags": {
     "message": "Las tramas de la prueba llegan al reflector con dos etiquetas VLAN y Stem no envía más de una.",

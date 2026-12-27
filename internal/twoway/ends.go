@@ -20,8 +20,9 @@ var ErrNothingCameBack = errors.New("none of the reflector's frames arrived")
 type Reflector interface {
 	StartTrial(ctx context.Context, trial refsession.Trial) error
 	TrialCounts(ctx context.Context, number uint32) (refsession.TrialCounts, error)
-	// Heard notes that a frame of the reflector's has arrived.
-	Heard()
+	// Heard notes that a frame of the reflector's has arrived. answers is that one says that the
+	// reflector hears this computer's.
+	Heard(answers bool)
 }
 
 // Master sends this computer's half of a trial and counts the other's.

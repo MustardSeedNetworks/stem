@@ -207,13 +207,13 @@ func (f *scriptedFarEnd) StartTrial(_ context.Context, trial refsession.Trial) e
 	return nil
 }
 
-func (f *scriptedFarEnd) Heard() {}
+func (f *scriptedFarEnd) Heard(bool) {}
 
 func (f *scriptedFarEnd) TrialCounts(context.Context, uint32) (refsession.TrialCounts, error) {
 	return f.counts, nil
 }
 
-func (d *scriptedDataplane) TwoWayFramesHeard() uint64 { return 0 }
+func (d *scriptedDataplane) TwoWayFramesHeard() (uint64, uint64) { return 0, 0 }
 
 func (d *scriptedDataplane) RunTwoWayTrial(_ [16]byte, trial *dp.TwoWayTrial) (*dp.TwoWayOutcome, error) {
 	asked := d.farEnd.trial

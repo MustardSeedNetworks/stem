@@ -22,13 +22,14 @@ const (
 	TwoWayPort = 3843
 	// TwoWayWarmup is how long each end sends before its measured part and after it.
 	TwoWayWarmup = 2 * time.Second
-	// twoWayLate is how long each end waits for the last frames.
-	twoWayLate = 2 * time.Second
+	// twoWayLate is how long each end waits at most until no more frames arrive: a slow link with
+	// a long queue goes on delivering them. TWOWAY_LATE_MOST_NS in twoway.c is the same.
+	twoWayLate = 6 * time.Second
 
 	// Both ends send at a rate that nothing slows down, so an end that loses the other stops much
 	// sooner than in another session: when neither a message nor a frame has come for
-	// twoWayQuiet. The test master says that it is there once it has heard nothing for
-	// twoWayAliveEvery.
+	// twoWayQuiet. The test master says that it is there once no frame has said for
+	// twoWayAliveEvery that the reflector hears it.
 	twoWayAliveEvery = time.Second
 	twoWayQuiet      = 3 * time.Second
 	// twoWayAcked is long enough for TCP to acknowledge a message that has arrived: Linux
@@ -172,8 +173,18 @@ func (l *lastSign) whenQuiet(done <-chan struct{}, end func()) {
 // Heard notes a sign of life of the test master: a message, or a frame of its trial.
 func (s *Session) Heard() { s.master.heard() }
 
-// Heard notes a sign of life of the reflector: a message, or a frame of its trial.
-func (c *Client) Heard() { c.reflector.heard() }
+// StillHere tells the test master that this end is there. It is for the time after this end's
+// frames, while it waits for the last of the test master's.
+func (s *Session) StillHere() { _ = s.send(msgAlive, struct{}{}) }
+
+// Heard notes a frame of the reflector's half of a trial. answers is that one says that the
+// reflector hears this end's frames.
+func (c *Client) Heard(answers bool) {
+	c.reflector.heard()
+	if answers {
+		c.answered.heard()
+	}
+}
 
 // FarEnd runs the reflector's half of a trial. It calls listening once the test master's
 // frames can arrive, and then sends to the session's peer and to nobody else, at no more
