@@ -217,8 +217,8 @@ func (s *Server) refuseActivation(w http.ResponseWriter, r *http.Request, result
 // status has the reason.
 func (s *Server) refuseTrial(w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult) {
 	if status := LicenseStatusOf(s.licenseManager); result.Reason == "" && status.Reason != "" {
-		cause := apierr.New(apierr.Precondition, messageWithoutFile(status), status.Hint)
-		refuseLicense(w, r, cause, status.Reason, status.ExpiresAt)
+		status.Message = messageWithoutFile(status)
+		refuseForStatus(w, r, apierr.Precondition, status)
 		return
 	}
 	s.refuseActivation(w, r, result)
@@ -234,8 +234,12 @@ func notSaved(result *fndlicense.ActivationResult) error {
 // refuseWithoutLicensing answers a license change on a host where licensing
 // could not start.
 func (s *Server) refuseWithoutLicensing(w http.ResponseWriter, r *http.Request) {
-	status := licensingUnavailable(s.licenseError)
-	refuseLicense(w, r, apierr.New(apierr.Unavailable, status.Message, status.Hint), status.Reason, time.Time{})
+	refuseForStatus(w, r, apierr.Unavailable, licensingUnavailable(s.licenseError))
+}
+
+// refuseForStatus writes a refusal whose reason is the state of the license itself.
+func refuseForStatus(w http.ResponseWriter, r *http.Request, code apierr.Code, status LicenseStatus) {
+	refuseLicense(w, r, apierr.New(code, status.Message, status.Hint), status.Reason, status.ExpiresAt)
 }
 
 // refuseLicense writes a refusal with its reason beside the text, so that the
