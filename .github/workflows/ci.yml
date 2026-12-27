@@ -266,14 +266,18 @@ jobs:
         go test -race ./cmd/stem/ -run InstallCA
         STEM_TEST_UPDATER=missing go test ./internal/updatepolicy -run '^TestTheUpdaterOnThisHost$' -count=1 -v
         ./scripts/test-macos-untrust.sh
+      # A plain sh runs the test commands and forgets an exit code before a pipe. The line
+      # after || tells the check of a go test that was ended without a word.
       windows-test-command: |
-        go test ./internal/auth -run 'TestStore_' -v
-        go test ./internal/apitoken ./internal/ifapproval
-          go test ./internal/report ./internal/runreport
-          STEM_TEST_UPDATER=missing go test ./internal/updatepolicy
-          go test ./internal/support -run 'TestARestoredSecret' -v
-        go test ./cmd/stem -v
-        go test ./internal/api -run '^TestSetupTokenNeverServed$' -v
+        failed='{"Action":"fail","Package":"go test"}'
+        {
+          go test -json -run 'TestStore_' ./internal/auth || echo "$failed"
+          go test -json ./internal/apitoken ./internal/ifapproval ./internal/report ./internal/runreport || echo "$failed"
+          STEM_TEST_UPDATER=missing go test -json ./internal/updatepolicy || echo "$failed"
+          go test -json -run 'TestARestoredSecret' ./internal/support || echo "$failed"
+          go test -json ./cmd/stem || echo "$failed"
+          go test -json -run '^TestSetupTokenNeverServed$' ./internal/api || echo "$failed"
+        } | ./scripts/shared-check.sh skipped-tests -- --job windows
       pre-command: |
         go mod download
         go mod verify
@@ -295,7 +299,10 @@ jobs:
         # getByText cannot see an aria-label, so English there is invisible to the i18n suites (#1252).
         ./scripts/test-check-aria-label-i18n.sh
         ./scripts/check-aria-label-i18n.sh
-      test-command: CGO_ENABLED=0 go test -v -coverprofile=coverage.out ./...
+      test-command: |
+        {
+          CGO_ENABLED=0 go test -json -coverprofile=coverage.out ./... || echo '{"Action":"fail","Package":"go test"}'
+        } | ./scripts/shared-check.sh skipped-tests -- --job backend
       coverage-command: |
         COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
         echo "Current coverage: $COVERAGE%"
@@ -1257,10 +1264,11 @@ jobs:
       # The command's tests. No other job runs them on Windows for a pull request
       # that changes no *_windows.go file.
       - name: Run the command tests
-        shell: pwsh
+        shell: bash # with pipefail
         run: |
-          go test ./cmd/stem -v
-          if ($LASTEXITCODE -ne 0) { throw "command tests failed" }
+          {
+            go test -json ./cmd/stem
+          } | ./scripts/shared-check.sh skipped-tests -- --job windows-package
 
       # Same ldflags contract as the Makefile (Version, Commit, BuildTime,
       # UIBuildHash) and the same UI hash: md5 of the sorted "<md5>  <path>"
@@ -1988,25 +1996,22 @@ jobs:
       - name: Build the dataplane
         run: make CC=clang-18 dataplane
 
-      # The one left out is about a start without root, which the backend job has.
+      # The last two runs are without root: one is about a start without it and needs cgo,
+      # the other needs jq. The backend job has neither.
       - name: Run them, none skipped
+        shell: bash # with pipefail
         run: |
-          set -o pipefail
-          sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -v -count=1 \
-            -skip TestStartWithoutRawSocketAccessReportsPermission \
-            ./internal/services/orchestrator/dataplane ./internal/reflector/dataplane \
-            ./internal/vlantags ./internal/apitoken ./internal/services/servicetest | tee root-tests.log
-          if grep -A 1 -e '--- SKIP' root-tests.log; then
-            echo "::error::A test skipped itself, so it proves nothing here."
-            exit 1
-          fi
-
-      - name: Restore a backup as root in the folder of another account
-        run: |
-          set -o pipefail
-          sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -v -count=1 \
-            -run '^TestRestoreAsRoot' ./internal/support | tee restore-as-root.log
-          grep -q -e '^--- PASS: TestRestoreAsRoot' restore-as-root.log
+          {
+            sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -json -count=1 \
+              -skip TestStartWithoutRawSocketAccessReportsPermission \
+              ./internal/services/orchestrator/dataplane ./internal/reflector/dataplane \
+              ./internal/vlantags ./internal/apitoken ./internal/services/servicetest
+            sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -json -count=1 \
+              -run '^TestRestoreAsRoot' ./internal/support
+            CC=clang-18 CGO_ENABLED=1 go test -json -count=1 \
+              -run '^TestStartWithoutRawSocketAccessReportsPermission$' ./internal/reflector/dataplane
+            go test -json -count=1 -run '^TestTheGuidesScriptSaysWhyItStops$' ./cmd/stem-openapi
+          } | ./scripts/shared-check.sh skipped-tests -- --job root
 
       # The reset test cannot be judged on a runner that is too slow to find a rate, and
       # says so. The full runs on main go on until it was measured once: a failure ends
