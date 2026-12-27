@@ -845,7 +845,7 @@ Actions:
   install    register the service, or update an existing registration
   start      start it and wait until it is running
   stop       stop it and wait until it has stopped
-  status     show whether it is running
+  status     show whether it is running, or why it stopped
   uninstall  stop and remove the service; configuration and data stay
 
 Windows only: on Linux the package installs a systemd unit and on macOS a

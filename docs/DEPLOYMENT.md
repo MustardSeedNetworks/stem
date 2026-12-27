@@ -823,9 +823,9 @@ stem service uninstall     # removes the service; the data directory stays
 The service restarts a daemon that fails twice (ten seconds apart as the MSI
 registers it, five as `stem service install` does), and then
 stays failed, so a refused start leaves the service stopped instead of
-respinning. `stem service status` shows only that it is stopped. If the data
-directory is unusable, the reason is in Event Viewer under Windows Logs >
-Application, source `Stem`; if port 8444 is in use, it is in `logs\stem.log`.
+respinning. `stem service status` and `stem status` then show the reason, such as an
+unusable data directory or port 8444 in use. A refused start is also in Event
+Viewer under Windows Logs > Application, source `Stem`.
 The service binds 8444 only and never falls back to a neighbouring
 port, because the firewall rule opens 8444 alone; to use another port, run
 `stem web --port` in a console instead of the service.
