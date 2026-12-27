@@ -236,8 +236,10 @@ Settings). While check is off nothing makes an update request.
   ask for an install but never choose what is installed.
 - `stem-update.path` (Linux) and `WatchPaths` on `com.stem.update` (macOS)
   run `stem update --scheduled` when that file is written. Windows has no
-  path trigger, so the service starts the `Stem Update` task itself. If it
-  cannot, it withdraws the request and says so.
+  path trigger, so the service starts the `Stem Update` task itself. The
+  service first asks the system whether the trigger is there and switched on.
+  If it is not, or does not start, the service leaves no request behind, and
+  Settings > Updates says what helps.
 - `--scheduled` decides from the data directory alone before any network
   call. A request while a run holds the run lock stays in place and records
   `run_active`; the daemon rewrites the request when its last run ends, so

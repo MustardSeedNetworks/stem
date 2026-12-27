@@ -28,6 +28,8 @@ interface UpdateStepUpDialogProps {
   testId: string;
   onClose: () => void;
   onDone: (state: UpdateState) => void;
+  /** Whether the card now says why the action was refused, and the dialog is closed. */
+  onRefused: () => Promise<boolean>;
 }
 
 export function UpdateStepUpDialog({
@@ -40,6 +42,7 @@ export function UpdateStepUpDialog({
   testId,
   onClose,
   onDone,
+  onRefused,
 }: UpdateStepUpDialogProps): ReactElement {
   const { t } = useTranslation(['settings', 'common']);
   const [password, setPassword] = useState('');
@@ -65,6 +68,7 @@ export function UpdateStepUpDialog({
         headers,
       });
       if (!response.ok) {
+        if (await onRefused()) return;
         setError(await failureFromResponse(response));
         return;
       }

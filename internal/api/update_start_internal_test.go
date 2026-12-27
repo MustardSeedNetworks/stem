@@ -4,17 +4,20 @@ package api
 
 import (
 	"context"
-	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
@@ -22,13 +25,33 @@ import (
 // the action waiting at each start.
 func countStarts(s *Server, err error) *[]update.Action {
 	var starts []update.Action
-	s.startUpdate = func(context.Context) error {
+	useStarter(s, &fakeStarter{start: func() error {
 		if req, pending, _ := update.PendingRequest(s.dataDir); pending {
 			starts = append(starts, req.Action)
 		}
 		return err
-	}
+	}})
 	return &starts
+}
+
+// fakeStarter is the updater's starter on the host. down is why it would not take
+// a request; start, if set, is what happens on one.
+type fakeStarter struct {
+	down  error
+	start func() error
+}
+
+func (f *fakeStarter) Check(context.Context) error { return f.down }
+
+func (f *fakeStarter) Start(context.Context) error {
+	if f.start == nil {
+		return nil
+	}
+	return f.start()
+}
+
+func useStarter(s *Server, starter *fakeStarter) {
+	s.requests = update.NewRequests(s.dataDir, version.GetVersion(), starter, slog.New(slog.DiscardHandler))
 }
 
 // pressable is a daemon on which Install and Roll back can both be pressed.
@@ -71,15 +94,124 @@ func TestAPressThatStartsNothingIsWithdrawn(t *testing.T) {
 	for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
 		t.Run(string(action), func(t *testing.T) {
 			s, press := pressable(t)
-			countStarts(s, errors.New("access denied"))
+			countStarts(s, &update.StarterError{State: update.StarterFailed, Name: updatepolicy.WindowsUpdateTask})
 			w := press(string(action))
-			if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "could not be started") {
-				t.Fatalf("%s = %d %s, want a 500 that says so", action, w.Code, w.Body.String())
+			if w.Code != http.StatusConflict || !says(w, "did not start") {
+				t.Fatalf("%s = %d %s, want a 409 that says so", action, w.Code, w.Body.String())
 			}
 			if _, pending, err := update.PendingRequest(s.dataDir); pending || err != nil {
 				t.Fatalf("the request still waits (%v, %v)", pending, err)
 			}
 		})
+	}
+}
+
+func updateStateOf(t *testing.T, s *Server) UpdateState {
+	t.Helper()
+	state, err := s.updateState(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return state
+}
+
+// A request the updater would not take is refused before it is saved, the answer
+// and the page say what helps, and it can be asked for again once that is done.
+func TestAPressThatNothingWouldTakeIsRefused(t *testing.T) {
+	for _, down := range []*update.StarterError{
+		{State: update.StarterMissing, Name: "stem-update.path"},
+		{State: update.StarterOff, Name: "stem-update.path", Fix: "sudo enable-it", Shell: "posix"},
+		{State: update.StarterFailed, Name: "stem-update.path", Fix: "sudo restart-it", Log: "sudo show-log", Shell: "posix"},
+	} {
+		for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
+			t.Run(string(down.State)+" "+string(action), func(t *testing.T) {
+				s, press := pressable(t)
+				useStarter(s, &fakeStarter{down: down})
+				w := press(string(action))
+				if w.Code != http.StatusConflict || !says(w, "Nothing was changed.", down.Name, down.Fix, down.Log) {
+					t.Errorf("%s = %d %s, want 409 with what helps", action, w.Code, w.Body.String())
+				}
+				want := UpdaterDown{
+					State: string(down.State), Name: down.Name, Fix: down.Fix, Log: down.Log, Shell: string(down.Shell),
+				}
+				wantUpdater(t, s, &want)
+
+				starts := countStarts(s, nil)
+				wantUpdater(t, s, nil)
+				if w = press(string(action)); w.Code != http.StatusAccepted || len(*starts) != 1 {
+					t.Errorf("asked again = %d %s, %d starts", w.Code, w.Body.String(), len(*starts))
+				}
+			})
+		}
+	}
+}
+
+// wantUpdater fails unless no request waits and the page gets want.
+func wantUpdater(t *testing.T, s *Server, want *UpdaterDown) {
+	t.Helper()
+	if got := updateStateOf(t, s); got.PendingAction != nil || !reflect.DeepEqual(got.Updater, want) {
+		t.Errorf("waiting %v, updater %+v; want nothing and %+v", got.PendingAction, got.Updater, want)
+	}
+}
+
+func says(w *httptest.ResponseRecorder, all ...string) bool {
+	return !slices.ContainsFunc(all, func(text string) bool { return !strings.Contains(w.Body.String(), text) })
+}
+
+// The answer must not say that nothing was changed while the request is still there.
+func TestAPressWhoseRequestIsStillThere(t *testing.T) {
+	s, press := pressable(t)
+	useStarter(s, &fakeStarter{start: func() error {
+		if err := os.WriteFile(filepath.Join(s.dataDir, update.RequestName), []byte("{"), 0o600); err != nil {
+			t.Error(err)
+		}
+		return &update.StarterError{State: update.StarterFailed, Name: updatepolicy.WindowsUpdateTask}
+	}})
+	if w := press("install"); w.Code != http.StatusInternalServerError || !says(w, "may still take it") {
+		t.Fatalf("install = %d %s, want a 500 that says so", w.Code, w.Body.String())
+	}
+}
+
+// Windows can take half a minute to start the updater. The page does not wait for that.
+func TestAPressHoldsNoPageUp(t *testing.T) {
+	s, press := pressable(t)
+	useStarter(s, &fakeStarter{start: func() error {
+		shown := make(chan error, 1)
+		go func() {
+			_, err := s.updateState(context.WithoutCancel(t.Context()))
+			shown <- err
+		}()
+		select {
+		case err := <-shown:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("the press holds the page up")
+		}
+		return nil
+	}})
+	if w := press("install"); w.Code != http.StatusAccepted {
+		t.Fatalf("install = %d %s, want 202", w.Code, w.Body.String())
+	}
+}
+
+// The page says that nothing took a rollback, and it can be asked for again.
+func TestARollbackThatNothingTookExpires(t *testing.T) {
+	s, press := pressable(t)
+	countStarts(s, nil)
+	if err := update.SaveRequest(s.dataDir, update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, Version: "0.45.0",
+		RequestedAt: time.Now().Add(-time.Hour), By: stepUpAdmin,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := updateStateOf(t, s)
+	if got.PendingAction != nil || got.LastAttempt == nil || got.LastAttempt.Outcome != update.OutcomeRollbackRefused {
+		t.Fatalf("waiting %v, last attempt %+v; want a refused rollback", got.PendingAction, got.LastAttempt)
+	}
+	if w := press("rollback"); w.Code != http.StatusAccepted {
+		t.Fatalf("asked again = %d %s, want 202", w.Code, w.Body.String())
 	}
 }
 
@@ -177,7 +309,7 @@ func TestPausingTheReflectorStartsTheUpdater(t *testing.T) {
 // as the last attempt, and the reflector that was paused for it runs again.
 func TestAPauseThatStartsNothingIsReportedAndUndone(t *testing.T) {
 	f := newPauseFixture(t)
-	countStarts(f.s, errors.New("access denied"))
+	useStarter(f.s, &fakeStarter{down: &update.StarterError{State: update.StarterOff, Name: "stem-update.path"}})
 	saveInstallRequest(t, f.s)
 	start := time.Now()
 	f.tick(start)
@@ -188,7 +320,7 @@ func TestAPauseThatStartsNothingIsReportedAndUndone(t *testing.T) {
 	}
 	status, found, err := update.LoadStatus(f.s.dataDir)
 	if err != nil || !found || status.Outcome != update.OutcomeFailed ||
-		!strings.Contains(status.Error, "could not be started") {
+		!strings.Contains(status.Error, "stem-update.path is off") {
 		t.Fatalf("last attempt = %+v (%v, %v), want the failure", status, found, err)
 	}
 	f.tick(start.Add(reflectorIdleWindow + reflectorPauseTick))

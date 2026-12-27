@@ -116,6 +116,38 @@ TEST(memlock_gate)
     ASSERT_TRUE(stem_memlock_fits(&unlimited, false, umem));
 }
 
+/* A fallback is a warning in the log only when XDP was tried and refused. */
+TEST(only_a_refusal_counts_as_tried)
+{
+    const stem_xdp_stage_t tried[] = {STEM_XDP_STAGE_UMEM, STEM_XDP_STAGE_LOAD,
+                                      STEM_XDP_STAGE_ATTACH, STEM_XDP_STAGE_BIND};
+    const stem_xdp_stage_t not []  = {STEM_XDP_STAGE_NONE,   STEM_XDP_STAGE_NOT_BUILT,
+                                      STEM_XDP_STAGE_KERNEL, STEM_XDP_STAGE_CAPS,
+                                      STEM_XDP_STAGE_MTU,    STEM_XDP_STAGE_LIBRARY};
+    for (size_t i = 0; i < sizeof(tried) / sizeof(tried[0]); i++) {
+        ASSERT_TRUE(stem_xdp_was_tried(tried[i]));
+    }
+    for (size_t i = 0; i < sizeof(not ) / sizeof(not [0]); i++) {
+        ASSERT_TRUE(!stem_xdp_was_tried(not [i]));
+    }
+}
+
+static int cause_of(stem_xdp_stage_t in_kernel, stem_xdp_stage_t af_xdp)
+{
+    return (int)stem_xdp_cause((stem_xdp_failure_t){.stage = in_kernel},
+                               (stem_xdp_failure_t){.stage = af_xdp})
+        .stage;
+}
+
+/* Installing libxdp would not help where the kernel refused the program itself. */
+TEST(a_refused_program_is_the_cause_and_not_libxdp)
+{
+    ASSERT_EQ(STEM_XDP_STAGE_LOAD, cause_of(STEM_XDP_STAGE_LOAD, STEM_XDP_STAGE_LIBRARY));
+    ASSERT_EQ(STEM_XDP_STAGE_LIBRARY, cause_of(STEM_XDP_STAGE_NONE, STEM_XDP_STAGE_LIBRARY));
+    ASSERT_EQ(STEM_XDP_STAGE_BIND, cause_of(STEM_XDP_STAGE_LOAD, STEM_XDP_STAGE_BIND));
+    ASSERT_EQ(STEM_XDP_STAGE_ATTACH, cause_of(STEM_XDP_STAGE_ATTACH, STEM_XDP_STAGE_NONE));
+}
+
 /* A UMEM frame is one page less XDP_PACKET_HEADROOM, and the packet in it
  * carries a MAC header with up to two VLAN tags: 4096 - 256 - 22 = 3818 is the
  * largest MTU that fits. A jumbo MTU takes AF_PACKET (D-STEM-106, D-STEM-108). */
@@ -148,6 +180,8 @@ int main(void)
     RUN_TEST(kernel_release_gate);
     RUN_TEST(memlock_gate);
     RUN_TEST(mtu_gate);
+    RUN_TEST(only_a_refusal_counts_as_tried);
+    RUN_TEST(a_refused_program_is_the_cause_and_not_libxdp);
     bool privileged = stem_cap_effective(original, CAP_SYS_ADMIN) &&
                       stem_cap_effective(original, CAP_BPF) &&
                       stem_cap_effective(original, CAP_PERFMON);

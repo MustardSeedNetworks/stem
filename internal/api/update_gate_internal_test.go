@@ -3,7 +3,6 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -185,7 +184,7 @@ func TestARaisedRequestGetsItsTimeAgain(t *testing.T) {
 	request.RequestedAt = askedAt()
 	ask(t, s, request)
 	agree(s, request, time.Hour, time.Hour)
-	s.reraiseUpdateRequest(reraisedBy)
+	s.reraiseUpdateRequest()
 	if !s.updateWaits() {
 		t.Error("the request was given up as soon as it was raised")
 	}
@@ -286,10 +285,10 @@ func TestTheEndOfARunGivesTheUpdateItsTime(t *testing.T) {
 func TestTheWorkersRaiseARequestLeftAtStart(t *testing.T) {
 	s, _ := gateServer(t)
 	started := make(chan struct{}, 1)
-	s.startUpdate = func(context.Context) error {
+	useStarter(s, &fakeStarter{start: func() error {
 		started <- struct{}{}
 		return nil
-	}
+	}})
 	ask(t, s, install())
 	workers := newBackgroundComponents(s)
 	workers.Start(t.Context())

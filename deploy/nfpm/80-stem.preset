@@ -1,0 +1,8 @@
+# What the package enables. At the first boot of a system image, systemd goes by the
+# presets, and Fedora's turn off every unit that no preset names. An upgrade does not
+# read this file.
+enable stem.service
+enable stem-interface-approve.socket
+enable stem-update.timer
+enable stem-update.path
+enable stem-update-boot.timer

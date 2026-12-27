@@ -152,6 +152,8 @@ func (k *Keeper) Keep(ctx context.Context, iface string) (func(), error) {
 	}
 	virtual, err := k.card.Virtual(iface)
 	if err != nil {
+		logging.Warn("it is unknown whether the interface has a card, so XDP is not used on it",
+			"event", "vlantags.card_unknown", "interface", iface, "error", err)
 		return nil, fmt.Errorf("look for the interface's card: %w", err)
 	}
 	if virtual {

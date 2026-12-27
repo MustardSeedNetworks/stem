@@ -84,6 +84,7 @@ const offState = {
   pendingAction: null,
   runActive: false,
   waitingFor: null,
+  updater: null,
 };
 
 test.describe('Update mode, failed save', () => {
@@ -209,6 +210,63 @@ test.describe('Install a newer release', () => {
     );
     expect(stepUpToken).not.toBeNull();
   });
+});
+
+/** Nothing on the host would start the update: the card says so, and what helps. */
+test('an install the updater would not take is refused, and works after', async ({ page }) => {
+  await skipSetupWizard(page);
+  const available = {
+    ...offState,
+    settings: { mode: 'check', source: 'github' },
+    availability: {
+      checkedAt: '2026-12-16T12:00:00Z',
+      running: '0.45.1',
+      latest: '0.46.0',
+      available: true,
+    },
+  };
+  let on = false;
+  let state: Record<string, unknown> = available;
+  await page.route('**/api/v1/update', (route) => route.fulfill({ json: state }));
+  await page.route('**/api/v1/update/changelog', (route) =>
+    route.fulfill({ json: { target: '0.46.0', notes: [] } }),
+  );
+  await page.route('**/api/v1/update/install', (route) => {
+    if (on) {
+      return route.fulfill({ status: 202, json: { ...available, pendingAction: 'install' } });
+    }
+    const fix = 'sudo systemctl enable --now stem-update.path';
+    state = {
+      ...available,
+      updater: { state: 'off', name: 'stem-update.path', fix, shell: 'posix' },
+    };
+    return route.fulfill({
+      status: 409,
+      json: { error: { code: 'conflict', message: 'The updater is switched off.' } },
+    });
+  });
+  await page.goto('/');
+  await rail(page, 'rail-settings').click();
+  await openSettingsTab(page, 'License & updates');
+  const section = page.getByTestId('settings-update-section');
+  const install = async () => {
+    await section.getByTestId('settings-update-install').click();
+    await page.getByTestId('settings-update-install-password').fill(TEST_CREDENTIALS.password);
+    await page.getByTestId('settings-update-install-confirm').click();
+  };
+
+  await install();
+  const why = section.getByTestId('settings-update-updater-down');
+  await expect(why).toContainText('switched off (stem-update.path)');
+  await expect(section.getByTestId('settings-update-updater-fix')).toHaveText(
+    'sudo systemctl enable --now stem-update.path',
+  );
+  await expect(page.getByTestId('settings-update-install-dialog')).toHaveCount(0);
+
+  on = true;
+  await install();
+  await expect(section.getByTestId('settings-update-pending')).toBeVisible();
+  await expect(why).toHaveCount(0);
 });
 
 /**

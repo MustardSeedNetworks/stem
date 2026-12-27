@@ -135,6 +135,21 @@ type UpdateState struct {
 	// the run lock. reflector_in_use: it installs once the reflector has been
 	// idle for a minute.
 	WaitingFor *UpdateWait `json:"waitingFor" jsonschema:"nullable,enum=reflector_in_use"`
+	// Updater is why Install or Roll back would not start now, or did not start the
+	// last time; null while the updater is ready.
+	Updater *UpdaterDown `json:"updater" jsonschema:"nullable"`
+}
+
+// UpdaterDown is why what runs the updater on this host takes no request, and
+// what helps. Name is the systemd unit, launchd job or scheduled task. Fix is the
+// command that switches it on or starts it again, empty where only the package
+// helps; Log shows why it failed. Both run in Shell.
+type UpdaterDown struct {
+	State string `json:"state"           jsonschema:"enum=missing,enum=off,enum=failed"`
+	Name  string `json:"name"`
+	Fix   string `json:"fix,omitempty"`
+	Log   string `json:"log,omitempty"`
+	Shell string `json:"shell,omitempty" jsonschema:"enum=posix,enum=powershell-admin"`
 }
 
 // UndoneUpdate is a newer release whose update was undone. Held is whether

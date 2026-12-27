@@ -463,6 +463,7 @@ static int start_in_kernel(reflector_ctx_t *rctx)
     if (rc < 0) {
         reflector_log(LOG_INFO, "In-kernel reflection is unavailable on %s (%s: %s)", c->ifname,
                       stem_xdp_stage_name(fail.stage), stem_strerror(fail.err));
+        rctx->packet_path.xdp_failure = fail;
         return rc;
     }
 
@@ -563,10 +564,11 @@ static int start_packet_path(reflector_ctx_t *rctx)
     int rc = rctx->config.force_packet ? -ECANCELED
                                        : init_worker_platforms(rctx, get_xdp_platform_ops());
     if (rc == 0) {
-        platform_ops     = get_xdp_platform_ops();
-        path->path       = STEM_PATH_XDP;
-        path->xdp_attach = rctx->workers[0].xdp_attach;
-        path->zero_copy  = true;
+        platform_ops      = get_xdp_platform_ops();
+        path->path        = STEM_PATH_XDP;
+        path->xdp_attach  = rctx->workers[0].xdp_attach;
+        path->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_NONE};
+        path->zero_copy   = true;
         for (int i = 0; i < rctx->num_workers; i++) {
             path->zero_copy = path->zero_copy && rctx->workers[i].zero_copy;
         }
@@ -574,7 +576,7 @@ static int start_packet_path(reflector_ctx_t *rctx)
     }
     for (int i = 0; i < rctx->num_workers; i++) {
         if (rctx->workers[i].xdp_failure.stage != STEM_XDP_STAGE_NONE) {
-            path->xdp_failure = rctx->workers[i].xdp_failure;
+            path->xdp_failure = stem_xdp_cause(path->xdp_failure, rctx->workers[i].xdp_failure);
             break;
         }
     }
@@ -582,7 +584,8 @@ static int start_packet_path(reflector_ctx_t *rctx)
     path->xdp_failure = (stem_xdp_failure_t){.stage = STEM_XDP_STAGE_NOT_BUILT, .err = EOPNOTSUPP};
 #endif
     if (!rctx->config.force_packet) {
-        reflector_log(LOG_INFO, "XDP is unavailable on %s (%s: %s); reflecting with AF_PACKET",
+        reflector_log(stem_xdp_was_tried(path->xdp_failure.stage) ? LOG_WARN : LOG_INFO,
+                      "XDP is unavailable on %s (%s: %s); reflecting with AF_PACKET",
                       rctx->config.ifname, stem_xdp_stage_name(path->xdp_failure.stage),
                       stem_strerror(path->xdp_failure.err));
     }

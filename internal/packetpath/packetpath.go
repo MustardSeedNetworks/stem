@@ -205,7 +205,7 @@ func reasonDetail(r Reason, errno syscall.Errno) string {
 	case ReasonLibraryMissing:
 		return "The library libxdp is not installed, so Stem uses the slower AF_PACKET. Install the libxdp package (libxdp1 on Debian and Ubuntu)."
 	case ReasonVLANStripping:
-		return "The interface takes VLAN tags out of received frames and Stem cannot stop it, so Stem uses AF_PACKET to keep the tags."
+		return "Stem cannot make sure that the interface leaves VLAN tags in received frames, so it uses AF_PACKET to keep the tags."
 	case ReasonDriverRejected:
 		return fmt.Sprintf("The network driver refused XDP (%s).", errno.Error())
 	case ReasonSetupFailed:

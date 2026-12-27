@@ -25,7 +25,8 @@ func (s *Server) initUpdates(creds credentials) error {
 	s.stateTrust = creds.trust
 	s.runsFreeSince = time.Now()
 	s.linkSpeeds = linkspeed.NewStore(s.dataDir, s.stateTrust)
-	s.startUpdate = updatepolicy.StartTrigger
+	s.requests = update.NewRequests(s.dataDir, version.GetVersion(),
+		update.NewStarter(updatepolicy.Product(), logging.Get()), logging.Get())
 	updates, err := newUpdateChecker(s.dataDir, creds.manager.Claimed)
 	s.updates = updates
 	return err
@@ -118,7 +119,7 @@ func (s *Server) raiseRequestLeftAtStart() {
 		return
 	}
 	release()
-	s.reraiseUpdateRequest("stem (after it started)")
+	s.reraiseUpdateRequest()
 }
 
 // installable reports whether the update verb would act on request rather than

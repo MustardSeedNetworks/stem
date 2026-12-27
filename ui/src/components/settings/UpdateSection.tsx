@@ -21,9 +21,11 @@ import { useTranslation } from 'react-i18next';
 import { type ApiError, failureFromResponse, toActionError } from '../../lib/apiError';
 import { authFetch } from '../../stores/auth-store';
 import type { Status, UpdateSettings, UpdateState } from '../../types/generated/update-state';
+import { logWarn } from '../../utils/logger';
 import { ActionErrorNotice } from '../ActionErrorNotice';
 import { UndoneUpdateSection } from './UndoneUpdateSection';
 import { UpdateChangelog } from './UpdateChangelog';
+import { UpdaterDown } from './UpdaterDown';
 import { UpdateStepUpDialog } from './UpdateStepUpDialog';
 
 export const UPDATE_ENDPOINT = '/api/v1/update';
@@ -204,6 +206,25 @@ export function UpdateSection(): ReactElement {
     setState(next);
     setDialog(null);
   };
+  // A refusal because nothing on the host would start the update is part of the
+  // state, which says what helps in the user's language: the card shows that.
+  const refused = async (): Promise<boolean> => {
+    try {
+      const response = await authFetch(UPDATE_ENDPOINT);
+      if (!response.ok) return false;
+      const next = (await response.json()) as UpdateState;
+      if (!next.updater) return false;
+      done(next);
+      return true;
+    } catch (error) {
+      // The dialog shows the refusal it already has.
+      logWarn('update-state-after-refusal', {
+        component: 'UpdateSection',
+        additionalData: { error: error instanceof Error ? error.message : 'read failed' },
+      });
+      return false;
+    }
+  };
 
   return (
     <Card title={t('settings:update.sectionTitle')}>
@@ -326,6 +347,7 @@ export function UpdateSection(): ReactElement {
                 )}
               </div>
             )}
+            <UpdaterDown state={state} />
             <LastAttempt attempt={attemptBesideUndone(state)} />
           </>
         ) : (
@@ -345,6 +367,7 @@ export function UpdateSection(): ReactElement {
           testId="settings-update-install"
           onClose={() => setDialog(null)}
           onDone={done}
+          onRefused={refused}
         />
       )}
       {rollback && (
@@ -361,6 +384,7 @@ export function UpdateSection(): ReactElement {
           testId="settings-update-rollback"
           onClose={() => setDialog(null)}
           onDone={done}
+          onRefused={refused}
         />
       )}
     </Card>

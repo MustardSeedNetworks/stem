@@ -94,7 +94,7 @@ fi
 
 running=no
 if command -v systemctl >/dev/null 2>&1; then
-    systemctl daemon-reload || true
+    [ ! -d /run/systemd/system ] || systemctl daemon-reload || true
     SERVICE=stem
     # shellcheck source=deploy/nfpm/service-units.sh
     . /usr/share/stem/service-units.sh
@@ -102,6 +102,9 @@ if command -v systemctl >/dev/null 2>&1; then
     [ -z "${2:-}" ] || note_again stem.service stem-update.timer stem-update.path stem-update-boot.timer stem-interface-approve.socket
     keep_unit stem.service enable || true
     state=$(service_state)
+    # Such as in a system image that is being built: the units are enabled for its first
+    # boot, and there is nothing to start.
+    [ -d /run/systemd/system ] || state=image
     # The root helper that records interface approvals for the stem account
     # (ADR-0013): socket-activated, so nothing runs until one is asked for.
     keep_unit stem-interface-approve.socket enable --now || true
@@ -112,8 +115,8 @@ if command -v systemctl >/dev/null 2>&1; then
     # The service starts this one. enable only adds links; reenable makes them match
     # the [Install] section of the unit installed now.
     keep_unit stem-update.path reenable || true
-    # Finishes an update that a power failure cut off, after the next boot. Not
-    # started now: it would run at once, in the middle of this installation.
+    # Finishes an update that was cut off. It runs at once when it is started, so
+    # that comes last.
     keep_unit stem-update-boot.timer enable || true
     if [ "$state" = start ] && systemctl is-active --quiet stem.service 2>/dev/null; then
         systemctl stop stem.service || true
@@ -121,8 +124,9 @@ if command -v systemctl >/dev/null 2>&1; then
     # The service creates its setup-code directory afresh, under its own
     # account, when it starts: this repairs one an earlier manual run left
     # with the wrong owner.
-    [ "$state" = masked ] || "$BINARY" setup reset >/dev/null || true
+    [ "$state" = masked ] || [ "$state" = image ] || "$BINARY" setup reset >/dev/null || true
     [ "$state" != start ] || systemctl start stem.service || true
+    restart_timer stem-update-boot.timer
 
     # `systemctl start` returns as soon as a Type=simple process forks, so an
     # immediate is-active reads `active` for the moment before an unconfigured
@@ -172,6 +176,12 @@ Settings are in /etc/stem/environment. Fix what the log names, then restart
 the stem service.
 
 EOF
+elif [ "$running" = image ]; then
+    if systemctl is-enabled --quiet stem.service 2>/dev/null; then
+        echo "systemd is not running here, so Stem was not started. It starts at the next boot."
+        echo "Then \`sudo stem setup link\` prints the link that finishes setup."
+        echo ""
+    fi
 elif [ "$running" = stopped ] || [ "$running" = masked ]; then
     say_state "$running"
     echo ""

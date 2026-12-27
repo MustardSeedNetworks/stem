@@ -69,12 +69,12 @@ Linux, com.stem.update on macOS, the scheduled task on Windows). It acts only
 when an administrator pressed Install or Roll back, or the mode is
 automatic, and otherwise exits before any network call.
 
-A power failure can cut an update off. The boot trigger runs --settle two
-minutes after the next start (on macOS and Windows, at the start), which finishes
-the update or puts the previous version back. It installs nothing else and uses
-no network. "stem update" does the same first, by hand. --settle exits 0 when the
-host ends up on one whole version, the previous one included, and 1 when it could
-not be settled.
+A power failure can cut an update off. The boot trigger runs --settle, which
+finishes the update or puts the previous version back: every five minutes, the first
+time two minutes after a start (on macOS at the start, on Windows only then). It
+installs nothing else and uses no network. "stem update" does the same first, by
+hand. --settle exits 0 when the host ends up on one whole version, the previous
+one included, and 1 when it could not be settled.
 
 Sources:
   github                  the GitHub releases of this product (default)

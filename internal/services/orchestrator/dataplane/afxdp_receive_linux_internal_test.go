@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -282,6 +283,62 @@ func TestJumboTrialFallsBackToAFPacket(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An operator who looks for warnings finds the XDP that the kernel refused, and not the one
+// that Stem never tried.
+func TestTheLogWarnsOnlyOfXDPThatWasTried(t *testing.T) {
+	requireRoot(t)
+	for name, tc := range map[string]struct {
+		prepare func(t *testing.T)
+		want    string
+	}{
+		"another program has the interface": {func(t *testing.T) { startReflector(t, true) },
+			"[WARN] XDP is unavailable on " + vethReflector + " (attach: "},
+		"the MTU is too large": {func(t *testing.T) { ip(t, "link", "set", vethReflector, "mtu", "9000") },
+			"[INFO] XDP is unavailable on " + vethReflector + " (MTU: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			addVethPair(t, 1)
+			tc.prepare(t)
+			var path packetpath.PacketPath
+			logged := stderrOf(t, func() { path, _ = startReflector(t, true).PacketPath() })
+			if path.Path != packetpath.PathAFPacket || !strings.Contains(logged, tc.want) {
+				t.Errorf("the reflector runs on %s, and the log lacks %q:\n%s", path.Path, tc.want, logged)
+			}
+		})
+	}
+}
+
+// stderrOf is what run writes to the standard error, which is where the C code logs.
+func stderrOf(t *testing.T, run func()) string {
+	t.Helper()
+	log, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = log.Close() }()
+	before, err := unix.Dup(unix.Stderr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = unix.Close(before) }()
+	if err = unix.Dup3(int(log.Fd()), unix.Stderr, 0); err != nil {
+		t.Fatal(err)
+	}
+	func() {
+		defer func() {
+			if err = unix.Dup3(before, unix.Stderr, 0); err != nil {
+				t.Error(err)
+			}
+		}()
+		run()
+	}()
+	text, err := os.ReadFile(log.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
 }
 
 // requireJumboFallback fails unless a dataplane asked for XDP on iface ran
