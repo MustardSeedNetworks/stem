@@ -124,7 +124,7 @@ func TestHandleMode_PostUnsupportedPlatformReturns403(t *testing.T) {
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422, got %d body=%q", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "CGO + Linux required") {
+	if !strings.Contains(w.Body.String(), `"no_dataplane"`) {
 		t.Errorf("expected reason in response body, got %q", w.Body.String())
 	}
 }

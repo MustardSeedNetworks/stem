@@ -4,7 +4,9 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -94,13 +96,65 @@ func TestAPressThatStartsNothingIsWithdrawn(t *testing.T) {
 	for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
 		t.Run(string(action), func(t *testing.T) {
 			s, press := pressable(t)
-			countStarts(s, &update.StarterError{State: update.StarterFailed, Name: updatepolicy.WindowsUpdateTask})
+			countStarts(s, &update.StarterError{
+				State: update.StarterFailed, Name: updatepolicy.WindowsUpdateTask,
+				Fix: `schtasks /Run /TN "Stem Update"`, Log: `schtasks /Query /TN "Stem Update" /V /FO LIST`,
+			})
 			w := press(string(action))
 			if w.Code != http.StatusConflict || !says(w, "did not start") {
 				t.Fatalf("%s = %d %s, want a 409 that says so", action, w.Code, w.Body.String())
 			}
 			if _, pending, err := update.PendingRequest(s.dataDir); pending || err != nil {
 				t.Fatalf("the request still waits (%v, %v)", pending, err)
+			}
+		})
+	}
+}
+
+// The commands of each system reach the answer whole, in the words and as values.
+func TestTheAnswerHoldsTheCommandsOfTheSystem(t *testing.T) {
+	for system, down := range map[string]*update.StarterError{
+		"systemd, off": {
+			State: update.StarterOff, Name: "stem-update.path",
+			Fix: "sudo systemctl unmask stem-update.path && sudo systemctl enable --now stem-update.path",
+		},
+		"systemd, failed": {
+			State: update.StarterFailed, Name: "stem-update.path",
+			Fix: "sudo systemctl reset-failed stem-update.path stem-update.service && sudo systemctl restart stem-update.path",
+			Log: "sudo journalctl -u stem-update.path -u stem-update.service",
+		},
+		"launchd, off": {
+			State: update.StarterOff, Name: "com.stem.update",
+			Fix: "sudo launchctl enable system/com.stem.update && " +
+				"sudo launchctl bootstrap system /Library/LaunchDaemons/com.stem.update.plist",
+		},
+		"task, off": {
+			State: update.StarterOff, Name: "Stem Update", Fix: `schtasks /Change /TN "Stem Update" /ENABLE`,
+		},
+		"task, failed": {
+			State: update.StarterFailed, Name: "Stem Update",
+			Fix: `schtasks /Run /TN "Stem Update"`, Log: `schtasks /Query /TN "Stem Update" /V /FO LIST`,
+		},
+	} {
+		t.Run(system, func(t *testing.T) {
+			s, press := pressable(t)
+			useStarter(s, &fakeStarter{down: down})
+			var got struct {
+				Hint string
+				Text struct{ Values map[string]string }
+			}
+			if err := json.Unmarshal(press(string(update.ActionInstall)).Body.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{"name": down.Name, "fix": down.Fix}
+			if down.Log != "" {
+				want["log"] = down.Log
+			}
+			if !maps.Equal(got.Text.Values, want) {
+				t.Errorf("values = %q, want %q", got.Text.Values, want)
+			}
+			if !strings.Contains(got.Hint, "`"+down.Fix+"`") || !strings.Contains(got.Hint, down.Log) {
+				t.Errorf("hint = %q", got.Hint)
 			}
 		})
 	}

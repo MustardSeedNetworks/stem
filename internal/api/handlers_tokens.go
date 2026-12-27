@@ -4,7 +4,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"time"
@@ -166,10 +165,11 @@ func (s *Server) handleTokenRevoke(w http.ResponseWriter, r *http.Request) {
 func (s *Server) revokeUnattended(why i18n.PlainReason) error {
 	count, err := s.apiTokens.RevokeAll()
 	if errors.Is(err, apitoken.ErrUnusable) {
-		return apierr.Wrap(err, apierr.Unavailable,
-			"The password was not changed, because Stem cannot remove its API tokens: "+
-				"the files are damaged or not its own.",
-			"Stop Stem, delete the folder "+filepath.Join(s.dataDir, apitoken.DirName)+", start Stem and try again.")
+		return refuse(
+			apierr.Unavailable,
+			i18n.RefusedPasswordTokensStuck,
+			apierr.Values{"path": filepath.Join(s.dataDir, apitoken.DirName)},
+		).WithCause(err)
 	}
 	if err != nil {
 		return storageError(err, "The removal of the API tokens")
@@ -192,30 +192,26 @@ func (s *Server) revokeUnattended(why i18n.PlainReason) error {
 func apiTokenError(err error) error {
 	switch {
 	case errors.Is(err, apitoken.ErrName):
-		return apierr.Wrap(err, apierr.InvalidInput, "The token needs a name of 1 to 64 printable characters.",
-			"Name it after what will use it, such as `ci`, then create it again.").WithField("name")
+		return refuse(apierr.InvalidInput, i18n.RefusedTokenName, nil).WithCause(err).WithField("name")
 	case errors.Is(err, apitoken.ErrScope):
-		return apierr.Wrap(err, apierr.InvalidInput, "The scope must be read or run.",
-			"Choose read to fetch results, or run to start and stop runs too.").WithField("scope")
+		return refuse(apierr.InvalidInput, i18n.RefusedTokenScope, nil).WithCause(err).WithField("scope")
 	case errors.Is(err, apitoken.ErrExpiry):
-		return apierr.Wrap(err, apierr.InvalidInput, "The expiry is not in the future.",
-			"Choose a later date.").WithField("expiresAt")
+		return refuse(apierr.InvalidInput, i18n.RefusedExpiryPast, nil).WithCause(err).WithField("expiresAt")
 	case errors.Is(err, apitoken.ErrRunExpiry):
-		return apierr.Wrap(err, apierr.InvalidInput, "A token that can start runs must expire within 365 days.",
-			"Choose an expiry of 365 days or less. Only a token that just reads can last forever.").
+		return refuse(apierr.InvalidInput, i18n.RefusedExpiryTooLate, nil).WithCause(err).
 			WithField("expiresAt")
 	case errors.Is(err, apitoken.ErrNameTaken):
-		return apierr.Wrap(err, apierr.Conflict, "Another API token already has this name.",
-			"Choose another name, or revoke that token first.").WithField("name")
+		return refuse(apierr.Conflict, i18n.RefusedTokenNameTaken, nil).WithCause(err).WithField("name")
 	case errors.Is(err, apitoken.ErrFull):
-		return apierr.Wrap(err, apierr.Conflict,
-			fmt.Sprintf("There are already %d API tokens, the most Stem keeps.", apitoken.MaxTokens),
-			"Revoke one that is no longer used, then create this one again.")
+		return refuse(
+			apierr.Conflict,
+			i18n.RefusedTokensFull,
+			apierr.Values{"limit": apitoken.MaxTokens},
+		).WithCause(err)
 	case errors.Is(err, apitoken.ErrNotFound):
-		return apierr.Wrap(err, apierr.NotFound, "There is no API token with that ID.",
-			"It may already be revoked. Refresh the list to see the tokens in force.")
+		return refuse(apierr.NotFound, i18n.RefusedTokenMissing, nil).WithCause(err)
 	case errors.Is(err, apitoken.ErrUnusable):
-		return errTokensUnusable.WithCause(err)
+		return errTokensUnusable().WithCause(err)
 	default:
 		return storageError(err, "The API token change")
 	}

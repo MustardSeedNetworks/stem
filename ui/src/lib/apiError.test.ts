@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import i18n from '../i18n';
 import {
   ApiFailure,
   clientFailure,
@@ -117,5 +118,63 @@ describe('throwIfFailed and toActionError', () => {
     const error = toActionError(new TypeError('Failed to fetch'));
     expect(error.code).toBe('network');
     expect(error.hint).toBeTruthy();
+  });
+});
+
+describe('the language of a refusal', () => {
+  afterEach(() => i18n.changeLanguage('en'));
+
+  const refused = (text: unknown): Response =>
+    reply(
+      404,
+      JSON.stringify({
+        code: 'interface_not_found',
+        message: 'Interface eth9 does not exist on this host.',
+        hint: 'Choose another one.',
+        text,
+      }),
+    );
+
+  it('words one it knows in the language of the page, with its values', async () => {
+    await i18n.changeLanguage('es');
+    const error = await failureFromResponse(
+      refused({ code: 'interface_missing', values: { interface: 'eth9<b>' } }),
+    );
+    expect(error.message).toBe('La interfaz eth9<b> no existe en este equipo.');
+    expect(error.hint).toMatch(/^Elija una interfaz de la lista actual/);
+    expect(error.code).toBe('interface_not_found');
+  });
+
+  it.each([
+    [
+      'launchctl',
+      'com.stem.update',
+      'sudo launchctl enable system/com.stem.update && sudo launchctl bootstrap system /Library/LaunchDaemons/com.stem.update.plist',
+      'sudo log show --predicate \'process == "stem"\' --last 1h',
+    ],
+    [
+      'schtasks',
+      'Stem Update',
+      'schtasks /Run /TN "Stem Update"',
+      'schtasks /Query /TN "Stem Update" /V /FO LIST',
+    ],
+  ])('shows the commands of %s as they are to be typed', async (_name, name, fix, log) => {
+    await i18n.changeLanguage('es');
+    const error = await failureFromResponse(
+      refused({ code: 'updater_failed', values: { name, fix, log } }),
+    );
+    expect(error.message).toContain(`(${name})`);
+    expect(error.hint).toContain(`\`${log}\``);
+    expect(error.hint).toContain(`\`${fix}\``);
+  });
+
+  it.each([
+    ['without a code', undefined],
+    ['with a code of a newer Stem', { code: 'from_a_newer_stem' }],
+  ])("keeps the daemon's words for one %s", async (_name, text) => {
+    await i18n.changeLanguage('es');
+    const error = await failureFromResponse(refused(text));
+    expect(error.message).toBe('Interface eth9 does not exist on this host.');
+    expect(error.hint).toBe('Choose another one.');
   });
 });

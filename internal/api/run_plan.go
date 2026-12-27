@@ -147,7 +147,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 	if current >= 0 && current < len(s.runPlan.Steps) {
 		step := &s.runPlan.Steps[current]
 		step.Status = stepFailed
-		fault := failed(i18n.InternalFault.Failure())
+		fault := failed(i18n.RunInternalFault.Failure())
 		step.Error, step.Failure = fault.Message, fault.Failure
 		step.Result = stepResponse(*step, &modtypes.Result{Verdict: modtypes.VerdictError, Reason: step.Error})
 		s.runPlan.StepElapsedSec = int64(time.Since(s.runPlan.StepStarted).Seconds())
@@ -156,7 +156,7 @@ func (s *Server) runPlanFailed(runID uint64) {
 		s.runPlan.Steps[later].Status = stepSkipped
 	}
 	s.testStatus = statusError
-	s.testError = failed(i18n.InternalFault.Failure())
+	s.testError = failed(i18n.RunInternalFault.Failure())
 	s.currentTest = ""
 	s.currentRunID = ""
 	s.currentModule = ""

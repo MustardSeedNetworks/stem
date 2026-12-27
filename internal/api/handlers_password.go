@@ -4,7 +4,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -60,10 +59,17 @@ func (s *Server) preparePassword(r *http.Request, username, plaintext string) (s
 // hashing slot is a 429, anything else is internal. It reports whether err was
 // one of those, so the caller can fall through for its own errors.
 func (s *Server) writePasswordStepError(w http.ResponseWriter, r *http.Request, username string, err error) bool {
-	if reason, msg, rejected := passwordRejection(err); rejected {
-		logging.AuditPasswordChange(r.Context(), r, username, logging.PasswordChangeRejected, reason, "none", msg)
-		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput, msg,
-			"Choose a password that meets the rule, then submit again.").WithField("password"))
+	if reason, refusal, rejected := passwordRejection(err); rejected {
+		logging.AuditPasswordChange(
+			r.Context(),
+			r,
+			username,
+			logging.PasswordChangeRejected,
+			reason,
+			"none",
+			refusal.Message,
+		)
+		writeError(w, r, refusal.WithField("password"))
 		return true
 	}
 	if errors.Is(err, lockout.ErrBusy) {
@@ -73,22 +79,24 @@ func (s *Server) writePasswordStepError(w http.ResponseWriter, r *http.Request, 
 	return false
 }
 
-// passwordRejection is the audit reason and the operator message for a
-// password the policy refused; rejected is false for any other error.
-func passwordRejection(err error) (string, string, bool) {
+// passwordRejection is the audit reason and the refusal for a password that the
+// policy does not take; rejected is false for any other error.
+func passwordRejection(err error) (string, *apierr.Error, bool) {
 	if _, ok := errors.AsType[*passwordpolicy.Rejection](err); !ok {
-		return "", "", false
+		return "", nil, false
+	}
+	refused := func(why i18n.Refusal, values apierr.Values) *apierr.Error {
+		return refuse(apierr.InvalidInput, why, values).WithCause(err)
 	}
 	switch {
 	case errors.Is(err, passwordpolicy.ErrTooShort):
-		return "too_short", fmt.Sprintf("Password must be at least %d characters.", passwordpolicy.MinLength), true
+		return "too_short", refused(i18n.RefusedPasswordShort, apierr.Values{"limit": passwordpolicy.MinLength}), true
 	case errors.Is(err, passwordpolicy.ErrTooLong):
-		return "too_long", fmt.Sprintf("Password must be at most %d bytes.", fdnpassword.MaxBytes), true
+		return "too_long", refused(i18n.RefusedPasswordLong, apierr.Values{"limit": fdnpassword.MaxBytes}), true
 	case errors.Is(err, passwordpolicy.ErrBreached):
-		return "breached", "This password has appeared in known data breaches. Choose a different password.", true
+		return "breached", refused(i18n.RefusedPasswordBreached, nil), true
 	default:
-		return "weak_score", "This password is too easy to guess. Use a longer passphrase of several " +
-			"unrelated words, and avoid the username and the product name.", true
+		return "weak_score", refused(i18n.RefusedPasswordWeak, nil), true
 	}
 }
 
@@ -109,16 +117,17 @@ type PasswordChangeResponse struct {
 	SignedIn bool `json:"signedIn"`
 }
 
-var (
-	errPasswordChangeBrowserOnly = apierr.New(apierr.PermissionDenied,
-		"Only an administrator signed in to the Stem web UI can change the password here.",
-		"Sign in to the web UI and change it under Settings, or use password recovery on the daemon's host.")
-	errPasswordUnchanged = apierr.New(apierr.InvalidInput, "The new password is the current password.",
-		"Choose a password you have not used for this account.").WithField("newPassword")
-	errPasswordChangedMeanwhile = apierr.New(apierr.Conflict,
-		"The password was changed by another request while this one was being checked.",
-		"Sign in with the password now in effect, then change it again if needed.")
-)
+func errPasswordChangeBrowserOnly() *apierr.Error {
+	return refuse(apierr.PermissionDenied, i18n.RefusedPasswordBrowserOnly, nil)
+}
+
+func errPasswordUnchanged() *apierr.Error {
+	return refuse(apierr.InvalidInput, i18n.RefusedPasswordUnchanged, nil).WithField("newPassword")
+}
+
+func errPasswordChangedMeanwhile() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedPasswordChangedMeanwhile, nil)
+}
 
 // handleChangePassword replaces the signed-in administrator's password
 // (roots passwordchange). Every other session ends; the caller's browser gets
@@ -179,10 +188,10 @@ func (s *Server) writePasswordChangeError(w http.ResponseWriter, r *http.Request
 	switch {
 	case errors.Is(err, passwordchange.ErrBrowserOnly):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonScope, username)
-		writeError(w, r, errPasswordChangeBrowserOnly.WithCause(err))
+		writeError(w, r, errPasswordChangeBrowserOnly().WithCause(err))
 	case errors.Is(err, passwordchange.ErrWrongPassword):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonCredentials, username)
-		writeError(w, r, errStepUpPassword.WithCause(err))
+		writeError(w, r, errStepUpPassword().WithCause(err))
 	case errors.Is(err, passwordchange.ErrLocked):
 		logging.AuditAuthForbidden(r.Context(), r, authlog.ReasonLocked, username)
 		writeError(w, r, mapAuthError(err))
@@ -190,15 +199,15 @@ func (s *Server) writePasswordChangeError(w http.ResponseWriter, r *http.Request
 		writeError(w, r, mapAuthError(err))
 	case errors.Is(err, passwordchange.ErrSamePassword):
 		logging.AuditPasswordChange(r.Context(), r, username, logging.PasswordChangeRejected,
-			"unchanged", "argon2id", errPasswordUnchanged.Message)
-		writeError(w, r, errPasswordUnchanged.WithCause(err))
+			"unchanged", "argon2id", errPasswordUnchanged().Message)
+		writeError(w, r, errPasswordUnchanged().WithCause(err))
 	case errors.Is(err, passwordchange.ErrPolicy):
-		reason, msg, _ := passwordRejection(err)
-		logging.AuditPasswordChange(r.Context(), r, username, logging.PasswordChangeRejected, reason, "argon2id", msg)
-		writeError(w, r, apierr.Wrap(err, apierr.InvalidInput, msg,
-			"Choose a password that meets the rule, then submit again.").WithField("newPassword"))
+		reason, refusal, _ := passwordRejection(err)
+		logging.AuditPasswordChange(r.Context(), r, username,
+			logging.PasswordChangeRejected, reason, "argon2id", refusal.Message)
+		writeError(w, r, refusal.WithField("newPassword"))
 	case errors.Is(err, passwordchange.ErrConcurrent):
-		writeError(w, r, errPasswordChangedMeanwhile.WithCause(err))
+		writeError(w, r, errPasswordChangedMeanwhile().WithCause(err))
 	default:
 		logging.AuditPasswordChange(r.Context(), r, username,
 			logging.PasswordChangeRejected, "store_failed", "argon2id", err.Error())

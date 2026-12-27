@@ -1,0 +1,306 @@
+{
+  "api_access_unusable": {
+    "message": "Stem no puede leer sus tokens de API, así que los rechaza todos.",
+    "hint": "Busque event=auth.api_tokens.unusable en el registro del servicio (`stem logs`); allí figuran el archivo y la causa."
+  },
+  "expiry_past": {
+    "message": "La fecha de caducidad debe ser futura.",
+    "hint": "Elija una fecha posterior."
+  },
+  "expiry_too_late": {
+    "message": "Un token que puede iniciar ejecuciones debe caducar en un plazo de 365 días.",
+    "hint": "Elija una caducidad de 365 días o menos. Solo un token de solo lectura puede no caducar nunca."
+  },
+  "far_end_goes_on": {
+    "message": "Una prueba bidireccional anterior no terminó y este equipo puede seguir enviando sus tramas.",
+    "hint": "Reinicie Stem en Configuración > Daemon y vuelva a iniciar el reflector."
+  },
+  "interface_missing": {
+    "message": "La interfaz {{interface}} no existe en este equipo.",
+    "hint": "Elija una interfaz de la lista actual (vuelva a cargar la página para actualizarla) e inténtelo de nuevo."
+  },
+  "mfa_already_on": {
+    "message": "Ya hay una app de autenticación configurada.",
+    "hint": "Si quiere sustituirla, desactive antes la actual en Configuración."
+  },
+  "mfa_code_wrong": {
+    "message": "El código de la app de autenticación no es correcto.",
+    "hint": "Escriba el código actual de 6 dígitos de su app de autenticación; compruebe que el reloj de ese dispositivo esté en hora."
+  },
+  "mfa_no_account": {
+    "message": "Aún no hay ninguna cuenta de administrador, así que no hay nada que configurar.",
+    "hint": "Termine la configuración inicial, inicie sesión y configure la app de autenticación."
+  },
+  "mfa_not_started": {
+    "message": "No hay ninguna configuración de la app de autenticación en curso.",
+    "hint": "Inicie de nuevo la configuración de la app de autenticación en Configuración y escriba el código que muestre."
+  },
+  "no_dataplane": {
+    "message": "Esta compilación de Stem no puede enviar tráfico de prueba.",
+    "hint": "Instale la compilación nativa para Linux (stem-linux-native) en un equipo con Linux para ejecutar pruebas."
+  },
+  "no_newer_release": {
+    "message": "No hay ninguna versión más reciente.",
+    "hint": "Busque antes actualizaciones; «Instalar» y las notas de la versión aparecen cuando se encuentra una versión más reciente."
+  },
+  "no_passkey": {
+    "message": "Esta cuenta no tiene ninguna passkey registrada.",
+    "hint": "Inicie sesión con su contraseña y registre una passkey en Configuración."
+  },
+  "no_rollback_point": {
+    "message": "No hay ninguna actualización que revertir.",
+    "hint": "Se puede volver a la versión anterior después de una actualización que instaló este equipo."
+  },
+  "no_session": {
+    "message": "La solicitud no incluía ninguna sesión.",
+    "hint": "Inicie sesión de nuevo y vuelva a intentarlo."
+  },
+  "passkey_missing": {
+    "message": "Esa passkey no está registrada en esta cuenta.",
+    "hint": "Vuelva a cargar la página: puede que ya se haya quitado."
+  },
+  "passkey_name": {
+    "message": "No se puede usar ese nombre para la passkey.",
+    "hint": "Use un nombre de hasta 64 caracteres, sin caracteres de control."
+  },
+  "passkey_refused": {
+    "message": "No se pudo verificar la passkey.",
+    "hint": "Inténtelo de nuevo con una passkey registrada en este servicio, o inicie sesión con su contraseña."
+  },
+  "passkey_request_expired": {
+    "message": "La solicitud de la passkey venció o ya se usó.",
+    "hint": "Empiece de nuevo: el navegador tiene que iniciar otra solicitud de passkey."
+  },
+  "passkey_response": {
+    "message": "No se pudo verificar la respuesta del navegador sobre la passkey.",
+    "hint": "Intente registrar la passkey de nuevo; si sigue fallando, use otro autenticador u otro navegador."
+  },
+  "passkeys_unavailable": {
+    "message": "Este servicio no admite passkeys.",
+    "hint": "Abra la página con el nombre de host que figura en el certificado del servicio, por HTTPS, y vuelva a intentarlo."
+  },
+  "password_breached": {
+    "message": "Esta contraseña ha aparecido en filtraciones de datos conocidas. Elija otra.",
+    "hint": "Elija una contraseña que no haya aparecido en filtraciones y vuelva a enviarla."
+  },
+  "password_browser_only": {
+    "message": "Solo un administrador con la sesión iniciada en la página web de Stem puede cambiar aquí la contraseña.",
+    "hint": "Inicie sesión en la página web y cámbiela en Configuración, o use la recuperación de contraseña en el equipo donde se ejecuta Stem."
+  },
+  "password_changed_meanwhile": {
+    "message": "Otra solicitud cambió la contraseña mientras se comprobaba esta.",
+    "hint": "Inicie sesión con la contraseña vigente y, si hace falta, cámbiela de nuevo."
+  },
+  "password_long": {
+    "message": "La contraseña debe tener como máximo {{limit}} bytes.",
+    "hint": "Elija una contraseña que cumpla la regla y vuelva a enviarla."
+  },
+  "password_short": {
+    "message": "La contraseña debe tener al menos {{limit}} caracteres.",
+    "hint": "Elija una contraseña que cumpla la regla y vuelva a enviarla."
+  },
+  "password_tokens_stuck": {
+    "message": "No se cambió la contraseña, porque Stem no puede quitar sus tokens de API: los archivos están dañados o no pertenecen a Stem.",
+    "hint": "Detenga Stem, borre la carpeta {{path}}, inicie Stem y vuelva a intentarlo."
+  },
+  "password_unchanged": {
+    "message": "La contraseña nueva es la actual.",
+    "hint": "Elija una contraseña que no haya usado en esta cuenta."
+  },
+  "password_weak": {
+    "message": "Esta contraseña es demasiado fácil de adivinar. Use una frase más larga, de varias palabras sin relación entre sí, y evite el usuario y el nombre del producto.",
+    "hint": "Elija una contraseña que cumpla la regla y vuelva a enviarla."
+  },
+  "recovery_busy": {
+    "message": "Hay demasiados restablecimientos de contraseña en curso.",
+    "hint": "Espere unos minutos y empiece de nuevo."
+  },
+  "recovery_passkey_refused": {
+    "message": "No se pudo verificar la passkey.",
+    "hint": "Use una passkey registrada en este servicio. Si no tiene ninguna, pida ayuda a un administrador o restablezca la contraseña con el archivo de recuperación."
+  },
+  "recovery_proof_expired": {
+    "message": "Falta la comprobación con la passkey o ha vencido.",
+    "hint": "Empiece de nuevo e inicie sesión con su passkey."
+  },
+  "recovery_token": {
+    "message": "El token de recuperación es incorrecto o venció.",
+    "hint": "Ejecute de nuevo el comando de la página de recuperación para leer el token actual; si venció, vuelva a crear el archivo de solicitud para obtener uno nuevo."
+  },
+  "release_notes_unreachable": {
+    "message": "No se pudieron obtener las notas de la versión.",
+    "hint": "Compruebe que este equipo puede conectarse al sitio de las versiones y abra de nuevo Configuración > Actualizaciones."
+  },
+  "rollback_point_changed": {
+    "message": "Desde que se cargó esta página se ejecutó otra actualización.",
+    "hint": "Vuelva a cargar la página para ver a qué versión puede volver Stem ahora."
+  },
+  "rollback_reflector": {
+    "message": "El reflector está en ejecución. Deténgalo primero.",
+    "hint": "Elija «Detener Reflector» en la página Reflector, o pulse Ctrl+C donde se ejecuta `stem reflect`. Después, vuelva a la versión anterior."
+  },
+  "rollback_run": {
+    "message": "Hay una ejecución en curso.",
+    "hint": "Espere a que termine o deténgala. Después, vuelva a la versión anterior."
+  },
+  "run_in_progress": {
+    "message": "Ya hay una prueba o el reflector en ejecución.",
+    "hint": "Detenga la ejecución actual en la página Pruebas, o espere a que termine, y vuelva a intentarlo."
+  },
+  "session_ended": {
+    "message": "Su sesión terminó o no es válida.",
+    "hint": "Inicie sesión de nuevo y vuelva a intentarlo."
+  },
+  "session_renewed": {
+    "message": "Otra pestaña acaba de renovar esta sesión.",
+    "hint": "Inténtelo de nuevo."
+  },
+  "setup_code_expired": {
+    "message": "El código de configuración venció; se escribió uno nuevo.",
+    "hint": "Copie el código de {{file}} en el equipo donde se ejecuta Stem (`{{command}}` en una terminal) y vuelva a intentarlo."
+  },
+  "setup_code_expired_powershell": {
+    "message": "El código de configuración venció; se escribió uno nuevo.",
+    "hint": "Copie el código de {{file}} en el equipo donde se ejecuta Stem (`{{command}}` en PowerShell como administrador) y vuelva a intentarlo."
+  },
+  "setup_code_expired_unnamed": {
+    "message": "El código de configuración venció; se escribió uno nuevo.",
+    "hint": "Lea el código de configuración en el equipo donde se ejecuta Stem y vuelva a intentarlo."
+  },
+  "setup_code_unwritten": {
+    "message": "La configuración inicial no está disponible: Stem no pudo escribir el código de configuración de un solo uso.",
+    "hint": "Busque la causa en `stem logs`, corríjala y vuelva a intentarlo; no hace falta reiniciar Stem. O detenga el servicio, ejecute `stem setup --generate-password` en el equipo donde se ejecuta Stem y vuelva a iniciar el servicio."
+  },
+  "setup_code_wrong": {
+    "message": "El código de configuración no es correcto.",
+    "hint": "Copie el código de {{file}} en el equipo donde se ejecuta Stem (`{{command}}` en una terminal) y vuelva a intentarlo."
+  },
+  "setup_code_wrong_powershell": {
+    "message": "El código de configuración no es correcto.",
+    "hint": "Copie el código de {{file}} en el equipo donde se ejecuta Stem (`{{command}}` en PowerShell como administrador) y vuelva a intentarlo."
+  },
+  "setup_code_wrong_unnamed": {
+    "message": "El código de configuración no es correcto.",
+    "hint": "Lea el código de configuración en el equipo donde se ejecuta Stem y vuelva a intentarlo."
+  },
+  "setup_done": {
+    "message": "La configuración inicial ya está hecha.",
+    "hint": "Inicie sesión con la cuenta de administrador. Si perdió la contraseña, elija «¿Olvidó su contraseña?» en la página de inicio de sesión."
+  },
+  "setup_updates": {
+    "message": "Elija si Stem busca actualizaciones.",
+    "hint": "Envíe \"on\" u \"off\" en updates y vuelva a intentarlo."
+  },
+  "setup_username": {
+    "message": "El usuario no es válido.",
+    "hint": "Use de 1 a 64 caracteres sin espacios y vuelva a enviarlo."
+  },
+  "sign_in_busy": {
+    "message": "Se están comprobando demasiados inicios de sesión a la vez.",
+    "hint": "Espere un segundo y vuelva a iniciar sesión."
+  },
+  "sign_in_code_wrong": {
+    "message": "El código de la app de autenticación no es correcto.",
+    "hint": "Vuelva a iniciar sesión con su contraseña y escriba un código nuevo."
+  },
+  "sign_in_expired": {
+    "message": "Este inicio de sesión ya no es válido o tardó demasiado.",
+    "hint": "Vuelva a iniciar sesión con su contraseña y escriba el código."
+  },
+  "sign_in_refused": {
+    "message": "No se aceptó el usuario o la contraseña.",
+    "hint": "Compruebe el usuario y la contraseña. Tras {{attempts}} intentos fallidos, el inicio de sesión se detiene durante {{minutes}} minutos; si perdió la contraseña, elija «¿Olvidó su contraseña?» en la página de inicio de sesión."
+  },
+  "step_up_browser_only": {
+    "message": "Solo un administrador con la sesión iniciada en la página web de Stem puede confirmar esta acción con una contraseña.",
+    "hint": "Inicie sesión en la página web y haga allí la acción, o ejecute el comando `stem` correspondiente en el equipo donde se ejecuta Stem."
+  },
+  "step_up_needed": {
+    "message": "Esta acción necesita de nuevo su contraseña de Stem.",
+    "hint": "Escriba su contraseña de Stem para confirmar; la confirmación sirve para una sola acción en los próximos {{minutes}} minutos."
+  },
+  "step_up_password": {
+    "message": "Esa contraseña no es correcta.",
+    "hint": "Vuelva a escribir su contraseña de Stem. Tras {{attempts}} contraseñas incorrectas seguidas, se rechazan los inicios de sesión y las confirmaciones durante {{minutes}} minutos."
+  },
+  "token_expired": {
+    "message": "El token de API caducó.",
+    "hint": "Cree uno nuevo en Configuración > Cuenta."
+  },
+  "token_missing": {
+    "message": "No hay ningún token de API con ese ID.",
+    "hint": "Puede que ya esté revocado. Actualice la lista para ver los tokens vigentes."
+  },
+  "token_name": {
+    "message": "El token necesita un nombre de 1 a 64 caracteres imprimibles.",
+    "hint": "Póngale el nombre de lo que lo va a usar, como `ci`, y vuelva a crearlo."
+  },
+  "token_name_taken": {
+    "message": "Ya hay otro token de API con este nombre.",
+    "hint": "Elija otro nombre o revoque antes ese token."
+  },
+  "token_not_here": {
+    "message": "Aquí no se pueden usar tokens de API.",
+    "hint": "Inicie sesión en la página web de Stem para hacer esto."
+  },
+  "token_read_only": {
+    "message": "Este token de API solo puede leer.",
+    "hint": "Use un token con el permiso «Ejecutar pruebas» (run) para iniciar o detener ejecuciones."
+  },
+  "token_refused": {
+    "message": "El token de API no es válido.",
+    "hint": "Compruebe que se copió entero. Si se revocó, cree uno nuevo en Configuración > Cuenta."
+  },
+  "token_scope": {
+    "message": "El alcance debe ser read o run.",
+    "hint": "Elija read para leer resultados, o run para también iniciar y detener ejecuciones."
+  },
+  "tokens_full": {
+    "message": "Ya hay {{limit}} tokens de API, el máximo que guarda Stem.",
+    "hint": "Revoque uno que ya no se use y vuelva a crear este."
+  },
+  "too_many_requests": {
+    "message": "Hubo demasiadas solicitudes desde esta dirección en el último minuto.",
+    "hint": "Espere un momento y vuelva a intentarlo."
+  },
+  "update_files_unreadable": {
+    "message": "No se pudo leer la configuración o el estado de las actualizaciones.",
+    "hint": "El registro del servicio indica el archivo. Elija un modo en Configuración > Actualizaciones o ejecute `stem update --mode check` (u off) para escribir de nuevo update.json; si lo borra, vuelve el valor predeterminado: buscar y avisar."
+  },
+  "update_installing": {
+    "message": "Se está instalando una actualización, así que no se puede iniciar ninguna ejecución.",
+    "hint": "Espere a que la actualización termine y el servicio se reinicie, y vuelva a iniciar la ejecución."
+  },
+  "update_request_kept": {
+    "message": "No se pudo iniciar el componente de Stem que instala las actualizaciones y tampoco se pudo retirar la solicitud.",
+    "hint": "Es posible que la actualización diaria todavía atienda la solicitud. El registro del servicio indica por qué no se pudo retirar."
+  },
+  "update_settings_refused": {
+    "message": "Hay que elegir de nuevo la configuración de actualizaciones.",
+    "hint": "La configuración guardada no es válida, así que Stem no se conecta a ningún sitio. Elija un modo en Configuración > Actualizaciones, o ejecute `stem update --mode off|check|automatic`; cualquiera de las dos cosas sustituye el archivo."
+  },
+  "update_waiting": {
+    "message": "Ya hay una actualización o una vuelta a la versión anterior en espera.",
+    "hint": "Cuando haya terminado, Configuración > Actualizaciones muestra cómo fue. Entonces, vuelva a solicitarlo."
+  },
+  "update_waits_for_runs": {
+    "message": "Hay una actualización a la espera de instalarse, así que no se puede iniciar nada nuevo.",
+    "hint": "Se instala cuando no hay ninguna prueba ni ningún reflector en ejecución. Inténtelo de nuevo cuando Stem se haya reiniciado, o dentro de 10 minutos. Configuración > Actualizaciones muestra la actualización."
+  },
+  "updater_failed": {
+    "message": "El componente de Stem que instala las actualizaciones no se inició ({{name}}). No se cambió nada.",
+    "hint": "Para ver el motivo, ejecute `{{log}}` como administrador en el equipo de Stem. Después, inicie de nuevo ese componente con `{{fix}}`."
+  },
+  "updater_missing": {
+    "message": "Falta el componente de Stem que instala las actualizaciones ({{name}}). No se cambió nada.",
+    "hint": "Vuelva a instalar el paquete más reciente de Stem en el equipo de Stem."
+  },
+  "updater_off": {
+    "message": "El componente de Stem que instala las actualizaciones está desactivado ({{name}}). No se cambió nada.",
+    "hint": "Para activarlo, ejecute `{{fix}}` como administrador en el equipo de Stem."
+  },
+  "updates_off": {
+    "message": "Las actualizaciones están desactivadas.",
+    "hint": "Elija «Buscar y avisar» o «Instalar automáticamente» en Configuración > Actualizaciones."
+  }
+}

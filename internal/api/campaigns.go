@@ -110,7 +110,7 @@ func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
 	// Looked at before the runs are held, so that asking again and again does not
 	// itself keep the update out, and after, for one that came in between.
 	if s.updateWaits() {
-		return campaign.Campaign{}, errUpdateWaits
+		return campaign.Campaign{}, errUpdateWaits()
 	}
 	release, err := s.holdRuns(c.ID)
 	if err != nil {
@@ -118,7 +118,7 @@ func (s *Server) launchCampaign(run *campaignRun) (campaign.Campaign, error) {
 	}
 	if s.updateWaits() {
 		release()
-		return campaign.Campaign{}, errUpdateWaits
+		return campaign.Campaign{}, errUpdateWaits()
 	}
 	before := c
 	c.Status, c.StartedAt, c.Cause = campaign.Running, time.Now(), i18n.Cause{}

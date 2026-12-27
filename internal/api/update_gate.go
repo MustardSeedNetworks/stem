@@ -9,15 +9,16 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/stem/internal/i18n"
 	"github.com/MustardSeedNetworks/stem/internal/linkspeed"
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/updatepolicy"
 	"github.com/MustardSeedNetworks/stem/internal/version"
 )
 
-var errUpdateWaits = apierr.New(apierr.Conflict, "An update is waiting to be installed, so nothing new can start.",
-	"It is installed once no test and no reflector is running. Try again when Stem has restarted, "+
-		"or in 10 minutes. Settings > Updates shows the update.")
+func errUpdateWaits() *apierr.Error {
+	return refuse(apierr.Conflict, i18n.RefusedUpdateWaitsForRuns, nil)
+}
 
 // initUpdates prepares the in-place update surface over dataDir (ADR-0012).
 func (s *Server) initUpdates(creds credentials) error {

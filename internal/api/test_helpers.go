@@ -105,7 +105,7 @@ func (s *Server) UseLineRateForTest(bps uint64) {
 // UseDataplaneAvailabilityForTest swaps the probe behind
 // /api/v1/capabilities and the dataplane gate on mode, reflector-config
 // and test-start requests. The fn returns (available, reason); reason is
-// surfaced verbatim when available is false. Passing nil restores the
+// what /api/v1/capabilities says when available is false. Passing nil restores the
 // probe of the binary under test.
 func (s *Server) UseDataplaneAvailabilityForTest(fn func() (bool, string)) {
 	s.dataplaneAvailability = fn

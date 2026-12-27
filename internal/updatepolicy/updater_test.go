@@ -30,6 +30,15 @@ func TestTheUpdaterOnThisHost(t *testing.T) {
 	if !ok || down.State != update.StarterMissing || down.Name != name {
 		t.Fatalf("Check() = %v, want %s missing", err, name)
 	}
+	if runtime.GOOS != "windows" {
+		return
+	}
+	// A task that is not there cannot be started either, and the page shows both commands.
+	err = update.NewStarter(updatepolicy.Product(), slog.New(slog.DiscardHandler)).Start(t.Context())
+	down, ok = errors.AsType[*update.StarterError](err)
+	if !ok || down.State != update.StarterFailed || down.Fix == "" || down.Log == "" {
+		t.Fatalf("Start() = %+v, want failed with both commands", err)
+	}
 }
 
 func checkUpdater(t *testing.T) error {

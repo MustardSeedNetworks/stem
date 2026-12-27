@@ -105,10 +105,10 @@ func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, session.ErrRotated):
 		// Two tabs share the cookie, so the slower one can present a token the
 		// other has just spent. A 401 would sign it out.
-		writeError(w, r, errSessionRenewed.WithCause(err))
+		writeError(w, r, errSessionRenewed().WithCause(err))
 		return
 	case errors.Is(err, session.ErrNoToken):
-		writeError(w, r, errMissingCredential.WithCause(err))
+		writeError(w, r, errMissingCredential().WithCause(err))
 		return
 	case errors.Is(err, session.ErrInvalidToken):
 		logging.AuditTokenInvalid(r.Context(), r, "refresh token: "+err.Error())
