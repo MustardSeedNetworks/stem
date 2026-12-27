@@ -295,11 +295,14 @@ func readTrialAnswer(kind messageType, body []byte) (trialAnswer, error) {
 	if said.Dropped == nil || said.Delay == nil {
 		return trialAnswer{}, errProtocol
 	}
+	var delay struct{ GrowthMs, UncertainMs *float64 }
 	answer := trialAnswer{counts: said.TrialCounts}
-	return answer, errors.Join(
-		decodeBody(said.Dropped, &answer.counts.Dropped),
-		decodeBody(said.Delay, &answer.counts.Delay),
-	)
+	err := errors.Join(decodeBody(said.Dropped, &answer.counts.Dropped), decodeBody(said.Delay, &delay))
+	// Half a figure is not known either, and must not read as a delay that did not grow.
+	if delay.GrowthMs != nil && delay.UncertainMs != nil && *delay.UncertainMs >= 0 {
+		answer.counts.Delay = &DelayGrowth{GrowthMs: *delay.GrowthMs, UncertainMs: *delay.UncertainMs}
+	}
+	return answer, err
 }
 
 // takeTrialAnswer keeps an answer for [Client.trialAnswer], and is false for one that it

@@ -147,8 +147,11 @@ describe('the result of a two-way test', () => {
     expect(note !== null).toBe(said);
   });
 
-  it('names rates that only short trials held as not confirmed', () => {
-    const short = { asked: rate(100), unconfirmed: rate(80, { seconds: 5 }) };
+  it.each([
+    [5, /only in trials of 5 s: not confirmed, so not a result/],
+    [60, /Held together for 60 s, but no higher rate could be checked: not a result/],
+  ])('names rates that held for %i s when the search could not end', (seconds, title) => {
+    const short = { asked: rate(100), unconfirmed: rate(80, { seconds }) };
     show(
       {
         up: short,
@@ -160,9 +163,9 @@ describe('the result of a two-way test', () => {
       'inconclusive',
     );
     expect(screen.queryByTestId('two-way-held')).toBeNull();
-    expect(screen.getByText(/only in trials of 5 s: not confirmed, so not a result/)).toBeVisible();
+    expect(screen.getByText(title)).toBeVisible();
     expect(rows('unconfirmed').slice(0, 2)).toEqual([
-      ['Measured time', '5 s', '5 s'],
+      ['Measured time', `${seconds} s`, `${seconds} s`],
       ['Target rate', '80 Mbps', '80 Mbps'],
     ]);
     expect(screen.queryByText(/This run could notice/)).toBeNull();

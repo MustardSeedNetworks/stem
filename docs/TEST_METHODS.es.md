@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: f5a1bd04b6afc52914df5846398f53a376cdad34aad916f8b1af5fea565e621e -->
+     English SHA-256: 401db56afcf9542fae2da68e062698c5a00e1ca42781f114631f625a84aae5dd -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -363,8 +363,8 @@ no cumplió un límite nunca se repite.
   por debajo de lo que admite la ruta, o a menos de 10 tramas por ensayo con tasas bajas.
   Cuando un sentido admite al menos un 1 % más al reducir el otro, los dos comparten algo
   en la ruta o en un equipo. El resultado dice entonces que sus tasas son uno de varios
-  pares. Un resultado se basa siempre en un ensayo de 60 s o más: después de ensayos más
-  cortos, las tasas halladas se prueban una vez más durante 60 s. Si no se mantienen en
+  pares. Las tasas halladas se basan siempre en un ensayo de 60 s o más: después de
+  ensayos más cortos, se prueban una vez más durante 60 s. Si no se mantienen en
   él, la búsqueda sigue a partir de lo que mostró ese ensayo. Cuando no se permite pérdida
   y solo creció el retardo, la ruta no admite más de lo que entregó entonces: se prueba
   durante 60 s una tasa justo por debajo, y después una claramente superior. Si esta
@@ -382,20 +382,23 @@ no cumplió un límite nunca se repite.
   sentido pierde claramente más con ellas, o cuando su retardo crece más que la suma de 20
   ms, el 0,1 % del tiempo medido y tres veces el error estándar de ese crecimiento: la
   ruta entrega entonces más despacio de lo que se envían las tramas, y una cola retiene el
-  resto. Cuando solo creció el retardo, el ensayo se repite una vez, y decide el segundo.
+  resto. Cuando solo creció el retardo, el ensayo se repite una vez,
+  durante 60 s o más, y decide el segundo. Los ensayos siguientes duran lo mismo.
   La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba
   queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o
   envió menos del 99 % de una tasa sin una pérdida clara, o cuando llegaron tramas de
   menos de 5 de las 20 partes. Un ensayo así se repite hasta tres veces.
 - **Time:** la búsqueda tiene tantos ensayos como caben en la hora que puede durar una
-  sesión con el reflector, 60 como máximo. Si no bastan, el resultado lo dice, y nombra
-  como no confirmadas las tasas que solo se mantuvieron en ensayos más cortos.
+  sesión con el reflector, 60 como máximo. Si no bastan, el resultado lo dice e indica,
+  como no confirmadas, las tasas más altas que se mantuvieron a la vez y durante cuánto
+  tiempo lo hicieron.
 - **Not:** el retardo en sí, ni una tasa superior a la que usted indica. No dice en qué
   punto de la ruta se pierden las tramas. Una tasa que supera solo un poco la que admite
   la ruta llena una cola demasiado despacio para que se note. El resultado dice cuánto
   tenía que superarla para que esta prueba lo notara. Si la ruta deja pasar primero una
   ráfaga, puede ser más. Un retardo que salta 50 ms una vez, como cuando cambia el camino
-  de las tramas, puede hacer fallar un ensayo de pocos segundos, pero no uno de 60 s. La
+  de las tramas, puede parecer una cola en un ensayo de pocos segundos, pero no en el de
+  60 s, que es el que decide. La
   tasa más baja es de 0,2 Mbps.
 - **Standard:** método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos
   sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.

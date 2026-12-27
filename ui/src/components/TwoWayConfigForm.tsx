@@ -40,7 +40,7 @@ export const defaultTwoWayConfig: TwoWayConfig = {
 };
 
 /** As in internal/twoway/search.go: a result rests on a trial that is at least this long. */
-const CONFIRM_SECONDS = 60;
+export const CONFIRM_SECONDS = 60;
 
 const SIZE_FIELDS: 'frameSize'[] = ['frameSize'];
 

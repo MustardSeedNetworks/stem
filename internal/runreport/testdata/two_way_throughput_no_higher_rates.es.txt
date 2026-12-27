@@ -1,0 +1,93 @@
+# Informe de prueba de red
+[fail] FALLIDO | Throughput bidireccional: Pérdida de tramas hacia el reflector de 36,3001 % (límite: 0,1000 %).
+
+## Resumen
+
+
+Prueba | Dato principal | Resultado
+Throughput bidireccional | Ningún par de tasas se mantiene | FALLIDO
+
+## Datos del trabajo
+Cliente: Example Clinic
+Sede: Riverside
+Circuito: EX-10452
+Técnico: A. Example
+
+Escritos por la persona que creó este informe. Stem no los comprueba.
+
+## Datos de la ejecución
+Inicio: 2026-12-22 09:00:04 UTC-07:00
+Fin: 2026-12-22 09:19:31 UTC-07:00
+Cuenta con sesión iniciada: admin
+Interfaz: enp3s0
+Velocidad del enlace: 1000 Mbps, según el controlador
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
+Reflector: 192.0.2.20, puerto 3843 (el reflector emparejado: demostró serlo con su certificado justo antes de cada prueba, lo que no indica quién respondió durante la prueba)
+Certificado del reflector: 0A:1B:2C:3D
+Versión de Stem: 0.55.0, commit 0000000
+ID de la ejecución: run-1
+
+## Throughput bidireccional
+[fail] FALLIDO | Pérdida de tramas hacia el reflector de 36,3001 % (límite: 0,1000 %).
+Método: Tramas UDP en los dos sentidos a la vez, cada uno con su propia tasa: este equipo hacia un reflector emparejado, y el reflector un flujo propio de vuelta. Ninguno devuelve las tramas del otro.
+Aprobado o fallido: Se supera cuando los dos sentidos se mantienen dentro de la pérdida que usted permite con las tasas que indicó, juntos en un mismo ensayo. Falla cuando un sentido pierde claramente más con ellas, o cuando su retardo crece más que la suma de 20 ms, el 0,1 % del tiempo medido y tres veces el error estándar de ese crecimiento: la ruta entrega entonces más despacio de lo que se envían las tramas, y una cola retiene el resto. Cuando solo creció el retardo, el ensayo se repite una vez, durante 60 s o más, y decide el segundo. Los ensayos siguientes duran lo mismo. La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara, o cuando llegaron tramas de menos de 5 de las 20 partes. Un ensayo así se repite hasta tres veces.
+Norma: Método propio de Stem. La sección 14 de RFC 2544 describe pruebas en los dos sentidos con tasas iguales, y ninguna búsqueda con una tasa para cada uno.
+Tasa hacia el reflector: 100 Mbit/s
+Tasa desde el reflector: 20 Mbit/s
+Tamaño de trama: 1518 bytes
+Tiempo por ensayo: 60 s
+Ruta de paquetes en el equipo de prueba: XDP (nativo, copia cero)
+
+### Frente a los límites
+Límite | Permitido | Peor valor medido | Resultado
+Pérdida de tramas hacia el reflector, con las tasas indicadas | 0,1000 % | 36,3001 % | No cumple
+Pérdida de tramas desde el reflector, con las tasas indicadas | 0 % | 0 % | Cumple
+
+### Con las tasas indicadas, en los dos sentidos a la vez
+Dato | Hacia el reflector | Desde el reflector
+Tiempo medido | 60 s | 60 s
+Tasa objetivo | 100,00 Mbit/s | 20,00 Mbit/s
+Tasa enviada | 100,00 Mbit/s | 20,00 Mbit/s
+Tasa que llegó | 63,70 Mbit/s | 20,00 Mbit/s
+Tramas enviadas | 494.071 | 98.814
+Tramas previstas que no se enviaron porque el emisor era demasiado lento | 0 | 0
+Tramas que llegaron | 314.723 | 98.814
+Pérdida | 36,3001 % | 0 %
+Tramas que descartó el propio equipo receptor, en todo el ensayo | 0 | 0
+Cuánto más tardaron las últimas tramas que las primeras | 0 ms | 0 ms
+
+### Tasas que la ruta admitió a la vez durante 60 s; no se pudo comprobar ninguna superior, así que no son un resultado
+Dato | Hacia el reflector | Desde el reflector
+Tiempo medido | 60 s | 60 s
+Tasa objetivo | 63,64 Mbit/s | 20,00 Mbit/s
+Tasa enviada | 63,64 Mbit/s | 20,00 Mbit/s
+Tasa que llegó | 63,64 Mbit/s | 20,00 Mbit/s
+Tramas enviadas | 314.408 | 98.814
+Tramas previstas que no se enviaron porque el emisor era demasiado lento | 0 | 0
+Tramas que llegaron | 314.408 | 98.814
+Pérdida | 0 % | 0 %
+Tramas que descartó el propio equipo receptor, en todo el ensayo | 0 | 0
+Cuánto más tardaron las últimas tramas que las primeras | 0 ms | 0 ms
+
+No se pudo determinar qué tasas menores admite la ruta. Desde el reflector, este equipo no puede saber cuántas tramas descartó él mismo, por lo que no se puede decir qué perdió la red.
+
+Las tasas son tasas de información: bits de trama, sin preámbulo ni separación.
+
+La prueba se hizo en una sesión con el reflector emparejado, que Stem identificó por su certificado. El resultado es de ese reflector.
+
+## Lo que estas pruebas no demuestran
+Throughput bidireccional: No es el retardo en sí, ni una tasa superior a la que usted indica. No dice en qué punto de la ruta se pierden las tramas. Una tasa que supera solo un poco la que admite la ruta llena una cola demasiado despacio para que se note. El resultado dice cuánto tenía que superarla para que esta prueba lo notara. Si la ruta deja pasar primero una ráfaga, puede ser más. Un retardo que salta 50 ms una vez, como cuando cambia el camino de las tramas, puede parecer una cola en un ensayo de pocos segundos, pero no en el de 60 s, que es el que decide. La tasa más baja es de 0,2 Mbps.
+
+UDP sobre IPv4, salvo Throughput TCP según RFC 6349, que usa TCP. Ninguna prueba envía Ethernet OAM.
+
+Cada retardo es de ida y vuelta, y cada pérdida puede ocurrir en la ida o en la vuelta. Throughput TCP según RFC 6349 mide cada sentido por separado, pero sus retardos también son de ida y vuelta. Throughput bidireccional cuenta la pérdida de cada sentido por separado y no da ningún retardo.
+
+## Firma
+Firmado por: El equipo que guarda el registro de la ejecución
+Huella de la clave (SHA-256): AA:BB:CC
+Registro de la ejecución (SHA-256): baed7f687cd6deab9e384055ad05d3d543f8d2c33f1d7ade592fa66f95ead660
+Para comprobar este archivo: stem report verify ARCHIVO
+
+La firma demuestra que este archivo no ha cambiado desde que el Stem lo firmó. No demuestra que la medición sea correcta ni quién hizo la prueba. Un lector de PDF muestra al firmante como desconocido, porque cada Stem crea su propia clave: compare la huella con la que le dé el propietario del Stem.
+
+Firmado por el equipo que guarda el registro de la ejecución | Página 1 de 2

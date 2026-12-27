@@ -322,6 +322,7 @@
   "table.dscp": "DSCP value",
   "table.atRatesEntered": "At the rates entered, both directions at once",
   "table.heldTogether": "The highest rates found that hold together",
+  "table.heldNoHigher": "Held together for {{seconds}} s, but no higher rate could be checked: not a result",
   "table.heldUnconfirmed": "Held together only in trials of {{seconds}} s: not confirmed, so not a result",
   "test.custom_stream": "Custom stream",
   "test.mef": "MEF service activation",

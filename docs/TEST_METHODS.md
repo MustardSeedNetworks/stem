@@ -328,8 +328,8 @@ judged by the second. A step that missed a limit is never repeated.
   held together, and lie within 0.1 % of the rate entered below what the path carries,
   or within 10 frames a trial at low rates. When one direction carries at least 1 % more
   once the other is lowered, the two share something on the path or in a computer. The
-  result then says that its rates are one of several pairs. A result always rests on a
-  trial of 60 s or more: after shorter ones, the rates found are tried once more for 60 s.
+  result then says that its rates are one of several pairs. The rates found always rest on
+  a trial of 60 s or more: after shorter ones, they are tried once more for 60 s.
   If they do not hold there, the search goes on from what that trial showed. When no loss
   is allowed and only the delay grew, the path carries no more than it delivered then: a
   rate just below that is tried for 60 s, and then one clearly above it. If that one holds
@@ -346,20 +346,21 @@ judged by the second. A step that missed a limit is never repeated.
   its delay grows by more than 20 ms, 0.1 % of the measured time and three times the
   standard error of that growth together: the path then delivers more slowly than the
   frames are sent, and a queue holds the rest. When only the delay grew, the trial is run
-  once more, and the second one decides. Loss that one of the two computers may have
+  once more, for 60 s or longer, and the second one decides. The trials after it are as
+  long. Loss that one of the two computers may have
   caused itself is not held against the path: the test is then inconclusive, as it is when
   a computer cannot tell what it dropped or sent less than 99 % of a rate without a clear
   loss, or when frames arrived from fewer than 5 of the 20 parts. Such a trial is repeated
   up to three times.
 - **Time:** a search has as many trials as fit into the hour that a session with the
   reflector may last, at most 60. If they are not enough, the result says so, and names
-  rates that only shorter trials held as not confirmed.
+  the highest rates that held together, and for how long, as not confirmed.
 - **Not:** the delay itself, or a rate above the one you enter. It does not say where on the
   path frames are lost. A rate that is only a little above what the path carries fills a
   queue too slowly to be noticed. The result says how far above it had to be for this run to
   notice. On a path that lets a burst through first, that can be more. A delay that jumps by
-  50 ms once, as when the route changes, can fail a trial of a few seconds, but not one of
-  60 s. The lowest rate is 0.2 Mbps.
+  50 ms once, as when the route changes, can look like a queue in a trial of a few seconds,
+  but not in the one of 60 s that decides. The lowest rate is 0.2 Mbps.
 - **Standard:** Stem's own method. RFC 2544 section 14 describes tests in both directions
   with equal rates, and no search with a rate for each.
 

@@ -123,6 +123,11 @@ func TestOwnDropsAreKnownOrSaidNotToBe(t *testing.T) {
 	for body, want := range map[string]*DelayGrowth{
 		`{"dropped":0,"delay":{"growthMs":-0.5,"uncertainMs":2}}`: {GrowthMs: -0.5, UncertainMs: 2},
 		`{"dropped":0,"delay":null}`:                              nil,
+		`{"dropped":0,"delay":{}}`:                                nil,
+		`{"dropped":0,"delay":{"growthMs":0}}`:                    nil,
+		`{"dropped":0,"delay":{"uncertainMs":0}}`:                 nil,
+		`{"dropped":0,"delay":{"growthMs":null,"uncertainMs":0}}`: nil,
+		`{"dropped":0,"delay":{"growthMs":0,"uncertainMs":-1}}`:   nil,
 	} {
 		got, err := readTrialAnswer(msgCounted, []byte(body))
 		if err != nil || !reflect.DeepEqual(got.counts.Delay, want) {

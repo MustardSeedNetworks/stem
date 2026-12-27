@@ -638,6 +638,14 @@ func fixtures() map[string][]measured {
 				}
 			}),
 		}},
+		"two_way_throughput_no_higher_rates": {{
+			testType: "two_way_throughput", config: twoWayConfig(), criteria: twoWayCriteria(),
+			data: twoWayResult(63.7, func(trial *twoway.Trial) {
+				if trial.Number > 2 {
+					trial.Ways[twoway.Down].Dropped = nil
+				}
+			}),
+		}},
 		"two_way_throughput_no_lower_rates": {{
 			testType: "two_way_throughput", config: twoWayConfig(), criteria: twoWayCriteria(),
 			data: twoWayResult(63.7, func(trial *twoway.Trial) {

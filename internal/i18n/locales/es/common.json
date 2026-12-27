@@ -96,6 +96,7 @@
       "fromReflector": "Desde el reflector",
       "asked": "Con las tasas indicadas, en los dos sentidos a la vez",
       "held": "Las tasas más altas halladas que la ruta admite a la vez",
+      "noHigher": "Tasas que la ruta admitió a la vez durante {{seconds}} s; no se pudo comprobar ninguna superior, así que no son un resultado",
       "unconfirmed": "Tasas que la ruta solo admitió a la vez en ensayos de {{seconds}} s: no confirmadas, así que no son un resultado",
       "measuredTime": "Tiempo medido",
       "target": "Tasa objetivo",

@@ -36,7 +36,11 @@ func showTwoWay(p *page, rows []row) error {
 	case m.Up.Held == nil || m.Down.Held == nil:
 		p.section.figure = p.say("figure.noPair")
 		if m.Up.Unconfirmed != nil && m.Down.Unconfirmed != nil {
-			p.twoWayRates(p.say("table.heldUnconfirmed", "seconds", strconv.Itoa(m.Up.Unconfirmed.Seconds)),
+			title := "table.heldUnconfirmed"
+			if m.Up.Unconfirmed.Seconds >= twoway.ConfirmSeconds {
+				title = "table.heldNoHigher"
+			}
+			p.twoWayRates(p.say(title, "seconds", strconv.Itoa(m.Up.Unconfirmed.Seconds)),
 				m.Up.Unconfirmed, m.Down.Unconfirmed)
 		}
 	case m.Up.Held.Mbps == m.Up.Asked.Mbps && m.Down.Held.Mbps == m.Down.Asked.Mbps:

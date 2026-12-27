@@ -39,8 +39,9 @@ type Course struct {
 	// their limits together. Held is nil when there is none.
 	Asked Rate  `json:"asked"`
 	Held  *Rate `json:"held,omitempty"`
-	// Unconfirmed is the highest rate that held together with the other direction's in trials too
-	// short to rest a result on, when no longer one could say.
+	// Unconfirmed is the highest rate that held together with the other direction's, when the
+	// search ended before it could say more: the trial was too short to rest a result on, or no
+	// higher rate could be checked after it.
 	Unconfirmed *Rate `json:"unconfirmed,omitempty"`
 	// Loss is how the loss at the rate entered stands to MaxLossPct.
 	Loss modtypes.Mark `json:"loss"`

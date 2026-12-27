@@ -86,8 +86,8 @@ type Outcome struct {
 	// Held is the trial of at least ConfirmSeconds in which both directions kept to their limits
 	// together, or nil.
 	Held *Trial
-	// Unconfirmed is a shorter one, when there is no Held and none has shown that its rates are
-	// too high.
+	// Unconfirmed is the latest trial in which both held, when there is no Held and none has shown
+	// that its rates are too high: a shorter one, or one after which higher rates had to be tried.
 	Unconfirmed *Trial
 	// Shared is that one direction carried more once the other was lowered. The two rates are
 	// then one of several pairs that the path carries.
@@ -167,6 +167,14 @@ type judged struct {
 	repeats *judged
 }
 
+// pair is the trial when both directions kept to their limits in it, or nil.
+func (j *judged) pair() *Trial {
+	if j.held[Up] && j.held[Down] {
+		return j.trial
+	}
+	return nil
+}
+
 // held is whether both directions kept to their limits in the latest trial.
 func (s *search) held() bool { return s.out.Doubt == "" && s.last.held[Up] && s.last.held[Down] }
 
@@ -221,8 +229,8 @@ func (s *search) confirm(ctx context.Context) error {
 
 // try runs a trial at the rates of now, and again while it shows nothing about the network. The
 // outcome has a Doubt after the last of them. A direction that only came later and later may have
-// met something else on the path for a moment, so that trial is run once more, and the second one
-// decides.
+// met something else on the path for a moment, so that trial is run once more, for ConfirmSeconds
+// or longer, and the second one decides. The trials after it are as long.
 func (s *search) try(ctx context.Context) error {
 	left, again := 1+Repeats, true
 	var first *judged
@@ -247,6 +255,7 @@ func (s *search) try(ctx context.Context) error {
 			left--
 		case again && (s.last.slowed[Up] || s.last.slowed[Down]):
 			again, first = false, new(s.last)
+			s.seconds = max(s.seconds, ConfirmSeconds)
 			s.out.Repeated++
 		default:
 			return nil
@@ -305,6 +314,7 @@ func (s *search) lower(ctx context.Context, way Direction) error {
 			return err
 		}
 		if s.out.Doubt != "" {
+			s.out.Unconfirmed = best.pair()
 			return nil
 		}
 		held := s.last.held[way]

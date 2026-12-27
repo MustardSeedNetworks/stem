@@ -7,6 +7,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { failureText } from '../lib/failureText';
 import type { Why } from '../types/generated/test-result';
+import { CONFIRM_SECONDS } from './TwoWayConfigForm';
 
 interface Rate {
   /** How long it was measured. */
@@ -27,7 +28,7 @@ interface Rate {
 interface Course {
   asked: Rate;
   held?: Rate;
-  /** Held only in trials too short to rest a result on. */
+  /** Held in a trial too short to rest a result on, or no higher rate could be checked after it. */
   unconfirmed?: Rate;
 }
 
@@ -65,7 +66,12 @@ export function TwoWayRates({
       {up.unconfirmed && down.unconfirmed ? (
         <Trial
           id="unconfirmed"
-          title={t('results.twoWay.unconfirmed', { seconds: up.unconfirmed.seconds })}
+          title={t(
+            up.unconfirmed.seconds < CONFIRM_SECONDS
+              ? 'results.twoWay.unconfirmed'
+              : 'results.twoWay.noHigher',
+            { seconds: up.unconfirmed.seconds },
+          )}
           up={up.unconfirmed}
           down={down.unconfirmed}
         />

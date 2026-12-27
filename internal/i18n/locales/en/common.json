@@ -96,6 +96,7 @@
       "fromReflector": "From the reflector",
       "asked": "At the rates entered, both directions at once",
       "held": "The highest rates found that hold together",
+      "noHigher": "Held together for {{seconds}} s, but no higher rate could be checked: not a result",
       "unconfirmed": "Held together only in trials of {{seconds}} s: not confirmed, so not a result",
       "measuredTime": "Measured time",
       "target": "Target rate",
