@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Take a port down in the middle of a two-way test, at each end in turn.
+"""Run a two-way test, and take a port down in the middle of others, at each end in turn.
 
 usage: sudo scripts/test-two-way-link-loss.py STEM
 
@@ -197,7 +197,21 @@ def measured(value):
     return "data" in value or value.get("verdict") in ("pass", "fail") or any(map(measured, value.values()))
 
 
-def lose(master, wire, end, away, want):
+def kept(master):
+    """The runs of the history, the newest first."""
+    return [master.call("GET", "/runs/" + run["id"]) for run in master.call("GET", "/runs")["runs"]]
+
+
+def undisturbed(master, wire):
+    """A test that nothing disturbs has figures, so that their absence means something."""
+    begin(master, wire)
+    result = finished(master)
+    good = measured(result) and measured(kept(master)[0])
+    print("ok   undisturbed: it has figures" if good else f"FAIL undisturbed: no figures: {result}", flush=True)
+    return good
+
+
+def lose(master, wire, end, away, *want):
     """Takes end's port down for away seconds in the middle of a test."""
     begin(master, wire)
     down = time.monotonic()
@@ -214,17 +228,18 @@ def lose(master, wire, end, away, want):
     if wire.last[MASTER] > down + ended + 0.5 or wire.last[REFLECTOR] > down + ended + 0.5:
         faults.append(f"an end still sent after the test had ended: {last}")
     step = result["steps"][0]
-    if step.get("failure", {}).get("code") != want:
-        faults.append(f"the failure is {step.get('failure')}, want {want}")
-    records = [master.call("GET", "/runs/" + kept["id"]) for kept in master.call("GET", "/runs")["runs"]]
-    if measured(result) or measured(records):
-        faults.append(f"it has figures: {result} {records}")
-    if step["status"] != "failed" or not records:
-        faults.append(f"the step is {step['status']}, and {len(records)} runs are kept")
+    cause = step.get("failure", {}).get("code")
+    if cause not in want:
+        faults.append(f"the failure is {cause}, want one of {want}")
+    record = kept(master)[0]
+    if measured(result) or measured(record):
+        faults.append(f"it has figures: {result} {record}")
+    if step["status"] != "failed" or record["id"] != result["suiteId"]:
+        faults.append(f"the step is {step['status']}, and the last run kept is {record['id']}")
     print(
         f"{'FAIL' if faults else 'ok  '} {end}, port down for {away} s: last frames after "
         f"{last[MASTER]:.2f} s (test master) and {last[REFLECTOR]:.2f} s (reflector), "
-        f"ended after {ended:.2f} s, {want}",
+        f"ended after {ended:.2f} s, {cause}",
         *faults,
         sep="\n     ",
         flush=True,
@@ -261,11 +276,15 @@ def main():
             wire.start()
             good = all(
                 [
+                    undisturbed(master, wire),
                     lose(master, wire, MASTER, 6, "port_off"),
                     lose(master, wire, REFLECTOR, 6, "session_lost"),
-                    # A session outlives a short one, so only the ends themselves can tell.
-                    lose(master, wire, MASTER, 1, "port_off"),
-                    lose(master, wire, REFLECTOR, 1, "two_way_far_end_failed"),
+                    # The port is back before the trial ends.
+                    lose(master, wire, MASTER, 1, "link_lost"),
+                    # The reflector looks at its link once a second and ends the session if it is
+                    # gone. Its reason arrives if the link is back in time. A loss between two
+                    # looks fails the trial at its end.
+                    lose(master, wire, REFLECTOR, 1, "session_link", "session_lost", "two_way_far_end_failed"),
                 ]
             )
         finally:
