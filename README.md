@@ -64,6 +64,10 @@ Releases publish a macOS `.pkg`, a Windows `.msi`, `.deb` and `.rpm` packages,
 Linux and macOS tarballs and Windows zips at
 <https://github.com/MustardSeedNetworks/stem/releases>.
 
+Supported Linux systems: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10
+and its rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still
+supports; x86_64 and ARM64.
+
 macOS is **Apple silicon only** (arm64); there is no Intel build. Download
 `stem-<version>-darwin-arm64.pkg` and double-click it. The package is signed
 and notarized.

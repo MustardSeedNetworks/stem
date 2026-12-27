@@ -61,6 +61,10 @@ Every tag publishes a macOS .pkg, a Windows .msi, .deb, .rpm, Linux/macOS tarbal
 each with a cosign bundle, an SBOM and a SLSA provenance attestation. Asset
 names carry the version, so pin one rather than using `latest/download`.
 
+Supported Linux systems: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10
+and its rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still
+supports; x86_64 and ARM64.
+
 ```bash
 VERSION=0.24.63   # or the tag you want
 
@@ -688,7 +692,8 @@ your browser open Stem without a security warning"); it runs
 `stem install-ca` once the service has written its certificate, and a failure
 there never fails the install. Remove Stem with
 `sudo /usr/local/stem/uninstall.sh`, which the `.pkg` puts there; it also removes
-that trust, and `--purge` deletes your data. On Linux the `.deb` and `.rpm` point the
+that trust, and `--purge` deletes your data. A purge deletes the license with all other data, so keep the license key.
+On Linux the `.deb` and `.rpm` point the
 operator at Trust this certificate in the web UI and change no trust store;
 removing the package runs `stem install-ca --uninstall` in case it was used.
 
@@ -698,7 +703,8 @@ stay disabled too. After you remove Stem, the next install starts them all again
 
 `sudo apt remove stem` and `sudo dnf remove stem` keep the data in
 `/var/lib/stem`, the settings in `/etc/stem` and the logs in `/var/log/stem`,
-and a later install picks them up again. To delete them too:
+and a later install picks them up again. To delete them too, first make sure you
+have the license key, which is deleted with them:
 
 ```bash
 # Debian / Ubuntu
@@ -785,6 +791,7 @@ certificate trust, the task, the firewall rule, the service and the program,
 and keeps `C:\ProgramData\stem`; `msiexec /x ... PURGE=1` removes that too.
 While an update is unfinished, uninstalling fails: run `stem update` as administrator
 first, or uninstall with `PURGE=1` to delete everything without finishing it.
+A purge deletes the license with all other data, so keep the license key.
 Installing a newer `.msi` upgrades in place and keeps the data. The MSI is not
 yet code-signed, so SmartScreen warns before it runs. Windows arm64 ships only
 the `.zip`, which holds `stem.exe` and does not
@@ -823,9 +830,9 @@ stem service uninstall     # removes the service; the data directory stays
 The service restarts a daemon that fails twice (ten seconds apart as the MSI
 registers it, five as `stem service install` does), and then
 stays failed, so a refused start leaves the service stopped instead of
-respinning. `stem service status` shows only that it is stopped. If the data
-directory is unusable, the reason is in Event Viewer under Windows Logs >
-Application, source `Stem`; if port 8444 is in use, it is in `logs\stem.log`.
+respinning. `stem service status` and `stem status` then show the reason, such as an
+unusable data directory or port 8444 in use. A refused start is also in Event
+Viewer under Windows Logs > Application, source `Stem`.
 The service binds 8444 only and never falls back to a neighbouring
 port, because the firewall rule opens 8444 alone; to use another port, run
 `stem web --port` in a console instead of the service.

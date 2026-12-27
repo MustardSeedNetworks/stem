@@ -148,13 +148,14 @@ on Linux, the hardware `IOPlatformUUID` on macOS and `MachineGuid` on Windows. A
 new address, interface or host name does not end it. It binds the saved file and
 does not limit how many computers a key is used on. A copied machine that keeps
 the identity keeps the license too, or its trial and the trial's end. A host
-without a valid identity runs Free, and the startup log says why. If the identity
-is new at every start (a diskless host, or a read-only root), give it a lasting
-one, or the license ends at each start.
+without a valid identity runs Free, and Settings > License says how to give it
+one. If the identity is new at every start (a diskless host, or a read-only
+root), give it a lasting one, or the license ends at each start.
 
-The trial is still resettable by deleting the file: roots keeps no record
-of a spent trial outside it. That is a roots limitation, tracked
-separately.
+The trial can be used once per installation. Removing a license or a trial does
+not bring it back. A purge deletes the license and this record with all other
+data, so keep the license key. `stem backup` holds the license as it was at
+that time; a settings backup does not include it.
 
 ## 7. Open questions
 

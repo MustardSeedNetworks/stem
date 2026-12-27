@@ -138,8 +138,9 @@ func statusService(service winservice.Service, out io.Writer) error {
 	if err != nil {
 		return notInstalledHint(err)
 	}
-	_, err = fmt.Fprintf(out, "Service: %s\nStatus:  %s\n", windowsServiceDisplayName, state)
-	return err
+	reason, reasonErr := stopReasonLine(service)
+	_, err = fmt.Fprintf(out, "Service: %s\nStatus:  %s\n%s", windowsServiceDisplayName, state, reason)
+	return errors.Join(err, reasonErr)
 }
 
 func uninstallService(service winservice.Service, out io.Writer) error {

@@ -178,7 +178,18 @@ func TestSettingsRestorePutsTheUpdateModeBack(t *testing.T) {
 }
 
 func TestSupportBundleDownload(t *testing.T) {
-	s := backupServer(t)
+	members := downloadSupportBundle(t, backupServer(t))
+	if !strings.Contains(members["status.json"], `"check": "auth"`) {
+		t.Errorf("status.json = %q, want the readiness checks", members["status.json"])
+	}
+	if members["manifest.json"] == "" || members["state/update.json"] == "" {
+		t.Errorf("members = %v, want the manifest and the update settings", members)
+	}
+}
+
+// downloadSupportBundle returns the bundle's members by name.
+func downloadSupportBundle(t *testing.T, s *Server) map[string]string {
+	t.Helper()
 	w := httptest.NewRecorder()
 	s.handleSupportBundle(w, httptest.NewRequest(http.MethodGet, "/api/v1/support-bundle", http.NoBody))
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/gzip" {
@@ -204,10 +215,5 @@ func TestSupportBundleDownload(t *testing.T) {
 		}
 		members[header.Name] = string(content)
 	}
-	if !strings.Contains(members["status.json"], `"check": "auth"`) {
-		t.Errorf("status.json = %q, want the readiness checks", members["status.json"])
-	}
-	if members["manifest.json"] == "" || members["state/update.json"] == "" {
-		t.Errorf("members = %v, want the manifest and the update settings", members)
-	}
+	return members
 }

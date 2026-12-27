@@ -21,10 +21,6 @@ import (
 // a running daemon or, with no daemon on the host, built it here from its own
 // manager — two renderers would be two descriptions of one licence.
 func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
-	if mgr == nil {
-		return LicenseStatus{Message: "License manager not initialized", Features: license.FreeFeatures()}
-	}
-
 	state := mgr.GetState()
 	fp := mgr.GetFingerprint()
 
@@ -38,7 +34,7 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 		status.Message = "No license. Enter a license key."
 		switch loadErr := mgr.LoadError(); {
 		case loadErr != nil:
-			status.Message, status.Hint = unusableFile(loadErr)
+			status.Message, status.Hint, status.Reason = unusableFile(loadErr)
 		case status.TrialAvailable:
 			status.Message = "No license. Start a trial or enter a license key."
 		}
@@ -66,15 +62,26 @@ func LicenseStatusOf(mgr *license.Manager) LicenseStatus {
 	reject, rejected := errors.AsType[*fndlicense.RejectError](mgr.LoadError())
 	switch {
 	case term.State == fndlicense.TermExpired:
-		status.Message, status.Hint = expiredMessage(term), renewHint
+		status.Message, status.Hint, status.Reason = expiredMessage(term), renewHint, fndlicense.ReasonExpired
 	case status.Activated && term.Message != "":
 		status.Message, status.Hint = term.Message, renewHint
 	case status.Activated:
 		status.Message = "Licensed: " + status.TierName
 	case rejected:
-		status.Message, status.Hint = reject.Message, cmp.Or(reject.Hint(), activateHint)
+		status.Message, status.Hint, status.Reason = reject.Message, cmp.Or(reject.Hint(), activateHint), reject.Reason
 	default:
 		status.Message, status.Hint = "The saved license is not in force.", activateHint
+	}
+	return status
+}
+
+// licensingUnavailable is the status of a host on which no license manager could
+// be built, such as one without a machine ID.
+func licensingUnavailable(cause error) LicenseStatus {
+	refusal := errLicensingUnavailable
+	status := LicenseStatus{Message: refusal.Message, Hint: refusal.Hint, Features: license.FreeFeatures()}
+	if reject, ok := errors.AsType[*fndlicense.RejectError](cause); ok {
+		status.Message, status.Hint, status.Reason = reject.Message, reject.Hint(), reject.Reason
 	}
 	return status
 }
@@ -106,11 +113,11 @@ func expiredMessage(term fndlicense.Term) string {
 }
 
 // unusableFile says why the license file on disk is not used, and what to do.
-func unusableFile(loadErr error) (string, string) {
+func unusableFile(loadErr error) (string, string, fndlicense.Reason) {
 	if reject, ok := errors.AsType[*fndlicense.RejectError](loadErr); ok {
-		return reject.Message, cmp.Or(reject.Hint(), activateHint)
+		return reject.Message, cmp.Or(reject.Hint(), activateHint), reject.Reason
 	}
-	return "The saved license file cannot be read.", activateHint
+	return "The saved license file cannot be read.", activateHint, ""
 }
 
 // shownKeyEnd is how much of the licence key stays readable: enough to tell
@@ -133,7 +140,15 @@ func maskedKey(key string) string {
 func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, LicenseStatusOf(s.licenseManager))
+		status := licensingUnavailable(s.licenseError)
+		if s.licenseManager != nil {
+			status = LicenseStatusOf(s.licenseManager)
+		}
+		// Only the administrator, who signs in, is told where the file is.
+		if _, token := apiTokenFrom(r.Context()); token && status.Reason == fndlicense.ReasonWrongDevice {
+			status.Message = "The license file cannot be opened on this device."
+		}
+		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, status)
 	case http.MethodDelete:
 		s.deactivateLicense(w, r)
 	default:
@@ -150,10 +165,9 @@ const renewHint = "To renew, contact Mustard Seed Networks, then enter the new k
 	"or run `stem license --activate <KEY>`."
 
 // errLicensingUnavailable answers a licence request on a daemon whose licence
-// manager could not be built: the host's device fingerprint could not be read
-// at start-up, so there is nothing to bind a key to.
+// manager could not be built, for a cause that has no reason of its own.
 var errLicensingUnavailable = apierr.New(apierr.Unavailable,
-	"Licensing is not available: the daemon could not read this host's device fingerprint at start-up.",
+	"Licensing could not start on this host.",
 	"Check the service log (`stem logs`) for the licensing start-up error, fix it, then restart the service.")
 
 // activationRefused is a refused activation or trial as the operator sees
@@ -165,10 +179,39 @@ func (s *Server) activationRefused(result *fndlicense.ActivationResult) error {
 	return apierr.New(apierr.Precondition, result.Message, s.proHint())
 }
 
+// refuseActivation answers a refused activation or trial.
+func (s *Server) refuseActivation(w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult) {
+	refuseLicense(w, r, s.activationRefused(result), result.Reason, result.ExpiresAt)
+}
+
+// refuseWithoutLicensing answers a license change on a host where licensing
+// could not start.
+func (s *Server) refuseWithoutLicensing(w http.ResponseWriter, r *http.Request) {
+	status := licensingUnavailable(s.licenseError)
+	refuseLicense(w, r, apierr.New(apierr.Unavailable, status.Message, status.Hint), status.Reason, time.Time{})
+}
+
+// refuseLicense writes a refusal with its reason beside the text, so that the
+// page can say it in its own language.
+func refuseLicense(
+	w http.ResponseWriter, r *http.Request, cause error, reason fndlicense.Reason, expired time.Time,
+) {
+	refusal, id := apierr.Resolve(r.Context(), logging.Get(), cause)
+	apierr.WriteJSON(w, r, logging.Get(), refusal.Code.HTTPStatus(), LicenseRefused{
+		Code:      refusal.Code,
+		Message:   refusal.Message,
+		Hint:      refusal.Hint,
+		Field:     refusal.Field,
+		RequestID: id,
+		Reason:    reason,
+		ExpiresAt: expired,
+	})
+}
+
 // deactivateLicense removes the activation the daemon is holding.
 func (s *Server) deactivateLicense(w http.ResponseWriter, r *http.Request) {
 	if s.licenseManager == nil {
-		writeError(w, r, errLicensingUnavailable)
+		s.refuseWithoutLicensing(w, r)
 		return
 	}
 	if err := s.licenseManager.Deactivate(); err != nil {
@@ -185,7 +228,7 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.licenseManager == nil {
-		writeError(w, r, errLicensingUnavailable)
+		s.refuseWithoutLicensing(w, r)
 		return
 	}
 
@@ -201,7 +244,7 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 
 	result := s.licenseManager.Activate(req.LicenseKey)
 	if !result.Success {
-		writeError(w, r, s.activationRefused(result))
+		s.refuseActivation(w, r, result)
 		return
 	}
 	apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)
@@ -210,7 +253,7 @@ func (s *Server) handleLicenseActivate(w http.ResponseWriter, r *http.Request) {
 // handleLicenseTrial starts or checks trial status.
 func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 	if s.licenseManager == nil {
-		writeError(w, r, errLicensingUnavailable)
+		s.refuseWithoutLicensing(w, r)
 		return
 	}
 
@@ -228,7 +271,7 @@ func (s *Server) handleLicenseTrial(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		result := s.licenseManager.StartTrial()
 		if !result.Success {
-			writeError(w, r, s.activationRefused(result))
+			s.refuseActivation(w, r, result)
 			return
 		}
 		apierr.WriteJSON(w, r, logging.Get(), http.StatusOK, result)

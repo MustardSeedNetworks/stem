@@ -9,6 +9,7 @@ package api
 // same reason.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -44,8 +45,10 @@ func newSessions(account *auth.Manager, csrfMgr *csrf.Manager) (*session.Manager
 		Issuer:       sessionIssuer,
 		CookiePrefix: cookiePrefix,
 		Lifetime:     sessionLifetime,
-		Epoch:        account.Epoch,
-		CSRF:         csrfMgr,
+		Epoch: func(_ context.Context, name string) (uint64, error) {
+			return account.Epoch(name), nil
+		},
+		CSRF: csrfMgr,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("session manager: %w", err)

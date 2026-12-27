@@ -177,10 +177,12 @@ func (s *Server) adoptBackup(backup SettingsBackup) error {
 
 // handleSupportBundle downloads the diagnostics `stem support-bundle` collects,
 // from inside the daemon: redacted settings, the build and host facts, the
-// readiness checks and the end of this process's log. Nothing is sent anywhere.
+// readiness checks, the license and the end of this process's log. Nothing is sent anywhere.
 func (s *Server) handleSupportBundle(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
-	status, err := bundleStatus(s.readiness())
+	report := s.readiness()
+	report.Checks["license"] = s.licenseCheck()
+	status, err := bundleStatus(report)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -205,6 +207,23 @@ func (s *Server) handleSupportBundle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/gzip")
 	if _, err = w.Write(bundle.Bytes()); err != nil {
 		logging.Warn("support bundle download ended early", "error", err)
+	}
+}
+
+// licenseCheck is at most a warning: without a usable license Stem runs with the
+// Free features.
+func (s *Server) licenseCheck() ReadinessCheck {
+	switch {
+	case s.licenseManager == nil:
+		return ReadinessCheck{
+			Status: "warning", Error: "licensing cannot start on this host; `stem license` says why",
+		}
+	case !s.licenseManager.LoadStatus().Usable():
+		return ReadinessCheck{
+			Status: "warning", Error: "the saved license cannot be used; `stem license` says why",
+		}
+	default:
+		return ReadinessCheck{Status: "ok", Error: ""}
 	}
 }
 

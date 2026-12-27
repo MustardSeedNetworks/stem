@@ -60,24 +60,8 @@ installed() {
   sudo stem "$@"
 }
 
-# The package as .goreleaser.yml describes it, around this build.
 cd "$repo_dir"
-python3 - "$run_dir/nfpm.yaml" <<'PY'
-import sys
-import yaml
-
-with open(".goreleaser.yml", encoding="utf-8") as f:
-    package = yaml.safe_load(f)["nfpms"][0]
-config = {k: package[k] for k in ("maintainer", "description", "section", "priority", "contents", "scripts", "deb")}
-config |= {
-    "name": "stem", "version": "0.0.1", "arch": "amd64", "platform": "linux",
-    "depends": package["overrides"]["deb"]["dependencies"],
-}
-config["contents"].append({"src": "bin/stem", "dst": "/usr/bin/stem", "file_info": {"mode": 0o755}})
-with open(sys.argv[1], "w", encoding="utf-8") as f:
-    yaml.safe_dump(config, f)
-PY
-go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package -f "$run_dir/nfpm.yaml" -p deb -t "$run_dir/stem.deb"
+./scripts/build-test-package.sh 0.0.1 "$run_dir/stem.deb"
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$run_dir/stem.deb"
 sudo systemctl stop stem
 head -c 18 /dev/urandom | base64 >"$run_dir/password"

@@ -132,7 +132,7 @@ func (m *Manager) IsAccount(username string) bool {
 
 // Epoch is the epoch sessions for account are bound to; 0 for an unclaimed
 // daemon or a name that is not the administrator account, which no session
-// matches.
+// matches. The account is held in memory, so reading it cannot fail.
 func (m *Manager) Epoch(account string) uint64 {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

@@ -15,6 +15,8 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/campaign"
 	"github.com/MustardSeedNetworks/stem/internal/daemonconn"
 	"github.com/MustardSeedNetworks/stem/internal/ifapproval"
+	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 )
 
 // WindowsUpdateTask is the scheduled task the MSI registers to run
@@ -24,7 +26,9 @@ const WindowsUpdateTask = "Stem Update"
 // StartTrigger starts the update a request asks for. Only Windows needs it:
 // stem-update.path (systemd) and com.stem.update's WatchPaths (launchd) start
 // it when the request file changes.
-func StartTrigger(ctx context.Context) error { return update.StartWindowsTask(ctx, WindowsUpdateTask) }
+func StartTrigger(ctx context.Context) error {
+	return update.NewStarter(Product(), logging.Get()).Start(ctx)
+}
 
 // Product is stem's update policy.
 func Product() update.Product {
@@ -34,6 +38,7 @@ func Product() update.Product {
 		LaunchdLabel:   "com.stem",
 		DarwinBinary:   "/usr/local/stem/stem",
 		WindowsService: daemonconn.WindowsServiceName,
+		WindowsTask:    WindowsUpdateTask,
 		// upgrade-code and install-dir-name in release.yml.
 		WindowsPackage: update.WindowsPackage{
 			UpgradeCode: "99B66717-EB8F-47E6-A974-F3F57F1FE4F5",
@@ -54,8 +59,13 @@ func Product() update.Product {
 // The campaigns stay too: an older copy would plan one again that was cancelled
 // since, and it would run.
 //
+// The license stays as it is now: an older copy would lose a key entered since, or
+// not know that the trial was used.
+//
 // The macOS package logs inside the data directory, and what the failed version
 // wrote there says why it was undone.
 func keptOnRollback() []string {
-	return []string{"auth", "setup", "recovery", apitoken.DirName, campaign.DirName, ifapproval.FileName, "logs"}
+	return []string{
+		"auth", "setup", "recovery", apitoken.DirName, campaign.DirName, ifapproval.FileName, license.FileName, "logs",
+	}
 }

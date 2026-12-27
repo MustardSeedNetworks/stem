@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/MustardSeedNetworks/roots/pkg/license"
 	"github.com/invopop/jsonschema"
 
 	"github.com/MustardSeedNetworks/stem/internal/services/modtypes"
@@ -107,4 +108,14 @@ func (TSNTestConfig) JSONSchemaExtend(schema *jsonschema.Schema) { withLimits(sc
 // JSONSchemaExtend adds the ranges of the settings.
 func (TrafficGenTestConfig) JSONSchemaExtend(schema *jsonschema.Schema) {
 	withLimits(schema, "trafficGen")
+}
+
+// JSONSchemaExtend narrows the reflected schema for LicenseStatus.
+func (LicenseStatus) JSONSchemaExtend(schema *jsonschema.Schema) {
+	reasons := license.Reasons()
+	names := make([]string, len(reasons))
+	for i, reason := range reasons {
+		names[i] = string(reason)
+	}
+	oneOfConstants(schema, "reason", names...)
 }

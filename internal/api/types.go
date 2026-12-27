@@ -5,6 +5,8 @@ package api
 import (
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
@@ -595,6 +597,17 @@ type LicenseStatus struct {
 	Message   string    `json:"message,omitempty"`
 	// Hint is the next step when the license is not in force or ends soon.
 	Hint string `json:"hint,omitempty"`
+	// Reason is why the saved license is not in force, when there is a known one.
+	Reason fndlicense.Reason `json:"reason,omitempty"`
+}
+
+// LicenseRefused is the failure body of a refused license key or trial.
+type LicenseRefused struct {
+	apierr.Body
+
+	Reason fndlicense.Reason `json:"reason,omitempty"`
+	// ExpiresAt is when the license ended, if that is the reason.
+	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 }
 
 // LicenseActivateRequest for license activation.

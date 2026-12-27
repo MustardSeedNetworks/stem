@@ -139,7 +139,7 @@ func TestHandleHealthReady_ChecksPresent(t *testing.T) {
 		t.Fatal("Expected 'checks' map in response")
 	}
 
-	requiredChecks := []string{"auth", "server", "license"}
+	requiredChecks := []string{"auth", "server"}
 	for _, check := range requiredChecks {
 		if _, has := checks[check]; !has {
 			t.Errorf("Expected '%s' check in response", check)

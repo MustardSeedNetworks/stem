@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	fndlicense "github.com/MustardSeedNetworks/roots/pkg/license"
+
+	"github.com/MustardSeedNetworks/stem/internal/apitoken"
+	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/license/licensetest"
+)
+
+// TestEveryLicenseReasonHasItsSentences fails when roots gives a reason that the
+// page cannot say.
+func TestEveryLicenseReasonHasItsSentences(t *testing.T) {
+	t.Parallel()
+	for _, language := range []string{"en", "es"} {
+		raw, err := os.ReadFile(filepath.Join("..", "i18n", "locales", language, "errors.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sentences struct {
+			License struct {
+				Reason map[fndlicense.Reason]struct{ Message, Hint string } `json:"reason"`
+			} `json:"license"`
+		}
+		if err = json.Unmarshal(raw, &sentences); err != nil {
+			t.Fatal(err)
+		}
+		for _, reason := range fndlicense.Reasons() {
+			if said := sentences.License.Reason[reason]; said.Message == "" || said.Hint == "" {
+				t.Errorf("%s: no sentences for %q: %+v", language, reason, said)
+			}
+		}
+		if got, want := len(sentences.License.Reason), len(fndlicense.Reasons()); got != want {
+			t.Errorf("%s: sentences for %d reasons, roots has %d", language, got, want)
+		}
+	}
+}
+
+// TestARemovedLicenseBringsNoTrial removes a trial and a license: neither offers a
+// trial again, the refusal names its reason, and a key still activates.
+func TestARemovedLicenseBringsNoTrial(t *testing.T) {
+	t.Parallel()
+	issuer := licensetest.NewIssuer(t)
+	key := issuer.Key(t, license.TierProfessional, time.Time{})
+	for name, use := range map[string]func(*license.Manager) *fndlicense.ActivationResult{
+		"trial":   (*license.Manager).StartTrial,
+		"license": func(m *license.Manager) *fndlicense.ActivationResult { return m.Activate(key) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			mgr := issuer.Manager(t, dir)
+			if res := use(mgr); !res.Success {
+				t.Fatal(res.Message)
+			}
+			if err := mgr.Deactivate(); err != nil {
+				t.Fatal(err)
+			}
+			s := &Server{licenseManager: issuer.Manager(t, dir)}
+
+			if status := LicenseStatusOf(s.licenseManager); status.TrialAvailable || status.Activated {
+				t.Errorf("status after the removal: %+v", status)
+			}
+			w := httptest.NewRecorder()
+			s.handleLicenseTrial(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/trial", http.NoBody))
+			refused := decodeRefusal(t, w)
+			if w.Code != apierr.InvalidInput.HTTPStatus() || refused.Reason != fndlicense.ReasonTrialUsed ||
+				refused.Message == "" || refused.Hint == "" || refused.RequestID == "" {
+				t.Errorf("a trial after the removal: %d %s", w.Code, w.Body)
+			}
+			if res := s.licenseManager.Activate(key); !res.Success {
+				t.Errorf("a key after the removal: %s", res.Message)
+			}
+		})
+	}
+}
+
+// TestAHostWithoutLicensingSaysHowToFixIt: the page shows the cause and the fix, not
+// a pointer to the log, and an entered key is refused with the same.
+func TestAHostWithoutLicensingSaysHowToFixIt(t *testing.T) {
+	t.Parallel()
+	typed := &fndlicense.RejectError{Reason: fndlicense.ReasonNoMachineID, Message: "no machine ID"}
+	for name, tc := range map[string]struct {
+		cause              error
+		reason             fndlicense.Reason
+		wantText, wantHint string
+	}{
+		"no machine ID": {
+			fmt.Errorf("start: %w", typed), typed.Reason, typed.Message, typed.Hint(),
+		},
+		"another cause": {
+			errors.New("disk"), "", errLicensingUnavailable.Message, errLicensingUnavailable.Hint,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := &Server{licenseError: tc.cause}
+			w := httptest.NewRecorder()
+			s.handleLicense(w, httptest.NewRequest(http.MethodGet, "/api/v1/license", http.NoBody))
+			var status LicenseStatus
+			if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil {
+				t.Fatal(err)
+			}
+			if status.Reason != tc.reason || status.Message != tc.wantText || status.Hint != tc.wantHint ||
+				status.Activated || !slices.Equal(status.Features, license.FreeFeatures()) {
+				t.Errorf("status %+v", status)
+			}
+
+			w = httptest.NewRecorder()
+			s.handleLicenseActivate(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", http.NoBody))
+			refused := decodeRefusal(t, w)
+			if w.Code != http.StatusServiceUnavailable || refused.Reason != tc.reason || refused.Hint != tc.wantHint {
+				t.Errorf("a key: %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+func decodeRefusal(t *testing.T, w *httptest.ResponseRecorder) LicenseRefused {
+	t.Helper()
+	var refused LicenseRefused
+	if err := json.Unmarshal(w.Body.Bytes(), &refused); err != nil {
+		t.Fatal(err)
+	}
+	return refused
+}
+
+// TestTheRefusalOfAnEndedKeyHasItsDate: the page says it in its own language.
+func TestTheRefusalOfAnEndedKeyHasItsDate(t *testing.T) {
+	t.Parallel()
+	issuer := licensetest.NewIssuer(t)
+	ended := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	body, err := json.Marshal(LicenseActivateRequest{LicenseKey: issuer.Key(t, license.TierProfessional, ended)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{licenseManager: issuer.Manager(t, t.TempDir())}
+	w := httptest.NewRecorder()
+	s.handleLicenseActivate(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/activate", bytes.NewReader(body)))
+	if refused := decodeRefusal(t, w); refused.Reason != fndlicense.ReasonExpired || !refused.ExpiresAt.Equal(ended) {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+// TestAnAPITokenIsNotToldWhereTheLicenseIs: the administrator is, to repair it.
+func TestAnAPITokenIsNotToldWhereTheLicenseIs(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, license.FileName), []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{licenseManager: licensetest.NewIssuer(t).Manager(t, dir)}
+	get := func(ctx context.Context) string {
+		w := httptest.NewRecorder()
+		s.handleLicense(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/license", http.NoBody))
+		return w.Body.String()
+	}
+	if got := get(t.Context()); !strings.Contains(got, dir) {
+		t.Errorf("the administrator is not told the file: %s", got)
+	}
+	got := get(context.WithValue(t.Context(), apiTokenKey{}, apitoken.Token{Scope: apitoken.Run}))
+	if strings.Contains(got, dir) || !strings.Contains(got, "cannot be opened") {
+		t.Errorf("an API token is told %s", got)
+	}
+}

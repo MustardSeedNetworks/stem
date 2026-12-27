@@ -101,8 +101,8 @@ func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 const readinessReady = "ready"
 
 // readiness runs the checks the probe and the support bundle report:
-// authentication, the license manager, the server itself and the reflector's
-// saved settings.
+// authentication, the server itself and the reflector's saved settings. Anyone
+// can read the probe, so it says nothing about the license.
 func (s *Server) readiness() ReadinessResponse {
 	checks := make(map[string]ReadinessCheck)
 	allHealthy := true
@@ -113,13 +113,6 @@ func (s *Server) readiness() ReadinessResponse {
 	} else {
 		checks["auth"] = ReadinessCheck{Status: "error", Error: "auth manager not initialized"}
 		allHealthy = false
-	}
-
-	// Check license manager readiness (optional - warn but don't fail).
-	if s.licenseManager != nil {
-		checks["license"] = ReadinessCheck{Status: "ok", Error: ""}
-	} else {
-		checks["license"] = ReadinessCheck{Status: "ok", Error: "license manager not initialized (optional)"}
 	}
 
 	// Check that server has started properly.
