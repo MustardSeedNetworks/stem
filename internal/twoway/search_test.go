@@ -424,9 +424,8 @@ func TestASearchKeepsToTheTimeOfItsSession(t *testing.T) {
 		"fewer long ones":     {120, time.Hour, 27},
 		"none, not even one":  {3600, time.Hour, 0},
 		"no repeats at 60 s":  {10, 4 * time.Minute, 0},
-		"none if one slows":   {60, 5 * time.Minute, 0},
-		"just enough repeats": {60, 5 * 74 * time.Second, 5},
-		"and a short one":     {59, 5*74*time.Second + 72*time.Second, 6},
+		"none if they slow":   {60, 7*73*time.Second - 1, 0},
+		"just enough repeats": {60, 7 * 73 * time.Second, 7},
 	} {
 		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: tc.seconds}
 		needs := test.Within(tc.longest)
@@ -547,7 +546,7 @@ func TestADelayThatWandersDoesNotSlowAPath(t *testing.T) {
 	for _, tc := range []struct {
 		deviation, correlated float64 // ms and s
 		most                  int     // Tests that fail. With two trials of 5 s it is 15 to 100, and with one of 60 s after that up to 20.
-	}{{30, 1, 0}, {30, 10, 0}, {60, 1, 0}, {60, 10, 8}} {
+	}{{30, 1, 0}, {30, 10, 0}, {60, 1, 0}, {60, 10, 4}} {
 		random := rand.New(rand.NewPCG(uint64(tc.deviation), uint64(tc.correlated)))
 		repeated, failed := 0, 0
 		for range tests {
@@ -638,6 +637,40 @@ func TestALimitThatIsALittleTooLowCostsNothing(t *testing.T) {
 				100-exact,
 				most,
 			)
+		}
+	}
+}
+
+// Each direction has to slow twice in a row itself: what the other does says nothing about it.
+func TestTheDirectionsSlowInTurnsWithoutAFailure(t *testing.T) {
+	const both = 1<<up | 1<<down
+	for name, tc := range map[string]struct {
+		seconds int
+		slows   []int // The directions that slow, for each trial. None does after them.
+		verdict modtypes.Verdict
+		trials  int
+	}{
+		"up, then down":              {60, []int{1 << up, 1 << down}, modtypes.VerdictPass, 3},
+		"short, then up, then down":  {10, []int{both, 1 << up, 1 << down}, modtypes.VerdictPass, 4},
+		"up, and down once, then up": {60, []int{1 << up, both, 1 << up}, modtypes.VerdictFail, 0},
+		"down twice after up":        {60, []int{1 << up, 1 << down, 1 << down}, modtypes.VerdictFail, 0},
+		"in turns without end":       {60, []int{1, 2, 1, 2, 1, 2, 1, 2}, modtypes.VerdictInconclusive, 4},
+	} {
+		p := path{up: 200, down: 200, alter: func(trial *twoway.Trial) {
+			for d := range trial.Ways {
+				if n := int(trial.Number); n <= len(tc.slows) && tc.slows[n-1]&(1<<d) != 0 {
+					trial.Ways[d].Delay.GrowthMs = 1000
+				}
+			}
+		}}
+		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: tc.seconds}
+		out, err := twoway.Run(t.Context(), test, p.run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := out.Result(test).Judge()
+		if got.Verdict != tc.verdict || tc.trials > 0 && out.Trials != tc.trials {
+			t.Errorf("%s: %+v after %d trials, want %q after %d", name, got, out.Trials, tc.verdict, tc.trials)
 		}
 	}
 }

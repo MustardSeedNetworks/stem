@@ -346,10 +346,11 @@ judged by the second. A step that missed a limit is never repeated.
   its delay grows by more than 20 ms, 0.1 % of the measured time and three times the
   standard error of that growth together: the path then delivers more slowly than the
   frames are sent, and a queue holds the rest. When only the delay grew, the trial is run
-  again for 60 s or longer, and a rate fails for that reason only when two such long trials
-  in a row end that way. The trials after them are as long. In simulation, up to 1.2 % of
-  the tests still failed on a path that carries the rates but whose delay wanders by 60 ms.
-  Loss that one of the two computers may have
+  again for 60 s or longer, and a rate fails for that reason only when the same direction
+  ends that way in two such long trials in a row. If it is one direction in one trial and
+  the other in the next until the repeats run out, the test is inconclusive. The trials
+  after them are as long. In simulation, up to 0.8 % of the tests still failed on a path
+  that carries the rates but whose delay wanders by 60 ms. Loss that one of the two computers may have
   caused itself is not held against the path: the test is then inconclusive, as it is when
   a computer cannot tell what it dropped or sent less than 99 % of a rate without a clear
   loss, or when frames arrived from fewer than 5 of the 20 parts. Such a trial is repeated

@@ -45,8 +45,8 @@ type Course struct {
 	Unconfirmed *Rate `json:"unconfirmed,omitempty"`
 	// Loss is how the loss at the rate entered stands to MaxLossPct.
 	Loss modtypes.Mark `json:"loss"`
-	// Slowed is that at the rate entered the frames came later and later, and did so again: the path delivers more
-	// slowly than they were sent, and a queue on it hid that from the loss.
+	// Slowed is that at the rate entered the frames came later and later, and did so again: the
+	// path delivers more slowly than they were sent, and a queue on it hid that from the loss.
 	Slowed bool `json:"slowed,omitempty"`
 	// Nothing is that the path carries no rate.
 	Nothing bool `json:"nothing,omitempty"`

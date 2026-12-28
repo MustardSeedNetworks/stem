@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	// Repeats is how often a trial is repeated that shows nothing about the network.
+	// Repeats is how often a trial is repeated that shows nothing about the network, and how often
+	// one is that a direction only slowed in.
 	Repeats = 3
 	// MaxTrials is far more than a search needs.
 	MaxTrials = 60
@@ -63,15 +64,11 @@ func takes(seconds int) time.Duration {
 }
 
 // Within gives t the time of a session of at most longest, and returns how long a session it
-// needs. That is 0 when there is no time for a trial and its repeats: those that showed nothing,
-// one for a direction that only slowed, and a shorter one before all of them.
+// needs. That is 0 when there is no time for a trial and all its repeats, the first of which may
+// be a shorter one.
 func (t *Test) Within(longest time.Duration) time.Duration {
 	one := takes(t.LongestTrial())
-	needs := (1 + Repeats + 1) * one
-	if t.Seconds < ConfirmSeconds {
-		needs += takes(t.Seconds)
-	}
-	if longest < needs {
+	if longest < (1+Repeats+Repeats)*one {
 		return 0
 	}
 	t.Longest = min(longest, MaxTrials*one)
@@ -235,10 +232,11 @@ func (s *search) confirm(ctx context.Context) error {
 // try runs a trial at the rates of now, and again while it shows nothing about the network. The
 // outcome has a Doubt after the last of them. A direction that only came later and later may have
 // met something else on the path for a moment, so that trial is run again, for ConfirmSeconds or
-// longer, and only the second in a row that is as long decides. The trials after it are as long.
+// longer, and it fails only when it slowed in two of those in a row. The trials after them are as
+// long.
 func (s *search) try(ctx context.Context) error {
-	left, again := 1+Repeats, true
-	var first *judged
+	left, slowed := 1+Repeats, 0
+	var before *judged
 	for left > 0 {
 		s.spent += takes(s.seconds)
 		if s.out.Trials == MaxTrials || s.test.Longest > 0 && s.spent > s.test.Longest {
@@ -254,20 +252,29 @@ func (s *search) try(ctx context.Context) error {
 		}
 		s.out.Trials++
 		s.judge(trial)
-		s.last.seconds, s.last.repeats = s.seconds, first
+		s.last.seconds, s.last.repeats = s.seconds, before
 		switch {
 		case s.out.Doubt != "":
 			left--
-		case again && (s.last.slowed[Up] || s.last.slowed[Down]):
-			again, first = s.seconds < ConfirmSeconds, new(s.last)
-			s.seconds = max(s.seconds, ConfirmSeconds)
-			s.out.Repeated++
-		default:
+		case !s.last.slowedOnce(Up) && !s.last.slowedOnce(Down):
 			return nil
+		case slowed == Repeats: // The two directions took turns.
+			s.out.Doubt, s.out.About = Unsteady, [2]bool{true, true}
+			left = 0
+		default:
+			slowed++
+			before, s.seconds = new(s.last), max(s.seconds, ConfirmSeconds)
+			s.out.Repeated++
 		}
 	}
 	s.last.leaveSlowedOpen()
 	return nil
+}
+
+// slowedOnce is whether way only slowed, and the trial before does not show the same for long
+// enough.
+func (j *judged) slowedOnce(way Direction) bool {
+	return j.slowed[way] && (j.repeats == nil || j.repeats.seconds < ConfirmSeconds || !j.repeats.slowed[way])
 }
 
 // leaveSlowedOpen takes back the verdict on a direction that only slowed, when no trial after

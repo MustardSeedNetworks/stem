@@ -368,10 +368,19 @@ def refuses_an_unpaired_peer(master, reflector):
     expect(max(sent) < 300, f"{sent} frames went over the link, a trial has thousands")
 
 
+def is_of_this_commit(stem):
+    """An older program would prove nothing about the commit that is checked out."""
+    head, version = run("git", "log", "-1", "--format=%H %s").strip(), run(stem, "version").strip()
+    print(f"checked out: {head}\nthe program: {version}", flush=True)
+    if head[:7] not in version:
+        sys.exit("the program was not built from this commit")
+
+
 def main():
     everything = sys.argv[2:] == ["all"]
     if len(sys.argv) != 2 and not everything:
         sys.exit(__doc__)
+    is_of_this_commit(sys.argv[1])
     with ends(sys.argv[1]) as (master, reflector):
         whole_frames()
 
@@ -387,11 +396,11 @@ def main():
                 time.sleep(2 * STOPS_WITHIN)
 
         case(passes_below_them, LINE, LESS)
-        # A direction that carries next to nothing of what is sent.
-        case(finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10})
-        case(shows_the_loss, 1, 3, (3, 6))
         case(finds_what_a_queue_hides, "up", 0.03)
         if everything:
+            # A direction that carries next to nothing of what is sent.
+            case(finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10})
+            case(shows_the_loss, 1, 3, (3, 6))
             case(finds_what_a_queue_hides, "down", 0.03)
             case(finds_what_a_queue_hides, "up", 0.005)
             # The queue is full before the measured part, so the loss shows it.

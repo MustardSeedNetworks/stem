@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: f7b4d92acc3ab9ad23dca2a28ead86c8aa5b568206ecdfeffe2c90e18cb018b3 -->
+     English SHA-256: 328a248c35240c249a6b30c8756051a4a552c1c401dec81fd8f8033532a352e5 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -382,14 +382,16 @@ no cumplió un límite nunca se repite.
   sentido pierde claramente más con ellas, o cuando su retardo crece más que la suma de 20
   ms, el 0,1 % del tiempo medido y tres veces el error estándar de ese crecimiento: la
   ruta entrega entonces más despacio de lo que se envían las tramas, y una cola retiene el
-  resto. Cuando solo creció el retardo, el ensayo se repite durante
-  60 s o más, y una tasa solo falla por ese motivo si dos ensayos largos seguidos terminan
-  así. Los ensayos siguientes duran lo mismo. En simulación, hasta un 1,2 % de las pruebas
-  falló aun así en una ruta que admite las tasas pero cuyo retardo fluctúa 60 ms.
-  La pérdida que pudo causar uno de los dos equipos no se atribuye a la ruta: la prueba
-  queda entonces sin veredicto, igual que cuando un equipo no puede saber qué descartó o
-  envió menos del 99 % de una tasa sin una pérdida clara, o cuando llegaron tramas de
-  menos de 5 de las 20 partes. Un ensayo así se repite hasta tres veces.
+  resto. Cuando solo creció el retardo, el ensayo se repite durante 60 s o más, y una tasa
+  solo falla por ese motivo si el mismo sentido termina así en dos ensayos largos seguidos.
+  Si termina así un sentido en un ensayo y el otro en el siguiente hasta agotar las
+  repeticiones, la prueba queda sin veredicto. Los ensayos siguientes duran lo mismo. En
+  simulación, hasta un 0,8 % de las pruebas falló aun así en una ruta que admite las tasas
+  pero cuyo retardo fluctúa 60 ms. La pérdida que pudo causar uno de los dos equipos no se
+  atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no
+  puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara, o
+  cuando llegaron tramas de menos de 5 de las 20 partes. Un ensayo así se repite hasta tres
+  veces.
 - **Time:** la búsqueda tiene tantos ensayos como caben en la hora que puede durar una
   sesión con el reflector, 60 como máximo. Si no bastan, el resultado lo dice e indica,
   como no confirmadas, las tasas más altas que se mantuvieron a la vez y durante cuánto
