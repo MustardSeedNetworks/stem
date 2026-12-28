@@ -85,8 +85,8 @@
         "hint": "Enter a license key to use the paid features."
       },
       "wrong_device": {
-        "message": "This license file cannot be opened on this device.",
-        "hint": "Enter your current license key in Settings > License."
+        "message": "Stem cannot open the saved license or trial: an earlier version or another device saved it, or the file is damaged.",
+        "hint": "Enter your license key in Settings > License. A trial that was running has ended and cannot be started again. Without a key, run `stem license --deactivate` on this computer to remove this notice."
       },
       "newer_version": {
         "message": "A newer version of Stem saved this license, and this version cannot read it.",

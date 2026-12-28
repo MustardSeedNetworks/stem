@@ -225,8 +225,8 @@ func licenseOffline(flags licenseCmdFlags) error {
 		// file is replaced.
 		_, _ = fmt.Fprintf(os.Stderr, "Warning: license file %s is %s; this host is entitled to Free features only\n",
 			license.DefaultLicensePath(), loadStatus)
-		if reject, ok := errors.AsType[*fndlicense.RejectError](mgr.LoadError()); ok {
-			_, _ = fmt.Fprintf(os.Stderr, "%s\nNext step: %s\n", reject.Message, reject.Hint())
+		if status := api.LicenseStatusOf(mgr); status.Hint != "" {
+			_, _ = fmt.Fprintf(os.Stderr, "%s\nNext step: %s\n", status.Message, status.Hint)
 		}
 	}
 
@@ -265,7 +265,11 @@ func licenseWrite(mgr *license.Manager, flags licenseCmdFlags) error {
 	case flags.activate != "":
 		return reportActivation(*mgr.Activate(flags.activate))
 	case flags.trial:
-		return reportActivation(*mgr.StartTrial())
+		result := mgr.StartTrial()
+		if status, saved := api.SavedStateRefuses(mgr, result); saved {
+			return reportFailure(apierr.New(apierr.Precondition, status.Message, status.Hint))
+		}
+		return reportActivation(*result)
 	default:
 		if deactErr := mgr.Deactivate(); deactErr != nil {
 			return reportFailure(apierr.Wrap(deactErr, apierr.Internal,

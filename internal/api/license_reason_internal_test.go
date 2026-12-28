@@ -196,6 +196,61 @@ func TestAKeyBesideADamagedLicenseIsNotAskedForAgain(t *testing.T) {
 	}
 }
 
+// TestATrialOfAnEarlierVersion: its file does not open here. The status and the refused trial
+// say that the trial is over, and removing the file does not bring another.
+func TestATrialOfAnEarlierVersion(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	licensetest.SaveEarlierTrial(t, dir)
+	s := &Server{licenseManager: licensetest.NewIssuer(t).Manager(t, dir)}
+	trial := func() LicenseRefused {
+		w := httptest.NewRecorder()
+		s.handleLicenseTrial(w, httptest.NewRequest(http.MethodPost, "/api/v1/license/trial", http.NoBody))
+		return decodeRefusal(t, w)
+	}
+
+	status, refused := LicenseStatusOf(s.licenseManager), trial()
+	if status.Message != cannotOpenMessage || status.Hint != cannotOpenHint ||
+		status.Reason != fndlicense.ReasonWrongDevice || status.TrialAvailable {
+		t.Errorf("status: %+v", status)
+	}
+	if refused.Message != cannotOpenMessage || refused.Hint != cannotOpenHint ||
+		refused.Reason != fndlicense.ReasonWrongDevice {
+		t.Errorf("a trial: %+v", refused)
+	}
+
+	if err := s.licenseManager.Deactivate(); err != nil {
+		t.Fatal(err)
+	}
+	if refused = trial(); refused.Reason != fndlicense.ReasonTrialUsed {
+		t.Errorf("a trial after the removal: %+v", refused)
+	}
+	if got := LicenseStatusOf(s.licenseManager); got.Reason != "" || got.Saved || got.TrialAvailable {
+		t.Errorf("status after the removal: %+v", got)
+	}
+}
+
+// The page's text for this reason and the command's are one text.
+func TestTheTextOfAFileThatDoesNotOpenIsThePagesText(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join("..", "i18n", "locales", "en", "errors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page struct {
+		License struct {
+			Reason map[string]struct{ Message, Hint string }
+		}
+	}
+	if err = json.Unmarshal(raw, &page); err != nil {
+		t.Fatal(err)
+	}
+	if got := page.License.Reason[string(fndlicense.ReasonWrongDevice)]; got.Message != cannotOpenMessage ||
+		got.Hint != cannotOpenHint {
+		t.Errorf("the page says %+v", got)
+	}
+}
+
 // TestALicenseSavedWithADiskErrorIsSaidToBeSaved: roots reports a failure, and the manager
 // holds the new license all the same.
 func TestALicenseSavedWithADiskErrorIsSaidToBeSaved(t *testing.T) {
@@ -388,9 +443,7 @@ func TestTheRefusalOfAnEndedKeyHasItsDate(t *testing.T) {
 func TestAnAPITokenIsNotToldWhereTheLicenseIs(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, license.FileName), []byte("damaged"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	licensetest.SaveLater(t, dir) // a refusal that names the file
 	s := &Server{licenseManager: licensetest.NewIssuer(t).Manager(t, dir)}
 	get := func(ctx context.Context) string {
 		w := httptest.NewRecorder()

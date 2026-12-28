@@ -182,6 +182,49 @@ func TestDisplayLicenseStatusOfAnUnusableFile(t *testing.T) {
 	}
 }
 
+// TestLicenseCmdWithATrialOfAnEarlierVersion: without a service too, the command says that
+// the trial is over, and that a removal does not bring another.
+func TestLicenseCmdWithATrialOfAnEarlierVersion(t *testing.T) {
+	licenseHome(t)
+	emptyDataDir(t)
+	licensetest.SaveEarlierTrial(t, filepath.Dir(license.DefaultLicensePath()))
+	var status string
+	warned := captureStderr(t, func() {
+		status = captureStdout(t, func() {
+			if err := licenseCmd([]string{"--status"}); err != nil {
+				t.Error(err)
+			}
+		})
+	})
+	trial := func() string {
+		return captureStderr(t, func() {
+			if err := licenseCmd([]string{"--trial"}); err == nil {
+				t.Error("a trial started")
+			}
+		})
+	}
+	refused := trial()
+	_, refused, _ = strings.Cut(refused, "Error: ") // past the warning, which has the text too
+	for name, out := range map[string]string{"warning": warned, "status": status, "trial": refused} {
+		for _, want := range []string{"an earlier version", "cannot be started again", "`stem license --deactivate`"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s lacks %q:\n%s", name, want, out)
+			}
+		}
+	}
+
+	captureStdout(t, func() {
+		captureStderr(t, func() {
+			if err := licenseCmd([]string{"--deactivate"}); err != nil {
+				t.Error(err)
+			}
+		})
+	})
+	if again := trial(); !strings.Contains(again, "already had a license or a trial") {
+		t.Errorf("a trial after the removal:\n%s", again)
+	}
+}
+
 // TestLicenseCmdRefusesATrialAfterARemoval: removing the trial says neither in the
 // status nor to `--trial` that another one can start.
 func TestLicenseCmdRefusesATrialAfterARemoval(t *testing.T) {

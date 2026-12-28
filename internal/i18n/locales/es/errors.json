@@ -85,8 +85,8 @@
         "hint": "Escriba una clave de licencia para usar las funciones de pago."
       },
       "wrong_device": {
-        "message": "Este archivo de licencia no se puede abrir en este dispositivo.",
-        "hint": "Escriba su clave de licencia actual en Configuración > Licencia."
+        "message": "Stem no puede abrir la licencia o la prueba guardada: la guardó una versión anterior u otro dispositivo, o el archivo está dañado.",
+        "hint": "Introduzca su clave de licencia en Configuración > Licencia. Si había una prueba en curso, ha terminado y no se puede volver a iniciar. Si no tiene una clave, ejecute `stem license --deactivate` en este equipo para quitar este aviso."
       },
       "newer_version": {
         "message": "Una versión más reciente de Stem guardó esta licencia y esta versión no puede leerla.",

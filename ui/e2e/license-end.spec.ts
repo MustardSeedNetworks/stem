@@ -91,7 +91,9 @@ test.describe('the end of a license', () => {
     await expect(drawer.getByRole('button', { name: /trial/i })).toHaveCount(0);
   });
 
-  test('the License page names the features in Spanish, on a desk and on a phone', async ({ page }, info) => {
+  test('the License page names the features in Spanish, on a desk and on a phone', async ({
+    page,
+  }, info) => {
     await setLanguage(page, 'stem-language', 'es');
     await stubLicense(page, {
       activated: true,
@@ -122,8 +124,8 @@ test.describe('the end of a license', () => {
 const PROBLEMS = [
   [
     'wrong_device',
-    /cannot be opened.*Settings > License/,
-    /no se puede abrir.*Configuración > Licencia/,
+    /earlier version.*cannot be started again.*stem license --deactivate/,
+    /versión anterior.*no se puede volver a iniciar.*stem license --deactivate/,
   ],
   ['withdrawn', /no longer valid.*Settings > License/, /ya no es válida.*Configuración > Licencia/],
   [

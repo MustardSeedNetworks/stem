@@ -225,10 +225,10 @@ describe('LicenseNotice', () => {
   it.each([
     [
       'wrong_device',
-      'cannot be opened',
-      'in Settings > License',
-      'no se puede abrir',
-      'en Configuración > Licencia',
+      'an earlier version or another device saved it',
+      'cannot be started again',
+      'la guardó una versión anterior u otro dispositivo',
+      'no se puede volver a iniciar',
     ],
     [
       'withdrawn',
