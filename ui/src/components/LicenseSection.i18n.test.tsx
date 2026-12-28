@@ -156,10 +156,8 @@ describe('LicenseSection — real locale copy', () => {
 
     expect(await screen.findByText('No está en vigor')).toBeInTheDocument();
     const problem = screen.getByTestId('license-problem');
-    expect(problem).toHaveTextContent('no se puede abrir en este dispositivo.');
-    expect(problem).toHaveTextContent(
-      'Escriba su clave de licencia actual en Configuración > Licencia.',
-    );
+    expect(problem).toHaveTextContent('no puede abrir la licencia o la prueba guardada');
+    expect(problem).toHaveTextContent('ejecute stem license --deactivate en este equipo');
     expect(problem).not.toHaveTextContent('unused');
   });
 

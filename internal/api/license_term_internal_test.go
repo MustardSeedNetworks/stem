@@ -244,7 +244,7 @@ func TestAHostWithoutAUsableLicense(t *testing.T) {
 		"no file": {func(string) error { return nil }, "No license. Start a trial", "", ""},
 		"activated on another computer": {
 			func(path string) error { return os.WriteFile(path, make([]byte, 64), 0o600) },
-			"cannot be opened on this device", "Enter your current license key.", fndlicense.ReasonWrongDevice,
+			cannotOpenMessage, cannotOpenHint, fndlicense.ReasonWrongDevice,
 		},
 		"unreadable": {
 			func(path string) error { return os.Mkdir(path, 0o700) },

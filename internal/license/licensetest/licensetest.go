@@ -11,10 +11,12 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,6 +79,23 @@ func PaidManager(t testing.TB, exp time.Time) *license.Manager {
 	return mgr
 }
 
+// SaveEarlierTrial puts the license file of a running trial in dir as Stem 0.57.0 saved it.
+// That version made the key from the computer's address, serials and name.
+func SaveEarlierTrial(t testing.TB, dir string) {
+	t.Helper()
+	hash := sha256.Sum256([]byte("02:00:5e:10:00:01|0123456789abcdef|UNKNOWN|stem-host|linux"))
+	device := strings.ToUpper(hex.EncodeToString(hash[:]))[:16]
+	started := time.Now().Add(-time.Hour)
+	state, err := json.Marshal(fnd.ActivationState{
+		DeviceHash: device, Tier: int(license.TierProfessional), ActivatedAt: started, LastValidatedAt: started,
+		TrialStartedAt: started, IsTrialMode: true, Features: []string{"rfc2544"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	save(t, dir, device, state)
+}
+
 // SaveLater puts a license file in dir that a later version of Stem saved on this computer.
 // roots saves none, so it is sealed here in the same way.
 func SaveLater(t testing.TB, dir string) {
@@ -85,7 +104,13 @@ func SaveLater(t testing.TB, dir string) {
 	if err != nil {
 		t.Fatalf("identify the computer: %v", err)
 	}
-	key := sha256.Sum256([]byte(computer.Hash() + license.Policy().EncryptionSalt))
+	save(t, dir, computer.Hash(), []byte(`{"format":2}`))
+}
+
+// save seals state for the device and writes it as the license file in dir.
+func save(t testing.TB, dir, device string, state []byte) {
+	t.Helper()
+	key := sha256.Sum256([]byte(device + license.Policy().EncryptionSalt))
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +121,7 @@ func SaveLater(t testing.TB, dir string) {
 	}
 	nonce := make([]byte, gcm.NonceSize())
 	_, _ = rand.Read(nonce) // never fails
-	sealed := base64.StdEncoding.EncodeToString(gcm.Seal(nonce, nonce, []byte(`{"format":2}`), nil))
+	sealed := base64.StdEncoding.EncodeToString(gcm.Seal(nonce, nonce, state, nil))
 	if err = os.WriteFile(filepath.Join(dir, license.FileName), []byte(sealed), 0o600); err != nil {
 		t.Fatal(err)
 	}

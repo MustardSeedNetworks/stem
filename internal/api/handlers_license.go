@@ -127,6 +127,9 @@ func expiredMessage(term fndlicense.Term) string {
 // unusableFile says why the license file on disk is not used, and what to do.
 func unusableFile(loadErr error) (string, string, fndlicense.Reason) {
 	if reject, ok := errors.AsType[*fndlicense.RejectError](loadErr); ok {
+		if reject.Reason == fndlicense.ReasonWrongDevice {
+			return cannotOpenMessage, cannotOpenHint, reject.Reason
+		}
 		return reject.Message, cmp.Or(reject.Hint(), activateHint), reject.Reason
 	}
 	return "The saved license file cannot be read.", activateHint, license.ReasonUnreadable
@@ -183,6 +186,16 @@ func (s *Server) handleLicense(w http.ResponseWriter, r *http.Request) {
 // reason has no better advice.
 const activateHint = "Activate a Pro key in Settings > License, or with `stem license --activate <KEY>`."
 
+// What a host shows whose license file does not open. The file does not say why, nor
+// whether it held a license or a trial.
+const (
+	cannotOpenMessage = "Stem cannot open the saved license or trial: " +
+		"an earlier version or another device saved it, or the file is damaged."
+	cannotOpenHint = "Enter your license key in Settings > License. " +
+		"A trial that was running has ended and cannot be started again. " +
+		"Without a key, run `stem license --deactivate` on this computer to remove this notice."
+)
+
 // trialStartHint is the way back to a trial that the clock keeps from its start.
 const trialStartHint = "Set the date and time of this host, then restart the service. If that does not help: " +
 	activateHint
@@ -229,10 +242,16 @@ func (s *Server) refuseKey(
 	s.refuseActivation(w, r, result)
 }
 
-// refuseTrial answers a refused trial. What is saved here may be why, and then the
-// status has the reason.
+// SavedStateRefuses is the license status when a trial was refused because of what is saved
+// on this host: then the status has the reason, and the result does not.
+func SavedStateRefuses(mgr *license.Manager, result *fndlicense.ActivationResult) (LicenseStatus, bool) {
+	status := LicenseStatusOf(mgr)
+	return status, !result.Success && result.Reason == "" && status.Reason != ""
+}
+
+// refuseTrial answers a refused trial.
 func (s *Server) refuseTrial(w http.ResponseWriter, r *http.Request, result *fndlicense.ActivationResult) {
-	if status := LicenseStatusOf(s.licenseManager); result.Reason == "" && status.Reason != "" {
+	if status, saved := SavedStateRefuses(s.licenseManager, result); saved {
 		status.Message = messageWithoutFile(status)
 		refuseForStatus(w, r, apierr.Precondition, status)
 		return
