@@ -330,7 +330,9 @@ const (
 	TwoWayBursts          TwoWayReason = "two_way_bursts"
 	TwoWayReceiverDropped TwoWayReason = "two_way_receiver_dropped"
 	TwoWayDropsUnknown    TwoWayReason = "two_way_drops_unknown"
+	TwoWayDelayUnknown    TwoWayReason = "two_way_delay_unknown"
 	TwoWayAlone           TwoWayReason = "two_way_alone"
+	TwoWaySlowed          TwoWayReason = "two_way_slowed"
 )
 
 // TwoWay is a direction of a two-way test for which what is all there is to say.
@@ -345,6 +347,12 @@ func (w Way) Lost(loss, allowed, mbps float64) Why {
 // SentLess is a direction whose sender reached sent of the target Mbps.
 func (w Way) SentLess(sent, target float64) Why {
 	return because(ReasonCode(string(TwoWaySentLess)+string(w)), map[string]any{"sent": sent, "target": target})
+}
+
+// Slowed is a direction that delivered more slowly than the frames were sent at mbps: the last ones
+// took growthMs milliseconds longer than the first ones.
+func (w Way) Slowed(mbps, growthMs float64) Why {
+	return because(ReasonCode(string(TwoWaySlowed)+string(w)), map[string]any{"mbps": mbps, "growth": growthMs})
 }
 
 //go:embed locales/*/reasons.json

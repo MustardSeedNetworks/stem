@@ -39,6 +39,9 @@ export const defaultTwoWayConfig: TwoWayConfig = {
   duration: 60,
 };
 
+/** As in internal/twoway/search.go: a result rests on a trial that is at least this long. */
+export const CONFIRM_SECONDS = 60;
+
 const SIZE_FIELDS: 'frameSize'[] = ['frameSize'];
 
 interface TwoWayConfigFormProps {
@@ -135,7 +138,10 @@ export function TwoWayConfigForm({
           </FormSection>
         ))}
         <FormSection title={t('testConfig.twoWay.trials')}>
-          <p className="text-sm text-text-muted">{t('testConfig.twoWay.atMost')}</p>
+          <p className="text-sm text-text-muted">
+            {t('testConfig.twoWay.atMost')}
+            {asked.duration < CONFIRM_SECONDS ? ` ${t('testConfig.twoWay.confirmed')}` : null}
+          </p>
           <div className="grid gap-default sm:grid-cols-2">
             <NumberSelectField
               control={values}

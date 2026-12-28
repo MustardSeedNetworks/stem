@@ -557,6 +557,7 @@
       "fromReflector": "From the reflector",
       "trials": "Trials",
       "atMost": "A direction that loses too much is tried again at lower rates. A run can therefore take many trials, and up to an hour.",
+      "confirmed": "The rates found are then checked in trials of 60 seconds, which take about 70 seconds each: one if nothing gets in the way, and up to five for a direction whose frames come later and later. After those, or if the rates do not hold, the search goes on with trials as long.",
       "upMbps": "Rate to the reflector (Mbps)",
       "downMbps": "Rate from the reflector (Mbps)",
       "maxLossUpPct": "Allowed loss to the reflector (%)",

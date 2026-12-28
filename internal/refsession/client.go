@@ -94,6 +94,8 @@ type Client struct {
 	trials  chan trialAnswer
 	// twoWay is what a two-way session asked for; nil in any other.
 	twoWay *TwoWay
+	// begun is the latest trial that the reflector listens to.
+	begun Trial
 	// reflector is when the reflector last gave a sign of life.
 	reflector lastSign
 	// answered is when it last said that it hears this end.

@@ -129,6 +129,8 @@ ifeq ($(UNAME),Linux)
 # It used to just print "Generate with: bear -- make dataplane c-test" and
 # exit 1, which meant the repo's own check script could not pass on a clean
 # tree without an undocumented manual step (#655).
+# The BPF object is built before it: bear would record its -target bpf, and
+# clang-tidy lends the nearest entry's flags to headers and tests.
 #
 # Generation and clang-tidy share one recipe line deliberately: each line is
 # its own shell, so an `exit 0` in a separate line would skip nothing — the
@@ -137,6 +139,7 @@ ifeq ($(UNAME),Linux)
 	if [ ! -f build/compile_commands.json ] && [ ! -f compile_commands.json ]; then \
 		if command -v bear >/dev/null 2>&1; then \
 			printf "  generating compile_commands.json (bear -- make dataplane)\n"; \
+			$(MAKE) bpf; \
 			CC=$${CC:-gcc-14} bear -- $(MAKE) dataplane; \
 		else \
 			echo "bear not found — skipping clang-tidy. clang-format above still ran."; \

@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/refsession"
 	"github.com/MustardSeedNetworks/stem/internal/services/orchestrator/dataplane"
+	"github.com/MustardSeedNetworks/stem/internal/twoway"
 )
 
 const (
@@ -215,7 +216,7 @@ func (w *twoWaySessions) run(
 			RatePct:  min(percent, percent*trial.DownMbps*wireBytes(frameSize, 0)/float64(frameSize)/lineMbps),
 			TagFits:  load.fits(tagged) == nil,
 			Warmup:   refsession.TwoWayWarmup,
-			Measured: time.Duration(session.Request.TwoWay.Seconds) * time.Second,
+			Measured: time.Duration(trial.Seconds) * time.Second,
 		},
 	}
 	outcome, err := t.run(ctx, listening)
@@ -225,7 +226,7 @@ func (w *twoWaySessions) run(
 	return refsession.TrialCounts{
 		Sent: outcome.Sent, NotSent: outcome.NotSent, Uneven: outcome.Uneven, Seconds: outcome.Seconds,
 		Received: outcome.Received, Duplicates: outcome.Duplicates, Foreign: outcome.Foreign,
-		Dropped: outcome.Dropped, Overlapped: outcome.Overlapped,
+		Dropped: outcome.Dropped, Delay: twoway.DelayOf(outcome.Delays), Overlapped: outcome.Overlapped,
 	}
 }
 

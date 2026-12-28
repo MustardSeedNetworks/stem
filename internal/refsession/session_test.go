@@ -191,7 +191,7 @@ func (r *reflector) endedFor(t *testing.T, want refsession.Reason) {
 		if got != want {
 			t.Errorf("the reflector ended the session for %q, want %q", got, want)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("the reflector did not end the session")
 	}
 }

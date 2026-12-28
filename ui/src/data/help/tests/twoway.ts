@@ -69,7 +69,7 @@ export const twoWayTests: Record<string, TestHelp> = {
         type: 'number (seconds)',
         defaultValue: '60',
         required: false,
-        techDesc: 'Measured time of each trial; a search takes several trials and at most an hour',
+        techDesc: 'Measured time of each trial; under 60 s, a last one of 60 s confirms the rates',
         laymanDesc: 'How long each attempt runs',
       },
     ],

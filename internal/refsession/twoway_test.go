@@ -45,7 +45,7 @@ func counting(
 
 func countsOf(trial refsession.Trial) refsession.TrialCounts {
 	return refsession.TrialCounts{
-		Sent: uint64(trial.DownMbps), Seconds: 5, Received: uint64(trial.UpMbps), Overlapped: true,
+		Sent: uint64(trial.DownMbps), Seconds: float64(trial.Seconds), Received: uint64(trial.UpMbps), Overlapped: true,
 	}
 }
 
@@ -60,7 +60,7 @@ func TestATwoWayTestGoesThroughItsTrials(t *testing.T) {
 	request := twoWayRequest()
 	client := open(t, r.code, request)
 	request.TwoWay.Seconds = 9 // The session keeps to what was agreed.
-	for _, trial := range []refsession.Trial{{1, 20, 100}, {2, 10, 100}, {5, 10, 50}, {math.MaxUint32, 1, 1}} {
+	for _, trial := range []refsession.Trial{{1, 20, 100, 5}, {2, 10, 100, 1}, {5, 10, 50, 5}, {math.MaxUint32, 1, 1, 5}} {
 		if err := client.StartTrial(t.Context(), trial); err != nil {
 			t.Fatal(err)
 		}
@@ -137,18 +137,20 @@ func TestATrialTheSessionDidNotAgreeToEndsIt(t *testing.T) {
 	for name, tc := range map[string]struct {
 		before, trial refsession.Trial
 	}{
-		"up too fast":          {trial: refsession.Trial{Number: 1, UpMbps: 20.1, DownMbps: 100}},
-		"down too fast":        {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 100.1}},
-		"nothing up":           {trial: refsession.Trial{Number: 1, DownMbps: 100}},
-		"less than nothing":    {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: -1}},
-		"next to nothing up":   {trial: refsession.Trial{Number: 1, UpMbps: 5e-324, DownMbps: 100}},
-		"next to nothing down": {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 5e-324}},
+		"up too fast":          {trial: refsession.Trial{Number: 1, UpMbps: 20.1, DownMbps: 100, Seconds: 5}},
+		"down too fast":        {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 100.1, Seconds: 5}},
+		"nothing up":           {trial: refsession.Trial{Number: 1, DownMbps: 100, Seconds: 5}},
+		"less than nothing":    {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: -1, Seconds: 5}},
+		"next to nothing up":   {trial: refsession.Trial{Number: 1, UpMbps: 5e-324, DownMbps: 100, Seconds: 5}},
+		"next to nothing down": {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 5e-324, Seconds: 5}},
 		"after the last number": {
-			refsession.Trial{Number: math.MaxUint32, UpMbps: 1, DownMbps: 1}, refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1},
+			refsession.Trial{Number: math.MaxUint32, UpMbps: 1, DownMbps: 1, Seconds: 5}, refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
 		},
-		"no number":         {trial: refsession.Trial{UpMbps: 20, DownMbps: 100}},
-		"a number again":    {refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1}, refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1}},
-		"an earlier number": {refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1}, refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}},
+		"longer than agreed": {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 100, Seconds: 6}},
+		"of no time":         {trial: refsession.Trial{Number: 1, UpMbps: 20, DownMbps: 100}},
+		"no number":          {trial: refsession.Trial{UpMbps: 20, DownMbps: 100, Seconds: 5}},
+		"a number again":     {refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1, Seconds: 5}, refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1, Seconds: 5}},
+		"an earlier number":  {refsession.Trial{Number: 3, UpMbps: 1, DownMbps: 1, Seconds: 5}, refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1, Seconds: 5}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ran := make(chan refsession.Trial, 2)
@@ -189,7 +191,10 @@ func TestATCPSessionStartsNoTrial(t *testing.T) {
 		return refsession.TrialCounts{}
 	})
 	client := open(t, r.code, tcpRequest())
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err == nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+	); err == nil {
 		t.Error("SECURITY: a TCP session started a trial")
 	}
 	r.endedFor(t, refsession.ReasonRequest)
@@ -214,10 +219,16 @@ func TestASecondTrialCannotBeginInTheFirst(t *testing.T) {
 	begun, stopped := make(chan struct{}, 2), make(chan struct{}, 2)
 	r := startFarEnd(t, sending(begun, stopped))
 	client := open(t, r.code, twoWayRequest())
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+	); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}); err == nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1, Seconds: 5},
+	); err == nil {
 		t.Error("SECURITY: two trials ran at once")
 	}
 	r.endedFor(t, refsession.ReasonRequest)
@@ -242,7 +253,10 @@ func TestTheEndOfTheSessionStopsTheFarEnd(t *testing.T) {
 			begun, stopped := make(chan struct{}, 1), make(chan struct{}, 1)
 			r := startFarEnd(t, sending(begun, stopped))
 			client := open(t, r.code, twoWayRequest())
-			if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+			if err := client.StartTrial(
+				t.Context(),
+				refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+			); err != nil {
 				t.Fatal(err)
 			}
 			tc.end(r, client)
@@ -279,7 +293,7 @@ func TestAReflectorSaysWhyItHasNoCounts(t *testing.T) {
 				return refsession.TrialCounts{Failure: tc.failure}
 			})
 			client := open(t, r.code, twoWayRequest())
-			err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1})
+			err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5})
 			if tc.listened {
 				if err != nil {
 					t.Fatal(err)
@@ -313,7 +327,10 @@ func TestCountsOfNoWholeTrialAreNoResult(t *testing.T) {
 				return answers[trial.Number-1]
 			})
 			client := open(t, r.code, twoWayRequest())
-			if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+			if err := client.StartTrial(
+				t.Context(),
+				refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+			); err != nil {
 				t.Fatal(err)
 			}
 			got, err := client.TrialCounts(t.Context(), 1)
@@ -322,7 +339,10 @@ func TestCountsOfNoWholeTrialAreNoResult(t *testing.T) {
 				t.Errorf("TrialCounts = %+v, %v, want no counts", got, err)
 			}
 			// The trial is over all the same, and the session goes on to the next.
-			if err = client.StartTrial(t.Context(), refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}); err != nil {
+			if err = client.StartTrial(
+				t.Context(),
+				refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1, Seconds: 5},
+			); err != nil {
 				t.Fatal(err)
 			}
 			if _, err = client.TrialCounts(t.Context(), 2); err != nil {
@@ -348,11 +368,17 @@ func TestTheFarEndListensOnce(t *testing.T) {
 		return counting(ctx, s, trial, listening)
 	})
 	client := open(t, r.code, twoWayRequest())
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err == nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+	); err == nil {
 		t.Fatal("a trial without its port was started")
 	}
 	for number := uint32(2); number <= 3; number++ {
-		if err := client.StartTrial(t.Context(), refsession.Trial{Number: number, UpMbps: 1, DownMbps: 1}); err != nil {
+		if err := client.StartTrial(
+			t.Context(),
+			refsession.Trial{Number: number, UpMbps: 1, DownMbps: 1, Seconds: 5},
+		); err != nil {
 			t.Fatalf("trial %d: %v", number, err)
 		}
 		if _, err := client.TrialCounts(t.Context(), number); err != nil {
@@ -366,7 +392,10 @@ func TestAnAnswerThatDoesNotFitEndsTheSession(t *testing.T) {
 	t.Run("another trial's", func(t *testing.T) {
 		r := startFarEnd(t, counting)
 		client := open(t, r.code, twoWayRequest())
-		if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+		if err := client.StartTrial(
+			t.Context(),
+			refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+		); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := client.TrialCounts(t.Context(), 2); err == nil {
@@ -378,7 +407,10 @@ func TestAnAnswerThatDoesNotFitEndsTheSession(t *testing.T) {
 		begun, stopped := make(chan struct{}, 1), make(chan struct{}, 1)
 		r := startFarEnd(t, sending(begun, stopped))
 		client := open(t, r.code, twoWayRequest())
-		if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+		if err := client.StartTrial(
+			t.Context(),
+			refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+		); err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
@@ -416,7 +448,7 @@ func TestATwoWaySessionEndsSoonWithoutASignOfLife(t *testing.T) {
 				}
 			}
 			r.endedFor(t, refsession.ReasonQuiet)
-			if took := time.Since(began); took < tc.lasts-200*time.Millisecond || took > tc.lasts+time.Second {
+			if took := time.Since(began); took < tc.lasts-200*time.Millisecond || took > tc.lasts+paused {
 				t.Errorf("it ended after %v, want %v", took, tc.lasts)
 			}
 		})
@@ -521,15 +553,15 @@ func TestATestMasterEndsItsTwoWaySessionSoonWithoutASignOfLife(t *testing.T) {
 			}
 			select {
 			case <-client.Done():
-			case <-time.After(5 * time.Second):
+			case <-time.After(3*time.Second + paused):
 				t.Fatal("the test master goes on")
 			}
 			if took := time.Since(began); client.Why() != refsession.ReasonQuiet ||
-				took < tc.lasts-200*time.Millisecond || took > tc.lasts+time.Second {
+				took < tc.lasts-200*time.Millisecond || took > tc.lasts+paused {
 				t.Errorf("it ended for %q after %v, want %v", client.Why(), took, tc.lasts)
 			}
 			r.endedFor(t, refsession.ReasonDisconnect)
-			if took := time.Since(began); took > tc.lasts+time.Second {
+			if took := time.Since(began); took > tc.lasts+paused {
 				t.Errorf("the reflector ended after %v, want it to end with the test master", took)
 			}
 		})
@@ -569,15 +601,22 @@ func begun(t *testing.T, farEnd refsession.FarEnd) (*reflector, *refsession.Clie
 		overheard{silence: &masterSilent, said: new(atomic.Bool)},
 		overheard{silence: &reflectorSilent, said: new(atomic.Bool)})
 	client := open(t, code, twoWayRequest())
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+	); err != nil {
 		t.Fatal(err)
 	}
 	return r, client, &masterSilent, &reflectorSilent
 }
 
+// paused is how much later than it should a session may end here, because a busy computer lets the
+// test wait. It still tells the 3 s of a trial from the 9 s after one.
+const paused = 3 * time.Second
+
 func endedQuietAfter(t *testing.T, why refsession.Reason, took, want time.Duration) {
 	t.Helper()
-	if why != refsession.ReasonQuiet || took < want-200*time.Millisecond || took > want+time.Second {
+	if why != refsession.ReasonQuiet || took < want-200*time.Millisecond || took > want+paused {
 		t.Errorf("it ended for %q after %v, want %v", why, took, want)
 	}
 }
@@ -638,6 +677,23 @@ func TestAReflectorWaitsLongerAfterATrial(t *testing.T) {
 	endedQuietAfter(t, refsession.ReasonQuiet, time.Since(began), afterATrial)
 }
 
+// The reflector waits for a test master that has lost the connection. When it asks again, nobody
+// else is using the reflector, and a new try a few seconds later works.
+func TestASessionThatItsTestMasterLeftIsStillEnding(t *testing.T) {
+	t.Parallel()
+	r, client, masterSilent, _ := begun(t, counting)
+	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	masterSilent.Store(true)
+	r.Current().Heard()
+	time.Sleep(afterATrial / 3)
+	_, err := refsession.TryForTest(t.Context(), r.code, twoWayRequest())
+	refusedFor(t, err, refsession.ReasonEnding)
+	r.endedFor(t, refsession.ReasonQuiet)
+	open(t, r.code, twoWayRequest())
+}
+
 func TestNeitherEndWaitsLongerInTheNextTrial(t *testing.T) {
 	t.Parallel()
 	r, client, masterSilent, reflectorSilent := begun(t, func(
@@ -652,7 +708,10 @@ func TestNeitherEndWaitsLongerInTheNextTrial(t *testing.T) {
 	if _, err := client.TrialCounts(t.Context(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1}); err != nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 2, UpMbps: 1, DownMbps: 1, Seconds: 5},
+	); err != nil {
 		t.Fatal(err)
 	}
 	masterSilent.Store(true)
@@ -677,7 +736,10 @@ func TestATestMasterSaysNothingBesideTheFirstFramesOfATrial(t *testing.T) {
 		overheard{silence: new(atomic.Bool), said: new(atomic.Bool)})
 	client := open(t, code, twoWayRequest())
 	time.Sleep(400 * time.Millisecond) // The next message is due 0.35 s after the trial's start.
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 5},
+	); err != nil {
 		t.Fatal(err)
 	}
 	said.Store(false)

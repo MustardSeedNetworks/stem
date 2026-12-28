@@ -70,6 +70,16 @@ func (s *Session) over() bool {
 	return s.why != ""
 }
 
+// leftBy is whether s is left over from a test master at peer that has gone: it asks for another
+// session, and its sign of life in s is overdue. s ends by itself a few seconds later.
+func (s *Session) leftBy(peer netip.Addr) bool {
+	every := aliveEvery
+	if s.Request.TwoWay != nil {
+		every = twoWayAliveEvery
+	}
+	return s.Peer == peer && time.Since(s.master.last()) > every+time.Second
+}
+
 // Done is closed when the session has ended.
 func (s *Session) Done() <-chan struct{} { return s.ended }
 

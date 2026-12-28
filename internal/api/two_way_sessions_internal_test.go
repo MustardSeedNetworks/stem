@@ -156,7 +156,7 @@ func TestAReflectorRunsItsHalfOfATrial(t *testing.T) {
 	}
 	r := newTwoWayReflector(far)
 	client := r.open(t)
-	counts, err := countedTrial(t, client, refsession.Trial{Number: 1, UpMbps: 100, DownMbps: 759})
+	counts, err := countedTrial(t, client, refsession.Trial{Number: 1, UpMbps: 100, DownMbps: 759, Seconds: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestATrialAtTheFullRateHasNoRoomForATag(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = client.Close() }()
-	_, err = countedTrial(t, client, refsession.Trial{Number: 1, UpMbps: full, DownMbps: full})
+	_, err = countedTrial(t, client, refsession.Trial{Number: 1, UpMbps: full, DownMbps: full, Seconds: 1})
 	if failed, ok := errors.AsType[*refsession.TrialError](err); !ok || failed.Failure != refsession.TrialLink {
 		t.Errorf("a tag on a full link: %v, want %s", err, refsession.TrialLink)
 	}
@@ -212,7 +212,7 @@ func TestATestMasterIsToldWhyTheFarEndDidNotRun(t *testing.T) {
 	} {
 		r := newTwoWayReflector(nil)
 		r.openErr = err
-		_, got := countedTrial(t, r.open(t), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1})
+		_, got := countedTrial(t, r.open(t), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 1})
 		if failed, ok := errors.AsType[*refsession.TrialError](got); !ok || failed.Failure != want {
 			t.Errorf("%v: the test master was told %v, want %s", err, got, want)
 		}
@@ -223,7 +223,7 @@ func TestATestMasterIsToldWhyTheFarEndDidNotRun(t *testing.T) {
 func TestATrialNeedsAnotherPortThanTheReflector(t *testing.T) {
 	r := newTwoWayReflector(nil)
 	r.reflectorPort = func() uint16 { return refsession.TwoWayPort }
-	_, err := countedTrial(t, r.open(t), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1})
+	_, err := countedTrial(t, r.open(t), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 1})
 	if failed, ok := errors.AsType[*refsession.TrialError](err); !ok || failed.Failure != refsession.TrialNoPort {
 		t.Errorf("a reflector on port %d: %v", refsession.TwoWayPort, err)
 	}
@@ -254,7 +254,7 @@ func TestATrialThatCannotBeTidiedUpStillCounts(t *testing.T) {
 		},
 		closes: func() error { return errors.New("the port is still held") },
 	})
-	counts, err := countedTrial(t, r.open(t), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1})
+	counts, err := countedTrial(t, r.open(t), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 1})
 	if err != nil || counts.Sent != 9 || counts.Received != 7 {
 		t.Errorf("counts %+v, %v", counts, err)
 	}
@@ -282,7 +282,10 @@ func TestATrialThatEndsWithItsSessionStopsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+	if err = client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 1},
+	); err != nil {
 		t.Fatal(err)
 	}
 	_ = client.Close()
@@ -305,7 +308,10 @@ func TestALinkThatDoesNotAnswerEndsTheTrial(t *testing.T) {
 		return "eth1", linkspeed.Speed{Mbps: 1000}
 	}
 	client := r.open(t)
-	if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 900}); err != nil {
+	if err := client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 900, Seconds: 1},
+	); err != nil {
 		t.Fatal(err)
 	}
 	hangs.Store(true)
@@ -322,7 +328,12 @@ func TestALinkThatDoesNotAnswerEndsTheTrial(t *testing.T) {
 
 	hangs.Store(false)
 	far.sent.Store(0)
-	if client = r.open(t); client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}) != nil {
+	if client = r.open(
+		t,
+	); client.StartTrial(
+		t.Context(),
+		refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 1},
+	) != nil {
 		t.Fatal("no second trial")
 	}
 	hangs.Store(true)
@@ -345,7 +356,10 @@ func TestATrialEndsWhenItsLinkBecomesTooSlow(t *testing.T) {
 	} {
 		r := newTwoWayReflector(&standInFarEnd{run: untilTold})
 		client := r.open(t)
-		if err := client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 900}); err != nil {
+		if err := client.StartTrial(
+			t.Context(),
+			refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 900, Seconds: 1},
+		); err != nil {
 			t.Fatal(err)
 		}
 		r.speed.Store(&tc.speed)
@@ -404,7 +418,10 @@ func TestATrialThatDoesNotEndIsLeftBehind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = client.StartTrial(t.Context(), refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1}); err != nil {
+			if err = client.StartTrial(
+				t.Context(),
+				refsession.Trial{Number: 1, UpMbps: 1, DownMbps: 1, Seconds: 1},
+			); err != nil {
 				t.Fatal(err)
 			}
 			_ = client.Close()

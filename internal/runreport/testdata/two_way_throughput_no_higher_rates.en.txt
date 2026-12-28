@@ -1,0 +1,93 @@
+# Network test report
+[fail] FAIL | Two-way throughput: Frame loss to the reflector 36.3001 % (limit 0.1000 %).
+
+## Summary
+
+
+Test | Main figure | Result
+Two-way throughput | No pair of rates that holds | FAIL
+
+## Job details
+Customer: Example Clinic
+Site: Riverside
+Circuit: EX-10452
+Technician: A. Example
+
+Typed in by the person who made this report. Stem does not check them.
+
+## Run details
+Started: 2026-12-22 09:00:04 UTC-07:00
+Ended: 2026-12-22 09:19:31 UTC-07:00
+Signed-in account: admin
+Interface: enp3s0
+Link speed: 1000 Mbps, reported by the driver
+Packet path in the test computer: XDP (native, zero-copy)
+Reflector: 192.0.2.20, port 3843 (the paired reflector: it proved itself with its certificate just before each test, which does not show who answered during the test)
+Reflector certificate: 0A:1B:2C:3D
+Stem version: 0.55.0, commit 0000000
+Run ID: run-1
+
+## Two-way throughput
+[fail] FAIL | Frame loss to the reflector 36.3001 % (limit 0.1000 %).
+Method: UDP frames in both directions at the same time, each at its own rate: this computer to a paired reflector, and the reflector a stream of its own back. Neither returns the other's frames.
+Pass or fail: Passes when both directions keep within the loss you allow at the rates you entered, together in one trial. Fails when a direction clearly loses more there, or when its delay grows by more than 20 ms, 0.1 % of the measured time and three times the standard error of that growth together: the path then delivers more slowly than the frames are sent, and a queue holds the rest. When only the delay grew, the trial is run again for 60 s or longer, and a rate fails for that reason only when the same direction ends that way in two such long trials in a row. If it is one direction in one trial and the other in the next until the repeats run out, the test is inconclusive. The trials after them are as long. In simulation, up to 0.9 % of the tests still failed on a path that carries the rates but whose delay wanders by 60 ms. Loss that one of the two computers may have caused itself is not held against the path: the test is then inconclusive, as it is when a computer cannot tell what it dropped or sent less than 99 % of a rate without a clear loss, or when frames arrived from fewer than 5 of the 20 parts. Such a trial is repeated up to three times.
+Standard: Stem's own method. RFC 2544 section 14 describes tests in both directions with equal rates, and no search with a rate for each.
+Rate to the reflector: 100 Mbit/s
+Rate from the reflector: 20 Mbit/s
+Frame size: 1518 bytes
+Time per trial: 60 s
+Packet path in the test computer: XDP (native, zero-copy)
+
+### Against the limits
+Limit | Allowed | Worst measured | Result
+Frame loss to the reflector, at the rates entered | 0.1000 % | 36.3001 % | Fail
+Frame loss from the reflector, at the rates entered | 0 % | 0 % | Pass
+
+### At the rates entered, both directions at once
+Figure | To the reflector | From the reflector
+Target rate | 100.00 Mbit/s | 20.00 Mbit/s
+Rate sent | 100.00 Mbit/s | 20.00 Mbit/s
+Rate that arrived | 63.70 Mbit/s | 20.00 Mbit/s
+Measured time | 60 s | 60 s
+Frames sent | 494,071 | 98,814
+Frames due but not sent, because the sender was too slow | 0 | 0
+Frames that arrived | 314,723 | 98,814
+Loss | 36.3001 % | 0 %
+Frames that the receiving computer dropped itself, in the whole trial | 0 | 0
+How much longer the last frames took than the first | 0 ms | 0 ms
+
+### Held together for 60 s, but no higher rate could be checked: not a result
+Figure | To the reflector | From the reflector
+Target rate | 63.64 Mbit/s | 20.00 Mbit/s
+Rate sent | 63.64 Mbit/s | 20.00 Mbit/s
+Rate that arrived | 63.64 Mbit/s | 20.00 Mbit/s
+Measured time | 60 s | 60 s
+Frames sent | 314,408 | 98,814
+Frames due but not sent, because the sender was too slow | 0 | 0
+Frames that arrived | 314,408 | 98,814
+Loss | 0 % | 0 %
+Frames that the receiving computer dropped itself, in the whole trial | 0 | 0
+How much longer the last frames took than the first | 0 ms | 0 ms
+
+Which lower rates the path carries was not found. From the reflector, this computer cannot tell how many frames it dropped itself, so nobody can say what the network lost.
+
+Rates are information rates: frame bits, without preamble or gap.
+
+The test ran in a session with the paired reflector, which Stem identified by its certificate. The result is that reflector's.
+
+## What these tests do not show
+Two-way throughput: Not the delay itself, or a rate above the one you enter. It does not say where on the path frames are lost. A rate that is only a little above what the path carries fills a queue too slowly to be noticed. The result says how far above it had to be for this run to notice. On a path that lets a burst through first, that can be more. A delay that jumps by 50 ms once, as when the route changes, can look like a queue in a trial of a few seconds, but not in one of 60 s. The lowest rate is 0.2 Mbps.
+
+UDP over IPv4, except RFC 6349 TCP throughput, which is TCP. No test sends Ethernet OAM.
+
+Every delay is a round trip, and every loss may be on the way out or on the way back. RFC 6349 TCP throughput measures each way by itself, but its delays are round trips too. Two-way throughput counts the loss of each way by itself and gives no delay.
+
+## Signature
+Signed by: The computer that holds the run record
+Key fingerprint (SHA-256): AA:BB:CC
+Run record (SHA-256): 59f60418e1714ae0ccf7abc84ef8f3b2f1ea88e7de2474d67de81f1d482245d9
+To check this file: stem report verify FILE
+
+The signature shows that this file has not changed since the Stem signed it. It does not show that the measurement is right, or who ran the test. A PDF reader reports the signer as unknown, because each Stem makes its own key: compare the fingerprint with the one the Stem's owner gives you.
+
+Signed by the computer that holds the run record | Page 1 of 2

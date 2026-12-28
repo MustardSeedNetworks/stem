@@ -28,26 +28,26 @@ type Reflector interface {
 // Master sends this computer's half of a trial and counts the other's.
 type Master func(trial *dataplane.TwoWayTrial) (*dataplane.TwoWayOutcome, error)
 
-// Ends runs the trials of test at both ends. lineMbps is the rate that master takes percents of.
-func Ends(reflector Reflector, master Master, test Test, lineMbps float64) Runner {
+// Ends runs trials with frames of frameBytes at both ends. lineMbps is the rate that master takes percents of.
+func Ends(reflector Reflector, master Master, frameBytes int, lineMbps float64) Runner {
 	return func(ctx context.Context, trial refsession.Trial) (*Trial, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		// Whoever does not answer in time ends the session.
-		takes := refsession.TwoWay{Seconds: test.Seconds}.TrialTakes()
+		takes := refsession.TwoWay{Seconds: trial.Seconds}.TrialTakes()
 		ctx, cancel := context.WithTimeout(ctx, takes+trialSetup)
 		defer cancel()
 		if err := reflector.StartTrial(ctx, trial); err != nil {
 			return nil, fmt.Errorf("start trial %d: %w", trial.Number, err)
 		}
-		size, err := frameSize(test.FrameSize)
+		size, err := frameSize(frameBytes)
 		if err != nil {
 			return nil, err
 		}
 		here, err := master(&dataplane.TwoWayTrial{
-			Number: trial.Number, FrameSize: size, RatePct: linePct(trial.UpMbps, test.FrameSize, lineMbps),
-			Warmup: refsession.TwoWayWarmup, Measured: time.Duration(test.Seconds) * time.Second,
+			Number: trial.Number, FrameSize: size, RatePct: linePct(trial.UpMbps, frameBytes, lineMbps),
+			Warmup: refsession.TwoWayWarmup, Measured: time.Duration(trial.Seconds) * time.Second,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("run trial %d: %w", trial.Number, err)
@@ -66,7 +66,7 @@ func Ends(reflector Reflector, master Master, test Test, lineMbps float64) Runne
 		return Of(trial, refsession.TrialCounts{
 			Sent: here.Sent, NotSent: here.NotSent, Uneven: here.Uneven, Seconds: here.Seconds,
 			Received: here.Received, Duplicates: here.Duplicates, Foreign: here.Foreign,
-			Dropped: here.Dropped, Overlapped: here.Overlapped,
+			Dropped: here.Dropped, Delay: DelayOf(here.Delays), Overlapped: here.Overlapped,
 		}, there), nil
 	}
 }

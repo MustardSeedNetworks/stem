@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"math"
 	"net"
 	"net/netip"
 	"strconv"
@@ -105,6 +106,16 @@ func arrived(t *testing.T, wire int) int {
 	}
 }
 
+// staysAsLate is that every part of a trial has frames, and none much later than the first.
+func staysAsLate(t *testing.T, name string, parts []DelayPart) {
+	t.Helper()
+	for i, part := range parts {
+		if beside := part.MeanMs - parts[0].MeanMs; part.Frames == 0 || math.Abs(beside) > 100 {
+			t.Errorf("%s: part %d has %d frames, %v ms later than the first", name, i, part.Frames, beside)
+		}
+	}
+}
+
 func TestEachEndOfATwoWayTrialCountsTheOthersFrames(t *testing.T) {
 	requireRoot(t)
 	addVethPair(t, 1)
@@ -127,6 +138,7 @@ func TestEachEndOfATwoWayTrialCountsTheOthersFrames(t *testing.T) {
 			t.Errorf("%s: sent %d, received %d, dropped %d by this computer",
 				name, way.from.Sent, way.to.Received, *way.to.Dropped)
 		}
+		staysAsLate(t, name, way.to.Delays)
 		if !way.to.Heard || !way.to.Overlapped || way.to.Foreign != 0 || way.to.Duplicates != 0 {
 			t.Errorf("%s: %+v", name, *way.to)
 		}

@@ -103,7 +103,7 @@ func twoWayParameters() []Parameter {
 		{
 			Name: "Duration", Setting: "twoWay.duration", Flag: "--duration",
 			Type: "number (seconds)", Default: "60", Required: false,
-			TechDesc:   "Measured time of each trial; a search takes several trials and at most an hour",
+			TechDesc:   "Measured time of each trial; under 60 s, a last one of 60 s confirms the rates",
 			LaymanDesc: "How long each attempt runs",
 			Example:    "30",
 		},

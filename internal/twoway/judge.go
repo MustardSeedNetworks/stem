@@ -30,6 +30,8 @@ const (
 	ReceiverDropped Doubt = "receiver_dropped"
 	// DropsUnknown is a receiving computer that cannot say what it dropped.
 	DropsUnknown Doubt = "drops_unknown"
+	// DelayUnknown is too few frames to say whether they came later and later.
+	DelayUnknown Doubt = "delay_unknown"
 	// NotTogether is a direction that was measured without the other's load.
 	NotTogether Doubt = "not_together"
 	// Unsteady is a path that no longer carried together what it carried before.
@@ -41,6 +43,17 @@ const (
 // minSentPct is how much of its rate a sender has to keep, as in Stem's other tests.
 const minSentPct = 99.0
 
+// How much the delay may grow in a trial of a path that carries the rate: a fixed time for what
+// the two computers add unevenly, a share of the trial's length, because the clocks of the two
+// computers drift apart, and some times its own uncertainty, which is large on a path whose delay
+// varies. A rate that is too high by more shows, even if a queue delivers all of its frames in the end.
+const (
+	delayRoomMs     = 20.0
+	delayRoomShare  = 0.001
+	delayRoomUnsure = 3
+	msPerSecond     = 1000
+)
+
 // Way is what one direction did in a trial.
 type Way struct {
 	// Mbps is the rate that was asked for, in bits of whole frames.
@@ -51,6 +64,8 @@ type Way struct {
 	Received, Duplicates, Foreign uint64
 	// Dropped is nil when the receiver cannot tell.
 	Dropped *uint64
+	// Delay is by how much the frames came later and later, or nil when too few arrived.
+	Delay *refsession.DelayGrowth
 	// Overlapped is whether the receiver had frames of this direction before it measured.
 	Overlapped bool
 }
@@ -79,6 +94,36 @@ func (w *Way) DeliveredMbps(frameSize int) float64 {
 	return w.mbps(min(w.Received, w.Sent), frameSize)
 }
 
+// carriedMbps is about what the path carries: the rate that arrived, or less when the frames of
+// the trial came later and later and so needed longer than they were sent in.
+func (w *Way) carriedMbps(frameSize int) float64 {
+	measured := w.Seconds * msPerSecond
+	if w.Delay == nil || w.Delay.GrowthMs <= 0 || measured <= 0 {
+		return w.DeliveredMbps(frameSize)
+	}
+	return w.DeliveredMbps(frameSize) * measured / (measured + w.Delay.GrowthMs)
+}
+
+// mostMbps is the most that the path can carry by a trial in which nothing was lost and the
+// frames came later and later: what it delivered, if the delay grew as little as it may have.
+func (w *Way) mostMbps(frameSize int) float64 {
+	measured := w.Seconds * msPerSecond
+	grew := max(0, w.Delay.GrowthMs-delayRoomUnsure*w.Delay.UncertainMs)
+	return w.DeliveredMbps(frameSize) * measured / (measured + grew)
+}
+
+// delayRoom is how much the delay may grow in this trial, in ms. Delay is known.
+func (w *Way) delayRoom() float64 {
+	return delayRoomMs + delayRoomShare*w.Seconds*msPerSecond + delayRoomUnsure*w.Delay.UncertainMs
+}
+
+// unseenPct is by how much the rate could have been above what the path carries without being
+// noticed in this trial, in percent. The trial held.
+func (w *Way) unseenPct() float64 {
+	const percent = 100
+	return percent * w.delayRoom() / (w.Seconds * msPerSecond)
+}
+
 // SentMbps is the rate that was sent.
 func (w *Way) SentMbps(frameSize int) float64 { return w.mbps(w.Sent, frameSize) }
 
@@ -90,7 +135,8 @@ func (w *Way) mbps(frames uint64, frameSize int) float64 {
 	return float64(frames) * float64(frameSize) * bitsPerByte / w.Seconds / perMega
 }
 
-// holds is whether the network lost no more than allowedPct. The doubt is why nobody can say.
+// holds is whether the network lost no more than allowedPct and delivered the frames as fast as
+// they were sent. The doubt is why nobody can say.
 // Frames that one of the two computers may have cost are never held against the network, and
 // never taken for a pass either.
 func (w *Way) holds(allowedPct float64) (bool, Doubt) {
@@ -109,8 +155,10 @@ func (w *Way) holds(allowedPct float64) (bool, Doubt) {
 		return false, ""
 	case w.fellShort():
 		return false, SentTooLittle
+	case w.LossPct() <= allowedPct && w.Delay == nil:
+		return false, DelayUnknown
 	case w.LossPct() <= allowedPct:
-		return true, ""
+		return w.Delay.GrowthMs <= w.delayRoom(), ""
 	case lossBeside(*w.Dropped) <= allowedPct:
 		return false, ReceiverDropped
 	default:
@@ -136,7 +184,7 @@ func Of(trial refsession.Trial, master, far refsession.TrialCounts) *Trial {
 		return Way{
 			Mbps: mbps, Sent: from.Sent, NotSent: from.NotSent, Uneven: from.Uneven, Seconds: from.Seconds,
 			Received: to.Received, Duplicates: to.Duplicates, Foreign: to.Foreign, Dropped: to.Dropped,
-			Overlapped: to.Overlapped,
+			Delay: to.Delay, Overlapped: to.Overlapped,
 		}
 	}
 	return &Trial{

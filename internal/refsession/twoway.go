@@ -49,11 +49,11 @@ type TwoWay struct {
 	UpMbps float64 `json:"upMbps"`
 	// FrameSize is of every frame, in bytes, with its checksum.
 	FrameSize int `json:"frameSize"`
-	// Seconds is how long the measured part of a trial is.
+	// Seconds is how long the measured part of the longest trial is.
 	Seconds int `json:"seconds"`
 }
 
-// TrialTakes is how long a trial of w lasts at most. The reflector's half begins with the
+// TrialTakes is how long the longest trial of w lasts at most. The reflector's half begins with the
 // test master's first frame, for which it waits as long as a warm-up lasts.
 func (w TwoWay) TrialTakes() time.Duration {
 	return TwoWayWarmup + TwoWayWarmup + time.Duration(w.Seconds)*time.Second + TwoWayWarmup + twoWayLate
@@ -71,6 +71,8 @@ type Trial struct {
 	Number   uint32  `json:"number"`
 	UpMbps   float64 `json:"upMbps"`
 	DownMbps float64 `json:"downMbps"`
+	// Seconds is how long its measured part is, at most the session's.
+	Seconds int `json:"seconds"`
 }
 
 // TrialCounts is what the reflector sent and received in a trial, or why there is
@@ -96,14 +98,23 @@ type TrialCounts struct {
 	// Dropped is lost in this computer's own socket, or nil when it cannot say: loss is then
 	// not known to be the network's. A message without it is refused.
 	Dropped *uint64 `json:"dropped"`
+	// Delay is nil when too few frames arrived. A message without it is refused.
+	Delay *DelayGrowth `json:"delay"`
 	// Overlapped is whether the other end's frames were here before this end measured.
 	Overlapped bool `json:"overlapped"`
 }
 
-// whole is whether c can be of a whole trial of w. A computer that ends the measured part more
-// than a second late has not kept the rate.
-func (c TrialCounts) whole(w TwoWay) bool {
-	return c.Sent+c.NotSent > 0 && c.Seconds >= float64(w.Seconds) && c.Seconds <= float64(w.Seconds)+1
+// DelayGrowth is by how much the frames came later and later while a trial was measured, and by
+// how much that may be off, because the delay also varies.
+type DelayGrowth struct {
+	GrowthMs    float64 `json:"growthMs"`
+	UncertainMs float64 `json:"uncertainMs"`
+}
+
+// whole is whether c can be of a whole trial of seconds. A computer that ends the measured part
+// more than a second late has not kept the rate.
+func (c TrialCounts) whole(seconds int) bool {
+	return c.Sent+c.NotSent > 0 && c.Seconds >= float64(seconds) && c.Seconds <= float64(seconds)+1
 }
 
 // TrialFailure is why the reflector has no counts of a trial.
@@ -215,7 +226,8 @@ func (s *Session) beginTrial(body []byte) error {
 	}
 	if s.Request.TwoWay == nil || s.inTrial || t.Number <= s.lastTrial ||
 		!canPace(t.UpMbps) || t.UpMbps > s.Request.TwoWay.UpMbps ||
-		!canPace(t.DownMbps) || t.DownMbps > s.Request.RateMbps {
+		!canPace(t.DownMbps) || t.DownMbps > s.Request.RateMbps ||
+		t.Seconds <= 0 || t.Seconds > s.Request.TwoWay.Seconds {
 		return errProtocol
 	}
 	s.inTrial, s.lastTrial = true, t.Number
@@ -274,16 +286,23 @@ func readTrialAnswer(kind messageType, body []byte) (trialAnswer, error) {
 		TrialCounts
 
 		Dropped json.RawMessage `json:"dropped"`
+		Delay   json.RawMessage `json:"delay"`
 	}
 	if err := decodeBody(body, &said); err != nil {
 		return trialAnswer{}, err
 	}
-	// Decoded at once, a count that is missing would read as one that is not known.
-	if said.Dropped == nil {
+	// Decoded at once, a figure that is missing would read as one that is not known.
+	if said.Dropped == nil || said.Delay == nil {
 		return trialAnswer{}, errProtocol
 	}
+	var delay struct{ GrowthMs, UncertainMs *float64 }
 	answer := trialAnswer{counts: said.TrialCounts}
-	return answer, decodeBody(said.Dropped, &answer.counts.Dropped)
+	err := errors.Join(decodeBody(said.Dropped, &answer.counts.Dropped), decodeBody(said.Delay, &delay))
+	// Half a figure is not known either, and must not read as a delay that did not grow.
+	if delay.GrowthMs != nil && delay.UncertainMs != nil && *delay.UncertainMs >= 0 {
+		answer.counts.Delay = &DelayGrowth{GrowthMs: *delay.GrowthMs, UncertainMs: *delay.UncertainMs}
+	}
+	return answer, err
 }
 
 // takeTrialAnswer keeps an answer for [Client.trialAnswer], and is false for one that it
@@ -315,6 +334,7 @@ func (c *Client) StartTrial(ctx context.Context, t Trial) error {
 	if !answer.listening {
 		return &TrialError{Failure: answer.counts.Failure}
 	}
+	c.begun = t
 	c.reflector.rests.Store(false)
 	// It heard this end just now: no message is due before the trial's first frames can say so.
 	c.answered.heard()
@@ -345,7 +365,7 @@ func (c *Client) TrialCounts(ctx context.Context, number uint32) (TrialCounts, e
 	if answer.counts.Failure != "" {
 		return TrialCounts{}, &TrialError{Failure: answer.counts.Failure}
 	}
-	if c.twoWay == nil || !answer.counts.whole(*c.twoWay) {
+	if !answer.counts.whole(c.begun.Seconds) {
 		return TrialCounts{}, &TrialError{Failure: TrialFailed}
 	}
 	return answer.counts, nil

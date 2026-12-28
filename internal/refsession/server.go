@@ -391,7 +391,7 @@ func (s *Server) begin(ctx context.Context, conn net.Conn, peer netip.Addr, r Re
 	switch {
 	case s.refusing != "":
 		return nil, s.refusing
-	case s.current != nil && s.current.over():
+	case s.current != nil && (s.current.over() || s.current.leftBy(peer)):
 		return nil, ReasonEnding
 	case s.current != nil:
 		return nil, ReasonBusy
@@ -402,6 +402,7 @@ func (s *Server) begin(ctx context.Context, conn net.Conn, peer netip.Addr, r Re
 		conn: conn, tokens: map[token]time.Time{}, ended: make(chan struct{}), farEnd: s.farEnd,
 	}
 	session.ctx, session.cancel = context.WithCancel(ctx)
+	session.Heard()
 	s.current = session
 	return session, ""
 }

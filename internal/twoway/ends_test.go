@@ -45,8 +45,9 @@ func (e *ends) TrialCounts(_ context.Context, number uint32) (refsession.TrialCo
 }
 
 func (e *ends) run(ctx context.Context) (*twoway.Trial, error) {
-	test := twoway.Test{Asked: rates(100, 50), FrameSize: 1000, Seconds: 10}
-	return twoway.Ends(e, e.master, test, 1000)(ctx, refsession.Trial{Number: 3, UpMbps: 100, DownMbps: 50})
+	return twoway.Ends(e, e.master, 1000, 1000)(ctx, refsession.Trial{
+		Number: 3, UpMbps: 100, DownMbps: 50, Seconds: 10,
+	})
 }
 
 // The reflector listens before anything is sent, and counts once it has been.
@@ -81,7 +82,7 @@ func TestAReflectorThatComesTooLateSpoilsTheTrial(t *testing.T) {
 	none := uint64(0)
 	e := ends{here: dataplane.TwoWayOutcome{Seconds: 10, Heard: true, Dropped: &none}}
 	test := twoway.Test{Asked: rates(100, 50), FrameSize: 1000, Seconds: 10}
-	found, err := twoway.Run(t.Context(), test, twoway.Ends(&e, e.master, test, 1000))
+	found, err := twoway.Run(t.Context(), test, twoway.Ends(&e, e.master, test.FrameSize, 1000))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -96,6 +96,9 @@
       "fromReflector": "Desde el reflector",
       "asked": "Con las tasas indicadas, en los dos sentidos a la vez",
       "held": "Las tasas más altas halladas que la ruta admite a la vez",
+      "noHigher": "Tasas que la ruta admitió a la vez durante {{seconds}} s; no se pudo comprobar ninguna superior, así que no son un resultado",
+      "unconfirmed": "Tasas que la ruta solo admitió a la vez en ensayos de {{seconds}} s: no confirmadas, así que no son un resultado",
+      "measuredTime": "Tiempo medido",
       "target": "Tasa objetivo",
       "sentRate": "Tasa enviada",
       "arrivedRate": "Tasa que llegó",
@@ -104,9 +107,12 @@
       "arrived": "Tramas que llegaron",
       "loss": "Pérdida",
       "receiverDropped": "Tramas que descartó el propio equipo receptor, en todo el ensayo",
+      "delayGrowth": "Cuánto más tardaron las últimas tramas que las primeras",
       "notKnown": "No se sabe",
       "noLowerRates": "No se pudo determinar qué tasas menores admite la ruta. {{why}}",
-      "sharedCapacity": "Un sentido admitió más en cuanto se redujo el otro: los dos comparten algo en la ruta o en uno de los dos equipos. Por eso, las tasas halladas son solo una de las combinaciones que admite la ruta."
+      "sharedCapacity": "Un sentido admitió más en cuanto se redujo el otro: los dos comparten algo en la ruta o en uno de los dos equipos. Por eso, las tasas halladas son solo una de las combinaciones que admite la ruta.",
+      "noticed": "Esta prueba solo podía detectar que una tasa era demasiado alta si superaba en al menos un {{pct}} % la que admite la ruta. Si la ruta deja pasar primero una ráfaga, puede hacer falta más.",
+      "repeated": "Ensayos repetidos porque las tramas llegaban cada vez más tarde: {{count}}."
     },
     "hostDelay": "Este equipo pudo añadir por sí mismo hasta {{mean}} ms a un retardo medio y hasta {{max}} ms a un máximo.",
     "hostLimited": "El equipo de prueba se detuvo hasta {{ms}} ms, suficiente por sí solo para superar los límites de retardo. Repita la prueba en un equipo sin carga para medir la ruta.",
