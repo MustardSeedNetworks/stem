@@ -116,10 +116,10 @@ function Direction({ title, rate }: { title: string; rate: Rate }) {
   const figure = (value: number, unit: string, digits: number): string =>
     `${value.toLocaleString(locale, { maximumFractionDigits: digits })}\u00a0${unit}`;
   const figures: [FigureKey, string][] = [
-    ['measuredTime', figure(rate.seconds, 's', 0)],
     ['target', figure(rate.mbps, 'Mbps', 2)],
     ['sentRate', figure(rate.sentMbps, 'Mbps', 2)],
     ['arrivedRate', figure(rate.deliveredMbps, 'Mbps', 2)],
+    ['measuredTime', figure(rate.seconds, 's', 0)],
     ['sent', count(rate.sent)],
     ['notSent', count(rate.notSent)],
     ['arrived', count(rate.received)],
@@ -151,10 +151,10 @@ function Direction({ title, rate }: { title: string; rate: Rate }) {
 }
 
 type FigureKey =
-  | 'measuredTime'
   | 'target'
   | 'sentRate'
   | 'arrivedRate'
+  | 'measuredTime'
   | 'sent'
   | 'notSent'
   | 'arrived'

@@ -85,10 +85,10 @@ func (p *page) twoWayRates(title string, toReflector, fromReflector *twoway.Rate
 		return func(r *twoway.Rate) string { return p.count(value(r)) }
 	}
 	p.table(title, []report.Row{
-		both("measuredTime", func(r *twoway.Rate) string { return strconv.Itoa(r.Seconds) + " s" }),
 		both("pathTarget", mbps(func(r *twoway.Rate) float64 { return r.Mbps })),
 		both("pathSent", mbps(func(r *twoway.Rate) float64 { return r.SentMbps })),
 		both("rateArrived", mbps(func(r *twoway.Rate) float64 { return r.DeliveredMbps })),
+		both("measuredTime", func(r *twoway.Rate) string { return strconv.Itoa(r.Seconds) + " s" }),
 		both("framesSent", frames(func(r *twoway.Rate) uint64 { return r.Sent })),
 		both("framesNotSent", frames(func(r *twoway.Rate) uint64 { return r.NotSent })),
 		both("framesArrived", frames(func(r *twoway.Rate) uint64 { return r.Received })),

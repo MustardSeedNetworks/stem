@@ -90,10 +90,10 @@ describe('the result of a two-way test', () => {
   it('shows what each direction sent, could not send and lost at the rates entered', () => {
     show(notKept, 'fail');
     expect(rows('asked')).toEqual([
-      ['Measured time', '60 s', '60 s'],
       ['Target rate', '100 Mbps', '50 Mbps'],
       ['Rate sent', '99.88 Mbps', '50 Mbps'],
       ['Rate that arrived', '80 Mbps', '50 Mbps'],
+      ['Measured time', '60 s', '60 s'],
       ['Frames sent', '998,765', '1,000,000'],
       ['Frames due but not sent, because the sender was too slow', '1,235', '0'],
       ['Frames that arrived', '800,000', '1,000,000'],
@@ -101,7 +101,7 @@ describe('the result of a two-way test', () => {
       ['Frames that the receiving computer dropped itself, in the whole trial', 'Not known', '7'],
       ['How much longer the last frames took than the first', 'Not known', '182 ms'],
     ]);
-    expect(rows('held')[1]).toEqual(['Target rate', '80 Mbps', '50 Mbps']);
+    expect(rows('held')[0]).toEqual(['Target rate', '80 Mbps', '50 Mbps']);
     expect(screen.getByText(/the two share something/)).toBeVisible();
     expect(screen.getByText(/at least 0\.14% above/)).toBeVisible();
     expect(screen.getByText(/came later and later: 2\./)).toBeVisible();
@@ -170,10 +170,8 @@ describe('the result of a two-way test', () => {
     );
     expect(screen.queryByTestId('two-way-held')).toBeNull();
     expect(screen.getByText(title)).toBeVisible();
-    expect(rows('unconfirmed').slice(0, 2)).toEqual([
-      ['Measured time', `${seconds} s`, `${seconds} s`],
-      ['Target rate', '80 Mbps', '80 Mbps'],
-    ]);
+    expect(rows('unconfirmed')).toContainEqual(['Target rate', '80 Mbps', '80 Mbps']);
+    expect(rows('unconfirmed')).toContainEqual(['Measured time', `${seconds} s`, `${seconds} s`]);
     expect(screen.queryByText(/This run could notice/)).toBeNull();
   });
 
@@ -181,10 +179,10 @@ describe('the result of a two-way test', () => {
     show({ ...notKept, notFound: { code: 'two_way_no_time' } }, 'fail');
     await act(() => i18n.changeLanguage('es'));
     expect(rows('asked', 'Hacia el reflector', 'Desde el reflector')).toEqual([
-      ['Tiempo medido', '60 s', '60 s'],
       ['Tasa objetivo', '100 Mbps', '50 Mbps'],
       ['Tasa enviada', '99,88 Mbps', '50 Mbps'],
       ['Tasa que llegó', '80 Mbps', '50 Mbps'],
+      ['Tiempo medido', '60 s', '60 s'],
       ['Tramas enviadas', '998.765', '1.000.000'],
       ['Tramas previstas que no se enviaron porque el emisor era demasiado lento', '1235', '0'],
       ['Tramas que llegaron', '800.000', '1.000.000'],
@@ -192,7 +190,7 @@ describe('the result of a two-way test', () => {
       ['Tramas que descartó el propio equipo receptor, en todo el ensayo', 'No se sabe', '7'],
       ['Cuánto más tardaron las últimas tramas que las primeras', 'No se sabe', '182 ms'],
     ]);
-    expect(rows('held', 'Hacia el reflector', 'Desde el reflector')[1]).toEqual([
+    expect(rows('held', 'Hacia el reflector', 'Desde el reflector')[0]).toEqual([
       'Tasa objetivo',
       '80 Mbps',
       '50 Mbps',
@@ -214,8 +212,8 @@ describe('the result of a two-way test', () => {
     const down = { asked: rate(60), held: rate(40) };
     rerender(table({ ...notKept, down }, 'fail'));
     expect(rows('asked').map(([, up]) => up)).toEqual(first.map(([, up]) => up));
-    expect(rows('asked')[1]).toEqual(['Target rate', '100 Mbps', '60 Mbps']);
-    expect(rows('held')[1]).toEqual(['Target rate', '80 Mbps', '40 Mbps']);
+    expect(rows('asked')[0]).toEqual(['Target rate', '100 Mbps', '60 Mbps']);
+    expect(rows('held')[0]).toEqual(['Target rate', '80 Mbps', '40 Mbps']);
 
     const kept = { asked: rate(100), held: rate(100) };
     rerender(

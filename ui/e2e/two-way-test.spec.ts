@@ -1,5 +1,5 @@
 import { skipSetupWizard } from '@mustardseednetworks/ui-shared/e2e/auth';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { test } from './fixtures';
 import { STUB_INTERFACE, stubInterfaces, stubStatus } from './helpers/daemon';
 import { PRO_FEATURES, stubLicence } from './helpers/license';
@@ -130,18 +130,20 @@ for (const width of [390, 1280]) {
     const asked = page.getByTestId('two-way-asked');
     const up = asked.getByRole('region', { name: 'To the reflector' });
     const down = asked.getByRole('region', { name: 'From the reflector' });
-    await expect(up.locator('dd').first()).toHaveText(/^40\s*Mbps$/);
-    await expect(down.locator('dd').first()).toHaveText(/^100\s*Mbps$/);
+    const targetRate = (way: Locator) =>
+      way.locator('div', { hasText: 'Target rate' }).locator('dd');
+    await expect(targetRate(up)).toHaveText(/^40\s*Mbps$/);
+    await expect(targetRate(down)).toHaveText(/^100\s*Mbps$/);
     await expect(down.locator('div', { hasText: 'not sent' })).toContainText('1,234');
     await expect(up.locator('div', { hasText: 'dropped itself' })).toContainText('Not known');
     const held = page.getByTestId('two-way-held').getByRole('region', { name: 'To the reflector' });
-    await expect(held.locator('dd').first()).toHaveText(/^20\s*Mbps$/);
+    await expect(targetRate(held)).toHaveText(/^20\s*Mbps$/);
     await expect(page.getByTestId('run-plan-result-0')).toContainText(
       'Two-Way Throughput, Paired Reflector',
     );
     // Every figure can be read without scrolling sideways.
     const figures = page.getByTestId('test-results').locator('dd');
-    await expect(figures).toHaveCount(32);
+    await expect(figures).toHaveCount(40);
     for (const box of await Promise.all((await figures.all()).map((one) => one.boundingBox()))) {
       expect(box?.x).toBeGreaterThanOrEqual(0);
       expect((box?.x ?? 0) + (box?.width ?? width)).toBeLessThanOrEqual(width);

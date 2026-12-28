@@ -45,10 +45,10 @@ Frame loss from the reflector, at the rates entered | 0 % | 0 % | Pass
 
 ### At the rates entered, both directions at once
 Figure | To the reflector | From the reflector
-Measured time | 60 s | 60 s
 Target rate | 100.00 Mbit/s | 20.00 Mbit/s
 Rate sent | 100.00 Mbit/s | 20.00 Mbit/s
 Rate that arrived | 63.70 Mbit/s | 20.00 Mbit/s
+Measured time | 60 s | 60 s
 Frames sent | 494,071 | 98,814
 Frames due but not sent, because the sender was too slow | 0 | 0
 Frames that arrived | 314,723 | 98,814
@@ -58,10 +58,10 @@ How much longer the last frames took than the first | 0 ms | 0 ms
 
 ### The highest rates found that hold together
 Figure | To the reflector | From the reflector
-Measured time | 60 s | 60 s
 Target rate | 63.74 Mbit/s | 20.00 Mbit/s
 Rate sent | 63.74 Mbit/s | 20.00 Mbit/s
 Rate that arrived | 63.70 Mbit/s | 20.00 Mbit/s
+Measured time | 60 s | 60 s
 Frames sent | 314,902 | 98,814
 Frames due but not sent, because the sender was too slow | 0 | 0
 Frames that arrived | 314,723 | 98,814

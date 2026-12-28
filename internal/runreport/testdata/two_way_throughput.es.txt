@@ -45,10 +45,10 @@ Pérdida de tramas desde el reflector, con las tasas indicadas | 0 % | 0 % | Cum
 
 ### Con las tasas indicadas, en los dos sentidos a la vez
 Dato | Hacia el reflector | Desde el reflector
-Tiempo medido | 60 s | 60 s
 Tasa objetivo | 100,00 Mbit/s | 20,00 Mbit/s
 Tasa enviada | 100,00 Mbit/s | 20,00 Mbit/s
 Tasa que llegó | 100,00 Mbit/s | 20,00 Mbit/s
+Tiempo medido | 60 s | 60 s
 Tramas enviadas | 494.071 | 98.814
 Tramas previstas que no se enviaron porque el emisor era demasiado lento | 0 | 0
 Tramas que llegaron | 494.071 | 98.814
