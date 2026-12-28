@@ -34,8 +34,8 @@ func tagFrom(t *testing.T, fd int, sender net.HardwareAddr) string {
 	t.Helper()
 	frame, control := make([]byte, 2048), make([]byte, 256)
 	for {
-		n, controlLen, _, _, err := unix.Recvmsg(fd, frame, control, 0)
-		if err != nil {
+		n, controlLen, came := nextFrame(t, fd, frame, control)
+		if !came {
 			return ""
 		}
 		if n < 14 || string(frame[6:12]) != string(sender) {
@@ -103,6 +103,24 @@ func openPacketSocket(t *testing.T, name string) (int, *unix.SockaddrLinklayer) 
 		t.Fatal(err)
 	}
 	return fd, address
+}
+
+// nextFrame reads what socket fd receives next into frame, and what the kernel says beside it
+// into control. It reports false when nothing came within the socket's wait. A signal, which
+// Go's scheduler sends its own threads, ends a call early and says nothing about the frames.
+func nextFrame(t *testing.T, fd int, frame, control []byte) (int, int, bool) {
+	t.Helper()
+	for {
+		length, controlLength, _, _, err := unix.Recvmsg(fd, frame, control, 0)
+		switch {
+		case err == nil:
+			return length, controlLength, true
+		case errors.Is(err, unix.EAGAIN):
+			return 0, 0, false
+		case !errors.Is(err, unix.EINTR):
+			t.Fatalf("receive a frame: %v", err)
+		}
+	}
 }
 
 // answeredTag sends a probe with tag on the named interface and returns the tag of the

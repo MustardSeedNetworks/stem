@@ -311,8 +311,8 @@ func TestAnotherDevicesAddressIsNotUsed(t *testing.T) {
 	frame := make([]byte, largestReceived)
 	asked := 0
 	for {
-		length, readErr := unix.Read(capture, frame)
-		if readErr != nil {
+		length, _, came := nextFrame(t, capture, frame, nil)
+		if !came {
 			break
 		}
 		message, valid := parseARP(frame[:length])
@@ -356,8 +356,8 @@ func TestAnAddressIsAskedForOnceInARun(t *testing.T) {
 	<-stopped
 	own, asked := mac(t, masterMAC), 0
 	for frame := make([]byte, largestReceived); ; {
-		length, err := unix.Read(capture, frame)
-		if err != nil {
+		length, _, came := nextFrame(t, capture, frame, nil)
+		if !came {
 			break
 		}
 		message, valid := parseARP(frame[:length])
