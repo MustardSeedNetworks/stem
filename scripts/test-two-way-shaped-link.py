@@ -378,7 +378,7 @@ def is_of_this_commit(stem):
 
 
 def interrupts(master, reflector):
-    """Everything that ends a test early, with the ends' own programs killed last."""
+    """Everything that ends a test early, and last what keeps one from starting."""
     daemons = {MASTER: master, REFLECTOR: reflector}
     for way in PORT:
         for up in (LESS["up"], MORE["up"]):
@@ -388,6 +388,7 @@ def interrupts(master, reflector):
         yield deaf, way
     for end in (REFLECTOR, MASTER):
         yield killed, daemons, end
+    yield refuses_an_unpaired_peer, reflector
 
 
 # The cases by name. "interruptions" needs both ends and stands for itself.
@@ -459,7 +460,6 @@ def main():
             if name == INTERRUPTIONS:
                 for each in interrupts(master, reflector):
                     case(*each)
-                refuses_an_unpaired_peer(master, reflector)
             else:
                 case(*CASES[name])
             print(f"== {name} took {time.monotonic() - began:.0f} s", flush=True)

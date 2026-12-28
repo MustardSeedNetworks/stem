@@ -641,6 +641,17 @@ func TestALimitThatIsALittleTooLowCostsNothing(t *testing.T) {
 	}
 }
 
+// slowsIn makes the directions slow that slows has a bit for, in each of the first trials.
+func slowsIn(slows []int) func(*twoway.Trial) {
+	return func(trial *twoway.Trial) {
+		for d := range trial.Ways {
+			if n := int(trial.Number); n <= len(slows) && slows[n-1]&(1<<d) != 0 {
+				trial.Ways[d].Delay.GrowthMs = 1000
+			}
+		}
+	}
+}
+
 // Each direction has to slow twice in a row itself: what the other does says nothing about it.
 func TestTheDirectionsSlowInTurnsWithoutAFailure(t *testing.T) {
 	const both = 1<<up | 1<<down
@@ -658,13 +669,7 @@ func TestTheDirectionsSlowInTurnsWithoutAFailure(t *testing.T) {
 		"short, then the same":       {10, []int{1 << up, 1 << up, both}, modtypes.VerdictFail, 0},
 		"in turns without end":       {60, []int{1, 2, 1, 2, 1, 2, 1, 2}, modtypes.VerdictInconclusive, 4},
 	} {
-		p := path{up: 200, down: 200, alter: func(trial *twoway.Trial) {
-			for d := range trial.Ways {
-				if n := int(trial.Number); n <= len(tc.slows) && tc.slows[n-1]&(1<<d) != 0 {
-					trial.Ways[d].Delay.GrowthMs = 1000
-				}
-			}
-		}}
+		p := path{up: 200, down: 200, alter: slowsIn(tc.slows)}
 		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: tc.seconds}
 		out, err := twoway.Run(t.Context(), test, p.run)
 		if err != nil {
@@ -673,6 +678,30 @@ func TestTheDirectionsSlowInTurnsWithoutAFailure(t *testing.T) {
 		got := out.Result(test).Judge()
 		if got.Verdict != tc.verdict || tc.trials > 0 && out.Trials != tc.trials {
 			t.Errorf("%s: %+v after %d trials, want %q after %d", name, got, out.Trials, tc.verdict, tc.trials)
+		}
+	}
+}
+
+// However the directions slow in the first trials, the search ends soon, with rates, a failure or a
+// doubt.
+func TestASearchEndsHoweverTheDirectionsSlow(t *testing.T) {
+	const first, most = 5, 11 // trials
+	for slows := range 1 << (2 * first) {
+		pattern := make([]int, first)
+		for i := range pattern {
+			pattern[i] = slows >> (2 * i) & 3
+		}
+		for _, seconds := range []int{10, 60} {
+			p := path{up: 200, down: 200, alter: slowsIn(pattern)}
+			test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: seconds}
+			out, err := twoway.Run(t.Context(), test, p.run)
+			if err != nil || out.Trials > most {
+				t.Fatalf("%d s, %v: %+v, %v; want an end after %d trials or fewer", seconds, pattern, out, err, most)
+			}
+			failed := out.AtAsked[up] == modtypes.VerdictFail || out.AtAsked[down] == modtypes.VerdictFail
+			if !failed && out.Held == nil && out.Doubt == "" {
+				t.Errorf("%d s, %v: neither a failure nor a doubt: %+v", seconds, pattern, out)
+			}
 		}
 	}
 }
