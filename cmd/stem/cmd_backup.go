@@ -250,6 +250,31 @@ Flags:`)
 	return err
 }
 
+// sayLicense says what became of the license, if there is something to know.
+func sayLicense(stdout io.Writer, restored support.Restored) {
+	switch {
+	case restored.KeptLicense:
+		_, _ = fmt.Fprintln(stdout, "The license on this computer stays: the backup holds none that works here.")
+	case restored.ForeignLicense:
+		_, _ = fmt.Fprintln(
+			stdout,
+			"The license in the backup belongs to another computer, so this one runs as Free (Reflector) "+
+				"until you enter a license key for it in Settings > License.",
+		)
+	case restored.UncheckedLicense:
+		_, _ = fmt.Fprintln(
+			stdout,
+			"Stem could not check whether the license in the backup is for this computer. Settings > License shows it.",
+		)
+	case restored.ReplacedLicense:
+		_, _ = fmt.Fprintf(
+			stdout,
+			"The license in the backup replaced the one on this computer. The old one is in %s.\n",
+			restored.Previous,
+		)
+	}
+}
+
 func runRestore(args []string, stdout io.Writer) error {
 	if len(args) != 1 {
 		return errors.New("restore takes exactly one argument: the archive")
@@ -286,23 +311,7 @@ func runRestore(args []string, stdout io.Writer) error {
 				"computer, or was damaged.",
 		)
 	}
-	if restored.KeptLicense {
-		_, _ = fmt.Fprintln(stdout, "The license on this computer stays: the backup holds none that works here.")
-	}
-	if restored.ForeignLicense {
-		_, _ = fmt.Fprintln(
-			stdout,
-			"The license in the backup belongs to another computer, so this one runs as Free (Reflector) "+
-				"until you enter a license key for it in Settings > License.",
-		)
-	}
-	if restored.ReplacedLicense {
-		_, _ = fmt.Fprintf(
-			stdout,
-			"The license in the backup replaced the one on this computer. The old one is in %s.\n",
-			restored.Previous,
-		)
-	}
+	sayLicense(stdout, restored)
 	if left.OldLicenses > 0 {
 		_, _ = fmt.Fprintf(stdout, "The backup was made without license files that Stem had set aside: %d.\n"+
 			"They stayed on the computer it was made on. To use such a license again, enter its key again.\n",

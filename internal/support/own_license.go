@@ -14,6 +14,7 @@ import (
 	fnd "github.com/MustardSeedNetworks/roots/pkg/license"
 
 	"github.com/MustardSeedNetworks/stem/internal/license"
+	"github.com/MustardSeedNetworks/stem/internal/logging"
 	"github.com/MustardSeedNetworks/stem/internal/storedfile"
 )
 
@@ -34,6 +35,8 @@ type ownLicense struct {
 	replaced bool
 	// foreign is that the archive's belongs to another computer, and there is none to keep.
 	foreign bool
+	// unchecked is that nobody could tell whose the archive's is, and there is none to keep.
+	unchecked bool
 }
 
 // readOwnLicense finds a license that belongs to this computer. An expired one does, and so
@@ -68,12 +71,16 @@ func (o *ownLicense) better(name string, archived io.Reader) (io.Reader, bool, e
 		return bytes.NewReader(data), true, nil
 	}
 	works, foreign, err := o.look(data)
+	if o.file == nil {
+		// There is nothing to lose here, and the rest of the backup is needed.
+		if o.foreign, o.unchecked = foreign, err != nil; o.unchecked {
+			logging.Warn("the license in the backup could not be checked",
+				"event", "restore.license_unchecked", "error", err)
+		}
+		return bytes.NewReader(data), true, nil
+	}
 	if err != nil {
 		return nil, false, fmt.Errorf("could not check the license in the backup: %w", err)
-	}
-	if o.file == nil {
-		o.foreign = foreign
-		return bytes.NewReader(data), true, nil
 	}
 	o.replaced = works
 	return bytes.NewReader(data), works, nil
