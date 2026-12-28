@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +121,35 @@ func nextFrame(t *testing.T, fd int, frame, control []byte) (int, int, bool) {
 		case !errors.Is(err, unix.EINTR):
 			t.Fatalf("receive a frame: %v", err)
 		}
+	}
+}
+
+// A receive that a signal interrupted looked like an answer that never came.
+func TestASignalDoesNotEndTheWaitForAFrame(t *testing.T) {
+	ends, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = errors.Join(unix.Close(ends[0]), unix.Close(ends[1])) })
+	wait := unix.NsecToTimeval((2 * time.Second).Nanoseconds())
+	if err = unix.SetsockoptTimeval(ends[0], unix.SOL_SOCKET, unix.SO_RCVTIMEO, &wait); err != nil {
+		t.Fatal(err)
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	receiver, sent := unix.Gettid(), make(chan error, 1)
+	go func() {
+		for range 20 {
+			time.Sleep(5 * time.Millisecond)
+			_ = unix.Tgkill(unix.Getpid(), receiver, unix.SIGURG)
+		}
+		_, sendErr := unix.Write(ends[1], []byte("frame"))
+		sent <- sendErr
+	}()
+	frame := make([]byte, 16)
+	length, _, came := nextFrame(t, ends[0], frame, nil)
+	if err = <-sent; err != nil || !came || string(frame[:length]) != "frame" {
+		t.Errorf("received %q, came %v, sent with error %v", frame[:length], came, err)
 	}
 }
 
