@@ -612,6 +612,12 @@ type Restored struct {
 	// ReplacedLicense means the archive's license took the place of another one that
 	// belongs to this computer.
 	ReplacedLicense bool
+	// ForeignLicense means the archive's license was restored to a computer without one, and
+	// belongs to another computer, so it gives nothing here.
+	ForeignLicense bool
+	// UncheckedLicense means the archive's license was restored to a computer without one, and
+	// nobody could tell whose it is.
+	UncheckedLicense bool
 }
 
 // Restore replaces the daemon's state under dataDir with the archive read from
@@ -692,6 +698,7 @@ func Restore(r io.Reader, dataDir string, now time.Time, load LoadLicense) (Rest
 	return Restored{
 		Previous: previous, Pairing: slices.Contains(taken.names, pairing.File),
 		Skipped: taken.skipped, LeftOut: taken.leftOut, KeptLicense: taken.keptLicense, ReplacedLicense: own.replaced,
+		ForeignLicense: own.foreign, UncheckedLicense: own.unchecked,
 	}, nil
 }
 

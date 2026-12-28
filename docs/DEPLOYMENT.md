@@ -555,7 +555,10 @@ The backup counts them, and `stem restore` says so again. A license of another c
 or a damaged one, is left out too: enter its key again. An expired one is in the backup.
 If the backup holds no license that works on the computer, `stem restore` keeps the one
 that is there. If one that works replaces another, the old one is in the
-`.pre-restore-` folder. `stem restore` says which of the two happened.
+`.pre-restore-` folder. `stem restore` says which of the two happened. On a computer without
+a license, it also says when the one in the backup belongs to another computer: Stem then runs
+as Free until you enter a license key in **Settings > License**. If that cannot be checked, the
+restore goes on and says so.
 
 The old files with `.unread-` in their names are in the backup too, except those of API
 tokens and of the license: the newest 100, up to 16 MB together. The backup counts the
