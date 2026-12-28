@@ -412,13 +412,20 @@ CASES = {
     "loss up": (shows_the_loss, 1, 0, (0.1, 0)),
     "loss down": (shows_the_loss, 0, 1, (0, 0.1)),
 }
-# What each job runs. The first is for every change, and the night runs all.
+# What each job runs. The first is for every change, and the night runs all. The night's cases are
+# shared out by their time, about 22 minutes for each part.
 WORKFLOW = pathlib.Path(__file__).parent.parent / ".github/workflows/ci.yml"
 PARTS = {
     "change": ["below the limits", "a queue up", INTERRUPTIONS],
-    "queues": ["a queue down", "a queue that fills slowly", "a long way", "loss that is allowed"],
-    "limits": ["far too much up", "far too much down", "a little too much", "too much both ways"],
-    "losses": ["a long queue up", "a long queue down", "loss up", "loss down"],
+    "night-1": [
+        "a queue down",
+        "a queue that fills slowly",
+        "a long queue up",
+        "far too much up",
+        "far too much down",
+    ],
+    "night-2": ["a little too much", "too much both ways", "a long queue down"],
+    "night-3": ["loss up", "loss down", "loss that is allowed", "a long way"],
 }
 
 

@@ -1971,7 +1971,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.nightly == true && '["change", "queues", "limits", "losses"]' || '["change"]') }}
+        part: ${{ fromJSON(inputs.nightly == true && '["change", "night-1", "night-2", "night-3"]' || '["change"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -30,6 +30,10 @@ from two_way_ends import (
 )
 
 FRAME = 512
+# As in internal/twoway/search.go: rates that held in shorter trials are tried again for this long,
+# a trial that shows nothing is repeated up to so often, and each takes so much longer than it measures.
+CONFIRMS, REPEATS, AROUND = 60, 3, 13  # s, trials, s
+SHORT = 10  # s, for a loss that only the end of the trial tells
 
 
 class Wire(threading.Thread):
@@ -64,10 +68,11 @@ class Wire(threading.Thread):
                     self.count[end] += 1
 
 
-def begin(master, wire):
-    """Starts a test and returns in the middle of its first trial."""
+def begin(master, wire, seconds):
+    """Starts a test and returns in its first trial, 2 s after the warm-up."""
     before = dict(wire.count)
-    two_way = {"upMbps": 10, "downMbps": 20, "maxLossUpPct": 0, "maxLossDownPct": 0, "frameSize": FRAME, "duration": 10}
+    two_way = {"upMbps": 10, "downMbps": 20, "maxLossUpPct": 0, "maxLossDownPct": 0}
+    two_way |= {"frameSize": FRAME, "duration": seconds}
     tests = [{"testType": "two_way_throughput", "config": {"twoWay": two_way}}]
     master.call("POST", "/test/start", {"interface": "eth0", "peer": ADDRESS[REFLECTOR], "tests": tests})
     for _ in range(300):
@@ -81,28 +86,35 @@ def begin(master, wire):
 
 def undisturbed(master, wire):
     """A test that nothing disturbs has figures, so that their absence means something."""
-    begin(master, wire)
-    result = finished(master)
+    begin(master, wire, CONFIRMS)
+    result = finished(master, (1 + REPEATS) * (CONFIRMS + AROUND))
     good = measured(result) and measured(kept(master)[0])
     print("ok   undisturbed: it has figures" if good else f"FAIL undisturbed: no figures: {result}", flush=True)
     return good
 
 
 def lose(master, wire, end, away, *want):
-    """Takes end's port down for away seconds in the middle of a test."""
-    begin(master, wire)
+    """Takes end's port down for away seconds in the middle of a trial. When neither end may go on
+    sending for that long, the test has to end before the port is back, and long before the trial would."""
+    long = away > STOPS_WITHIN
+    begin(master, wire, CONFIRMS if long else SHORT)
     down = time.monotonic()
     run("ip", "-n", end, "link", "set", "eth0", "down")
-    time.sleep(away)
+    if long:
+        result = finished(master, away)
+        ended = time.monotonic() - down
+    time.sleep(max(0, down + away - time.monotonic()))
     run("ip", "-n", end, "link", "set", "eth0", "up")
-    result = finished(master)
-    ended = time.monotonic() - down
+    if not long:
+        result = finished(master, SHORT + AROUND)
+        ended = time.monotonic() - down
     time.sleep(1)
     faults = []
     last = {each: wire.last[each] - down for each in ADDRESS}
-    if away > STOPS_WITHIN:
+    if long:
         faults += [f"{each} still sent after {last[each]:.2f} s" for each in ADDRESS if last[each] > STOPS_WITHIN]
-    if wire.last[MASTER] > down + ended + 0.5 or wire.last[REFLECTOR] > down + ended + 0.5:
+    over = away if long else ended  # The end that heard of nothing may go on until it misses the other.
+    if max(last.values()) > over + 0.5:
         faults.append(f"an end still sent after the test had ended: {last}")
     step = result["steps"][0]
     cause = step.get("failure", {}).get("code")
