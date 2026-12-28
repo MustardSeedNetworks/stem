@@ -349,7 +349,7 @@ judged by the second. A step that missed a limit is never repeated.
   again for 60 s or longer, and a rate fails for that reason only when the same direction
   ends that way in two such long trials in a row. If it is one direction in one trial and
   the other in the next until the repeats run out, the test is inconclusive. The trials
-  after them are as long. In simulation, up to 0.8 % of the tests still failed on a path
+  after them are as long. In simulation, up to 0.9 % of the tests still failed on a path
   that carries the rates but whose delay wanders by 60 ms. Loss that one of the two computers may have
   caused itself is not held against the path: the test is then inconclusive, as it is when
   a computer cannot tell what it dropped or sent less than 99 % of a rate without a clear

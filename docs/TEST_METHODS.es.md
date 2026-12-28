@@ -3,7 +3,7 @@
 <!-- Translation of TEST_METHODS.md, sentence by sentence, for reports in Spanish.
      A native speaker has not checked it yet.
      It keeps the English names of the parts, which the report code reads.
-     English SHA-256: 328a248c35240c249a6b30c8756051a4a552c1c401dec81fd8f8033532a352e5 -->
+     English SHA-256: 22feb5c3ac68fd9f127af6ed59f24c1ae38f39b6aebe73c950d1ee01d0954910 -->
 
 Qué envía cada prueba de Stem, qué mide y qué significa su resultado. El texto en
 inglés, `TEST_METHODS.md`, es el original.
@@ -386,7 +386,7 @@ no cumplió un límite nunca se repite.
   solo falla por ese motivo si el mismo sentido termina así en dos ensayos largos seguidos.
   Si termina así un sentido en un ensayo y el otro en el siguiente hasta agotar las
   repeticiones, la prueba queda sin veredicto. Los ensayos siguientes duran lo mismo. En
-  simulación, hasta un 0,8 % de las pruebas falló aun así en una ruta que admite las tasas
+  simulación, hasta un 0,9 % de las pruebas falló aun así en una ruta que admite las tasas
   pero cuyo retardo fluctúa 60 ms. La pérdida que pudo causar uno de los dos equipos no se
   atribuye a la ruta: la prueba queda entonces sin veredicto, igual que cuando un equipo no
   puede saber qué descartó o envió menos del 99 % de una tasa sin una pérdida clara, o

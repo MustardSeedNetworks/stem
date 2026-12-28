@@ -1896,8 +1896,7 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.build-ui.result == 'success'
     runs-on: ubuntu-latest
-    # At night every case of the link with known limits runs, which takes about an hour.
-    timeout-minutes: ${{ inputs.nightly == true && 100 || 30 }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1942,11 +1941,6 @@ jobs:
       - name: Take each end's port down during a two-way test
         run: sudo ./scripts/test-two-way-link-loss.py bin/stem
 
-      - name: Measure a link whose limits and losses are known
-        env:
-          CASES: ${{ inputs.nightly == true && 'all' || '' }}
-        run: sudo ./scripts/test-two-way-shaped-link.py bin/stem ${CASES:+"$CASES"}
-
       - name: Run the installed package with and without libxdp
         run: ./scripts/test-package-libxdp.sh
 
@@ -1960,6 +1954,47 @@ jobs:
           name: e2e-dataplane-report
           path: ui/playwright-report/
           retention-days: 7
+
+  # The two-way test on links whose limit, queue and loss are set. A result needs
+  # trials of a minute, so the cases are split: a change runs the first part, and
+  # the night runs every part. The script refuses to start when this list is not
+  # its own, or when a case is not in exactly one part.
+  two-way-shaped:
+    name: Two-way test on a shaped link (${{ matrix.part }})
+    needs: [changes]
+    if: |
+      !cancelled() &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.nightly == true && 30 || 20 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.nightly == true && '["change", "queues", "limits", "losses"]' || '["change"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@15485b006c2bc0c8a2758e2c47a838124aaf9444 # v3.1.0
+
+      - name: Install the dataplane's build dependencies
+        timeout-minutes: 10
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@15485b006c2bc0c8a2758e2c47a838124aaf9444 # v3.1.0
+        with:
+          packages: clang-18 libbpf-dev libelf-dev libxdp-dev zlib1g-dev
+
+      - name: Build stem with the dataplane
+        run: |
+          make CC=clang-18 dataplane
+          CC=clang-18 CGO_ENABLED=1 make quick
+
+      - name: Measure the links
+        env:
+          PART: ${{ matrix.part }}
+        run: sudo ./scripts/test-two-way-shaped-link.py bin/stem "$PART"
 
   # The Go tests that send frames over veth pairs, attach XDP programs and change
   # link settings skip themselves without root, so the backend job never runs them.
@@ -2202,6 +2237,7 @@ jobs:
       - windows-install
       - e2e
       - e2e-dataplane
+      - two-way-shaped
       - dataplane-root
       - phone-width
       - codeql-alert-gate

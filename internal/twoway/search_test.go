@@ -654,6 +654,8 @@ func TestTheDirectionsSlowInTurnsWithoutAFailure(t *testing.T) {
 		"short, then up, then down":  {10, []int{both, 1 << up, 1 << down}, modtypes.VerdictPass, 4},
 		"up, and down once, then up": {60, []int{1 << up, both, 1 << up}, modtypes.VerdictFail, 0},
 		"down twice after up":        {60, []int{1 << up, 1 << down, 1 << down}, modtypes.VerdictFail, 0},
+		"up twice, and down once":    {60, []int{1 << up, both}, modtypes.VerdictFail, 0},
+		"short, then the same":       {10, []int{1 << up, 1 << up, both}, modtypes.VerdictFail, 0},
 		"in turns without end":       {60, []int{1, 2, 1, 2, 1, 2, 1, 2}, modtypes.VerdictInconclusive, 4},
 	} {
 		p := path{up: 200, down: 200, alter: func(trial *twoway.Trial) {
@@ -671,6 +673,56 @@ func TestTheDirectionsSlowInTurnsWithoutAFailure(t *testing.T) {
 		got := out.Result(test).Judge()
 		if got.Verdict != tc.verdict || tc.trials > 0 && out.Trials != tc.trials {
 			t.Errorf("%s: %+v after %d trials, want %q after %d", name, got, out.Trials, tc.verdict, tc.trials)
+		}
+	}
+}
+
+// The one that slowed only once is neither failed nor lowered.
+func TestADirectionThatIsLeftOpenKeepsItsRate(t *testing.T) {
+	for _, slow := range []twoway.Direction{up, down} {
+		other := 1 - slow
+		p := path{up: 200, down: 200, alter: func(trial *twoway.Trial) {
+			if trial.Number == 2 {
+				trial.Ways[other].Delay.GrowthMs = 1000
+			}
+		}}
+		carries := [2]float64{100, 100}
+		carries[slow] = 63
+		*[2]*float64{&p.up, &p.down}[slow], p.queue[slow] = 63, 1000
+		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: 60}
+		out, err := twoway.Run(t.Context(), test, p.run)
+		if err != nil || out.AtAsked[slow] != modtypes.VerdictFail ||
+			out.AtAsked[other] != modtypes.VerdictInconclusive {
+			t.Fatalf("%+v, %v; want only direction %d to fail", out, err, slow)
+		}
+		holdsAbout(t, out, carries[up], carries[down])
+		failsBecause(t, out.Result(test), slow, true)
+	}
+}
+
+// The same while its own rate is sought: the other one is lowered, and then that rate is tried again.
+func TestARateThatIsLeftOpenIsTriedAgain(t *testing.T) {
+	for _, slow := range []twoway.Direction{up, down} {
+		other := 1 - slow
+		p := path{up: 200, down: 200, alter: func(trial *twoway.Trial) {
+			if trial.Number == 3 || trial.Number == 4 {
+				trial.Ways[other].Delay.GrowthMs = 1000
+			}
+			if trial.Number == 4 {
+				trial.Ways[slow].Delay.GrowthMs = 1000
+			}
+		}}
+		*[2]*float64{&p.up, &p.down}[slow], p.queue[slow] = 63, 1000
+		test := twoway.Test{Asked: rates(100, 100), FrameSize: frameSize, Seconds: 60}
+		out, err := twoway.Run(t.Context(), test, p.run)
+		if err != nil || out.Held == nil || len(p.trials) < 5 {
+			t.Fatalf("%+v, %v; want a result after five trials or more", out, err)
+		}
+		before, after := p.trials[3], p.trials[4]
+		open := [2]float64{before.UpMbps, before.DownMbps}
+		next := [2]float64{after.UpMbps, after.DownMbps}
+		if next[slow] != open[slow] || next[other] >= open[other] {
+			t.Errorf("%v Mbps after %v, where only direction %d failed", next, open, other)
 		}
 	}
 }

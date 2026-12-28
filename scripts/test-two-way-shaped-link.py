@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Measure links whose limit and loss are known with the two-way test.
 
-usage: sudo scripts/test-two-way-shaped-link.py STEM [all]
+usage: sudo scripts/test-two-way-shaped-link.py STEM PART
 
-With "all", every search runs too, which takes much longer.
+PART is a name in PARTS below. Each case is in one of them, and CI runs each in its own job.
 
 Two stem programs are joined by a switch whose ports limit the rate or lose frames, each
 direction by itself. The test has to find what was set, and the switch's own counters are
@@ -14,6 +14,7 @@ away. Linux only.
 import contextlib
 import json
 import math
+import pathlib
 import signal
 import sys
 import time
@@ -376,53 +377,92 @@ def is_of_this_commit(stem):
         sys.exit("the program was not built from this commit")
 
 
+def interrupts(master, reflector):
+    """Everything that ends a test early, with the ends' own programs killed last."""
+    daemons = {MASTER: master, REFLECTOR: reflector}
+    for way in PORT:
+        for up in (LESS["up"], MORE["up"]):
+            yield blocked, way, up
+    yield blocked, "up", LESS["up"], True
+    for way in PORT:
+        yield deaf, way
+    for end in (REFLECTOR, MASTER):
+        yield killed, daemons, end
+
+
+# The cases by name. "interruptions" needs both ends and stands for itself.
+INTERRUPTIONS = "interruptions"
+CASES = {
+    "below the limits": (passes_below_them, LINE, LESS),
+    "a queue up": (finds_what_a_queue_hides, "up", 0.03),
+    INTERRUPTIONS: (interrupts,),
+    "a queue down": (finds_what_a_queue_hides, "down", 0.03),
+    "a queue that fills slowly": (finds_what_a_queue_hides, "up", 0.005),
+    "a long way": (passes_a_long_way,),
+    "loss that is allowed": (shows_the_loss, 1, 3, (3, 6)),
+    "far too much up": (finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10}),
+    "far too much down": (finds_the_limits, {"up": 100, "down": 1}, {"up": 10, "down": 100}),
+    # The queue is full before the measured part, so the loss shows it.
+    "a little too much": (finds_the_limits, LINE, {way: mbps * 1.02 for way, mbps in LINE.items()}),
+    "too much both ways": (finds_the_limits, LINE, MORE),
+    # At 1 Mbps this queue takes 5 seconds to empty.
+    "a long queue up": (finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10}, 400),
+    "a long queue down": (finds_the_limits, {"up": 100, "down": 1}, {"up": 10, "down": 100}, 400),
+    "loss up": (shows_the_loss, 1, 0, (0.1, 0)),
+    "loss down": (shows_the_loss, 0, 1, (0, 0.1)),
+}
+# What each job runs. The first is for every change, and the night runs all.
+WORKFLOW = pathlib.Path(__file__).parent.parent / ".github/workflows/ci.yml"
+PARTS = {
+    "change": ["below the limits", "a queue up", INTERRUPTIONS],
+    "queues": ["a queue down", "a queue that fills slowly", "a long way", "loss that is allowed"],
+    "limits": ["far too much up", "far too much down", "a little too much", "too much both ways"],
+    "losses": ["a long queue up", "a long queue down", "loss up", "loss down"],
+}
+
+
+def cases_of(part):
+    """The names of the part's cases, once every case is in exactly one part and CI runs every part."""
+    placed = [name for names in PARTS.values() for name in names]
+    if sorted(placed) != sorted(CASES):
+        wrong = {name for name in {*placed, *CASES} if placed.count(name) != 1 or name not in CASES}
+        sys.exit(f"not in exactly one part: {sorted(wrong)}")
+    if part not in PARTS:
+        sys.exit(f"no part {part!r}, only {', '.join(PARTS)}")
+    if f"'{json.dumps(list(PARTS))}'" not in WORKFLOW.read_text():
+        sys.exit(f"{WORKFLOW} does not run exactly the parts {', '.join(PARTS)}")
+    return PARTS[part]
+
+
 def main():
-    everything = sys.argv[2:] == ["all"]
-    if len(sys.argv) != 2 and not everything:
+    if len(sys.argv) != 3:
         sys.exit(__doc__)
+    names = cases_of(sys.argv[2])
     is_of_this_commit(sys.argv[1])
     with ends(sys.argv[1]) as (master, reflector):
         whole_frames()
 
-        def case(what, *args, **options):
+        def case(what, *args):
             """A case that cannot go on doesn't keep the others from running."""
             try:
                 free(reflector)
-                what(master, *args, **options)
+                what(master, *args)
             except SystemExit as error:
                 expect(False, f"{what.__name__} {args}: {error}")
                 with contextlib.suppress(SystemExit, OSError):  # It may be over, or the program gone.
                     master.call("POST", "/test/stop")
                 time.sleep(2 * STOPS_WITHIN)
 
-        case(passes_below_them, LINE, LESS)
-        case(finds_what_a_queue_hides, "up", 0.03)
-        if everything:
-            # A direction that carries next to nothing of what is sent.
-            case(finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10})
-            case(shows_the_loss, 1, 3, (3, 6))
-            case(finds_what_a_queue_hides, "down", 0.03)
-            case(finds_what_a_queue_hides, "up", 0.005)
-            # The queue is full before the measured part, so the loss shows it.
-            case(finds_the_limits, LINE, {way: mbps * 1.02 for way, mbps in LINE.items()})
-            case(finds_the_limits, LINE, MORE)
-            case(finds_the_limits, {"up": 100, "down": 1}, {"up": 10, "down": 100})
-            # At 1 Mbps this queue takes 5 seconds to empty.
-            case(finds_the_limits, {"up": 1, "down": 100}, {"up": 100, "down": 10}, 400)
-            case(finds_the_limits, {"up": 100, "down": 1}, {"up": 10, "down": 100}, 400)
-            case(shows_the_loss, 1, 0, (0.1, 0))
-            case(shows_the_loss, 0, 1, (0, 0.1))
-            case(passes_a_long_way)
-        daemons = {MASTER: master, REFLECTOR: reflector}
-        for way in PORT:
-            for up in (LESS["up"], MORE["up"]):
-                case(blocked, way, up)
-        case(blocked, "up", LESS["up"], begun=True)
-        for way in PORT:
-            case(deaf, way)
-        for end in (REFLECTOR, MASTER):
-            case(killed, daemons, end)
-        case(refuses_an_unpaired_peer, reflector)
+        for name in names:
+            began = time.monotonic()
+            print(f"== {name}", flush=True)
+            if name == INTERRUPTIONS:
+                for each in interrupts(master, reflector):
+                    case(*each)
+                refuses_an_unpaired_peer(master, reflector)
+            else:
+                case(*CASES[name])
+            print(f"== {name} took {time.monotonic() - began:.0f} s", flush=True)
         if faults:
             sys.exit("\n".join(["FAILED:", *faults]))
 

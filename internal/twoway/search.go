@@ -196,7 +196,7 @@ func (s *search) settle(ctx context.Context) error {
 			if s.over() {
 				return nil
 			}
-			if s.last.held[way] {
+			if s.last.held[way] || s.last.open(way) {
 				continue
 			}
 			if err := s.lower(ctx, way); err != nil {
@@ -232,10 +232,10 @@ func (s *search) confirm(ctx context.Context) error {
 // try runs a trial at the rates of now, and again while it shows nothing about the network. The
 // outcome has a Doubt after the last of them. A direction that only came later and later may have
 // met something else on the path for a moment, so that trial is run again, for ConfirmSeconds or
-// longer, and it fails only when it slowed in two of those in a row. The trials after them are as
-// long.
+// longer, and it fails only when it slowed in two of those in a row. That decides for the pair:
+// what the other direction does can't take it back. The trials after them are as long.
 func (s *search) try(ctx context.Context) error {
-	left, slowed := 1+Repeats, 0
+	left, slowed, earlier := 1+Repeats, 0, s.number
 	var before *judged
 	for left > 0 {
 		s.spent += takes(s.seconds)
@@ -256,7 +256,8 @@ func (s *search) try(ctx context.Context) error {
 		switch {
 		case s.out.Doubt != "":
 			left--
-		case !s.last.slowedOnce(Up) && !s.last.slowedOnce(Down):
+		case s.last.slowedAgain(Up) || s.last.slowedAgain(Down) || !s.last.slowed[Up] && !s.last.slowed[Down]:
+			s.last.leaveOpen(false)
 			return nil
 		case slowed == Repeats: // The two directions took turns.
 			s.out.Doubt, s.out.About = Unsteady, [2]bool{true, true}
@@ -267,24 +268,30 @@ func (s *search) try(ctx context.Context) error {
 			s.out.Repeated++
 		}
 	}
-	s.last.leaveSlowedOpen()
+	if s.number > earlier { // Otherwise the latest trial is of rates that are decided.
+		s.last.leaveOpen(true)
+	}
 	return nil
 }
 
-// slowedOnce is whether way only slowed, and the trial before does not show the same for long
-// enough.
-func (j *judged) slowedOnce(way Direction) bool {
-	return j.slowed[way] && (j.repeats == nil || j.repeats.seconds < ConfirmSeconds || !j.repeats.slowed[way])
+// slowedAgain is whether way only slowed, as in the trial before, which was long enough.
+func (j *judged) slowedAgain(way Direction) bool {
+	return j.slowed[way] && j.repeats != nil && j.repeats.seconds >= ConfirmSeconds && j.repeats.slowed[way]
 }
 
-// leaveSlowedOpen takes back the verdict on a direction that only slowed, when no trial after
-// this one could decide.
-func (j *judged) leaveSlowedOpen() {
-	for way, slowed := range j.slowed {
-		if slowed {
+// leaveOpen takes back the verdict on a direction that only slowed, when no trial after this one
+// decides: on one that did not slow again, or on every one.
+func (j *judged) leaveOpen(every bool) {
+	for _, way := range [2]Direction{Up, Down} {
+		if j.slowed[way] && (every || !j.slowedAgain(way)) {
 			j.verdict[way] = modtypes.VerdictInconclusive
 		}
 	}
+}
+
+// open is whether way only slowed, and nobody knows whether it would again.
+func (j *judged) open(way Direction) bool {
+	return j.slowed[way] && j.verdict[way] == modtypes.VerdictInconclusive
 }
 
 // judge takes trial as the latest. The outcome's Doubt is this trial's, or none.
@@ -338,6 +345,9 @@ func (s *search) lower(ctx context.Context, way Direction) error {
 		}
 		if s.out.Doubt != "" {
 			s.out.Unconfirmed = best.pair()
+			return nil
+		}
+		if s.last.open(way) { // The other direction failed, so that one is lowered before this rate is tried again.
 			return nil
 		}
 		held := s.last.held[way]
