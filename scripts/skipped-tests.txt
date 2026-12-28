@@ -1,0 +1,31 @@
+# Go tests that skip themselves in some job, and the job that runs them. CI checks it:
+# a skip that is not here is red, and so is a test here that its job does not run.
+# "none:" is for a test that no job runs, with the reason.
+
+# They need root, to make a network card or to give a file to another account.
+./internal/apitoken TestATokenFileOthersCouldChangeIsRefused/someone_else's root
+./internal/support TestRestoreAsRootLooksAtTheServicesLicense root
+./internal/support TestRestoreAsRootSaysThatItCouldNotCheckALicense root
+./internal/vlantags TestTheKernelsSettingIsChangedAndRestored root
+
+# The backend job builds without cgo, and its image has no jq.
+./internal/reflector/dataplane TestStartWithoutRawSocketAccessReportsPermission root
+./cmd/stem-openapi TestTheGuidesScriptSaysWhyItStops root
+
+# It asks the system for the updater of an installed Stem, so only a job says that there is none.
+./internal/updatepolicy TestTheUpdaterOnThisHost windows
+# It installs, updates and removes real packages.
+./internal/updatepolicy TestUpdateReplacesTheInstalledPackage windows-installer
+
+./cmd/stem TestServiceHelper none: the service of TestServiceStatusSaysWhyItStopped
+
+# From here on: tests that skip themselves on Windows. It has no mode bits that keep an
+# account from a file.
+./internal/apitoken TestAReadableTokenFileIsMadePrivate backend
+./internal/apitoken TestATokenFileOthersCouldChangeIsRefused backend
+./cmd/stem TestBackupNamesWhatItCouldNotCheck backend
+./cmd/stem TestInstallCAUnreadableCertificateNamesThePath backend
+./cmd/stem TestLicenseCmdWarnsOnAnUnusableFile/unreadable backend
+./cmd/stem TestStatusDescriptorThisAccountCannotUse backend
+# The Windows jobs run as an administrator, who may change the installed file.
+./cmd/stem TestInterfaceCommandNamesSudoWhenNotTheOwner backend
