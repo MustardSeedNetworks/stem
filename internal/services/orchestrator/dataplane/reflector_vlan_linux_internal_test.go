@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -34,8 +35,8 @@ func tagFrom(t *testing.T, fd int, sender net.HardwareAddr) string {
 	t.Helper()
 	frame, control := make([]byte, 2048), make([]byte, 256)
 	for {
-		n, controlLen, _, _, err := unix.Recvmsg(fd, frame, control, 0)
-		if err != nil {
+		n, controlLen, came := nextFrame(t, fd, frame, control)
+		if !came {
 			return ""
 		}
 		if n < 14 || string(frame[6:12]) != string(sender) {
@@ -103,6 +104,53 @@ func openPacketSocket(t *testing.T, name string) (int, *unix.SockaddrLinklayer) 
 		t.Fatal(err)
 	}
 	return fd, address
+}
+
+// nextFrame reads what socket fd receives next into frame, and what the kernel says beside it
+// into control. It reports false when nothing came within the socket's wait. A signal, which
+// Go's scheduler sends its own threads, ends a call early and says nothing about the frames.
+func nextFrame(t *testing.T, fd int, frame, control []byte) (int, int, bool) {
+	t.Helper()
+	for {
+		length, controlLength, _, _, err := unix.Recvmsg(fd, frame, control, 0)
+		switch {
+		case err == nil:
+			return length, controlLength, true
+		case errors.Is(err, unix.EAGAIN):
+			return 0, 0, false
+		case !errors.Is(err, unix.EINTR):
+			t.Fatalf("receive a frame: %v", err)
+		}
+	}
+}
+
+// A receive that a signal interrupted looked like an answer that never came.
+func TestASignalDoesNotEndTheWaitForAFrame(t *testing.T) {
+	ends, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = errors.Join(unix.Close(ends[0]), unix.Close(ends[1])) })
+	wait := unix.NsecToTimeval((2 * time.Second).Nanoseconds())
+	if err = unix.SetsockoptTimeval(ends[0], unix.SOL_SOCKET, unix.SO_RCVTIMEO, &wait); err != nil {
+		t.Fatal(err)
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	receiver, sent := unix.Gettid(), make(chan error, 1)
+	go func() {
+		for range 20 {
+			time.Sleep(5 * time.Millisecond)
+			_ = unix.Tgkill(unix.Getpid(), receiver, unix.SIGURG)
+		}
+		_, sendErr := unix.Write(ends[1], []byte("frame"))
+		sent <- sendErr
+	}()
+	frame := make([]byte, 16)
+	length, _, came := nextFrame(t, ends[0], frame, nil)
+	if err = <-sent; err != nil || !came || string(frame[:length]) != "frame" {
+		t.Errorf("received %q, came %v, sent with error %v", frame[:length], came, err)
+	}
 }
 
 // answeredTag sends a probe with tag on the named interface and returns the tag of the

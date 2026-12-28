@@ -111,8 +111,8 @@ func TestEachServiceGoesOutAndComesBackWithItsMarks(t *testing.T) {
 	}
 	onTheWire := map[string]bool{}
 	for frame, control := make([]byte, largestReceived), make([]byte, 256); ; {
-		length, controlLength, _, _, err := unix.Recvmsg(capture, frame, control, 0)
-		if err != nil {
+		length, controlLength, came := nextFrame(t, capture, frame, control)
+		if !came {
 			break
 		}
 		tag, _ := tagBeside(control[:controlLength])

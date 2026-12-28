@@ -70,8 +70,8 @@ func capturedTOS(t *testing.T, capture int) []byte {
 	const toPort, shortest = 36, 500
 	var all []byte
 	for frame := make([]byte, largestReceived); ; {
-		length, err := unix.Read(capture, frame)
-		if err != nil {
+		length, _, came := nextFrame(t, capture, frame, nil)
+		if !came {
 			return all
 		}
 		if length > shortest && binary.BigEndian.Uint16(frame[12:]) == unix.ETH_P_IP &&

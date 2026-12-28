@@ -2048,16 +2048,18 @@ jobs:
       - name: Run them, none skipped
         shell: bash # with pipefail
         run: |
-          {
+          { # Each command runs, also after one that failed: its tests may fail too.
+            failed=0
             sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -json -count=1 \
               -skip TestStartWithoutRawSocketAccessReportsPermission \
               ./internal/services/orchestrator/dataplane ./internal/reflector/dataplane \
-              ./internal/vlantags ./internal/apitoken ./internal/services/servicetest
+              ./internal/vlantags ./internal/apitoken ./internal/services/servicetest || failed=1
             sudo env "PATH=$PATH" CC=clang-18 CGO_ENABLED=1 go test -json -count=1 \
-              -run '^TestRestoreAsRoot' ./internal/support
+              -run '^TestRestoreAsRoot' ./internal/support || failed=1
             CC=clang-18 CGO_ENABLED=1 go test -json -count=1 \
-              -run '^TestStartWithoutRawSocketAccessReportsPermission$' ./internal/reflector/dataplane
-            go test -json -count=1 -run '^TestTheGuidesScriptSaysWhyItStops$' ./cmd/stem-openapi
+              -run '^TestStartWithoutRawSocketAccessReportsPermission$' ./internal/reflector/dataplane || failed=1
+            go test -json -count=1 -run '^TestTheGuidesScriptSaysWhyItStops$' ./cmd/stem-openapi || failed=1
+            exit "$failed"
           } | ./scripts/shared-check.sh skipped-tests -- --job root
 
       # The reset test cannot be judged on a runner that is too slow to find a rate, and
